@@ -12,8 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import torch
 import logging
+import torch
 
 
 class ClipExport(torch.nn.Module):
@@ -39,10 +39,10 @@ class UnetExport(torch.nn.Module):
         super().__init__()
         self.unet_model = unet_model
 
-    def forward(self, sample, timestep, encoder_hidden_states, if_skip, inputCache=None):
+    def forward(self, sample, timestep, encoder_hidden_states, if_skip, input_cache=None):
         if if_skip:
             logging.info("[Unetexport][forward] skip --------")
-            return self.unet_model(sample, timestep, encoder_hidden_states, if_skip=if_skip, inputCache=inputCache)[0]
+            return self.unet_model(sample, timestep, encoder_hidden_states, if_skip=if_skip, input_cache=input_cache)[0]
         else:
             logging.info("[Unetexport][forward] cache --------")
             return self.unet_model(sample, timestep, encoder_hidden_states, if_skip=if_skip)
