@@ -216,17 +216,17 @@ class PromptLoader:
         return ret
 
     def load_prompts_plain(self, file_path: str):
-        with os.fdopen(os.open(file_path, os.O_RDONLY), "r") as f:
-            for i, line in enumerate(f):
+        with os.fdopen(os.open(file_path, os.O_RDONLY, 0o755), "r") as f:
+            for _, line in enumerate(f):
                 prompt = line.strip()
                 self.prompts.append((prompt, 0))
 
     def load_prompts_parti(self, file_path: str):
-        with os.fdopen(os.open(file_path, os.O_RDONLY), "r", encoding='utf8') as f:
+        with os.fdopen(os.open(file_path, os.O_RDONLY, 0o755), "r", encoding='utf8') as f:
             # Skip the first line
             next(f)
             tsv_file = csv.reader(f, delimiter="\t")
-            for i, line in enumerate(tsv_file):
+            for _, line in enumerate(tsv_file):
                 prompt = line[0]
                 catagory = line[1]
                 if catagory not in self.catagories:

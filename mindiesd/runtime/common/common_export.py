@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import torch
+import logging
 
 
 class ClipExport(torch.nn.Module):
@@ -40,10 +41,10 @@ class UnetExport(torch.nn.Module):
 
     def forward(self, sample, timestep, encoder_hidden_states, if_skip, inputCache=None):
         if if_skip:
-            print("[Unetexport][forward] skip --------")
+            logging.info("[Unetexport][forward] skip --------")
             return self.unet_model(sample, timestep, encoder_hidden_states, if_skip=if_skip, inputCache=inputCache)[0]
         else:
-            print("[Unetexport][forward] cache --------")
+            logging.info("[Unetexport][forward] cache --------")
             return self.unet_model(sample, timestep, encoder_hidden_states, if_skip=if_skip)
 
 
@@ -74,7 +75,11 @@ class Scheduler(torch.nn.Module):
         alpha_prod_t = self.alphas_cumprod[timestep]
         alpha_prod_t_prev = self.alpha_prod_t_prev_cache[step_index]
         beta_prod_t = 1 - alpha_prod_t
-        pred_original_sample = (sample - beta_prod_t ** (0.5) * model_output) / alpha_prod_t ** (0.5)
+        if alpha_prod_t != 0:
+            pred_original_sample = (sample - beta_prod_t ** (0.5) * model_output) / alpha_prod_t ** (0.5)
+        else:
+            logging.error("[ERROR]alpha_prod_t is zero!")
+            return None
         pred_epsilon = model_output
         pred_sample_direction = (1 - alpha_prod_t_prev) ** (0.5) * pred_epsilon
         prev_sample = alpha_prod_t_prev ** (0.5) * pred_original_sample + pred_sample_direction
@@ -97,7 +102,11 @@ class SchedulerParallel(torch.nn.Module):
         alpha_prod_t = self.alphas_cumprod[timestep]
         alpha_prod_t_prev = self.alpha_prod_t_prev_cache[step_index]
         beta_prod_t = 1 - alpha_prod_t
-        pred_original_sample = (sample - beta_prod_t ** (0.5) * model_output) / alpha_prod_t ** (0.5)
+        if alpha_prod_t != 0:
+            pred_original_sample = (sample - beta_prod_t ** (0.5) * model_output) / alpha_prod_t ** (0.5)
+        else:
+            logging.error("[ERROR]alpha_prod_t is zero!")
+            return None
         pred_epsilon = model_output
         pred_sample_direction = (1 - alpha_prod_t_prev) ** (0.5) * pred_epsilon
         prev_sample = alpha_prod_t_prev ** (0.5) * pred_original_sample + pred_sample_direction
@@ -111,7 +120,11 @@ class VaeExport(torch.nn.Module):
         self.scaling_factor = scaling_factor
 
     def forward(self, latents):
-        latents = 1 / self.scaling_factor * latents
+        if self.scaling_factor * latents != 0:
+            latents = 1 / self.scaling_factor * latents
+        else:
+            logging.error("[ERROR](scaling_factor * latents) is zero!")
+            return None
         image = self.vae_model.decode(latents)[0]
         image = (image / 2 + 0.5)
         return image.permute(0, 2, 3, 1)
