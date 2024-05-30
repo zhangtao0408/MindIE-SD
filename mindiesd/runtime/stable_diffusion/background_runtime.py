@@ -48,9 +48,9 @@ class BackgroundRuntime:
 
         # Build numpy arrays on the shared buffers
         self.input_arrays = [np.frombuffer(b, dtype=t).reshape(s) for (b, s, t) in
-                             zip(input_spaces, io_info.input_shapes, io_info.input_dtypes)]
+            zip(input_spaces, io_info.input_shapes, io_info.input_dtypes)]
         self.output_arrays = [np.frombuffer(b, dtype=t).reshape(s) for (b, s, t) in
-                              zip(output_spaces, io_info.output_shapes, io_info.output_dtypes)]
+            zip(output_spaces, io_info.output_shapes, io_info.output_dtypes)]
 
         mp.set_start_method('fork', force=True)
         self.p = mp.Process(target=self.run_infer,
@@ -96,10 +96,10 @@ class BackgroundRuntime:
 
         # Build numpy arrays on the shared buffers
         input_arrays = [np.frombuffer(b, dtype=t).reshape(s) for (b, s, t) in
-                        zip(input_spaces, io_info.input_shapes, io_info.input_dtypes)]
+            zip(input_spaces, io_info.input_shapes, io_info.input_dtypes)]
 
         output_arrays = [np.frombuffer(b, dtype=t).reshape(s) for (b, s, t) in
-                         zip(output_spaces, io_info.output_shapes, io_info.output_dtypes)]
+            zip(output_spaces, io_info.output_shapes, io_info.output_dtypes)]
 
         # Tell the main function that we are ready
         sync_pipe.send('')
@@ -114,8 +114,8 @@ class BackgroundRuntime:
         # Keep looping until recived a 'STOP'
         while sync_pipe.recv() != 'STOP':
             start = time.time()
-            sample, timestep, encoder_hidden_states = [torch.Tensor(input_array)
-                                                       for input_array in input_arrays]
+            sample, timestep, encoder_hidden_states = \
+                [torch.Tensor(input_array) for input_array in input_arrays]
             sample_npu = sample.to(torch.float32).to(f"npu:{device_id}")
             timestep_npu = timestep.to(torch.int64).to(f"npu:{device_id}")
             encoder_hidden_states_npu = encoder_hidden_states.to(torch.float32).to(f"npu:{device_id}")
@@ -201,9 +201,9 @@ class BackgroundRuntimeCache:
 
         # Build numpy arrays on the shared buffers
         self.input_arrays = [np.frombuffer(b, dtype=t).reshape(s) for (b, s, t) in
-                             zip(input_spaces, io_info.input_shapes, io_info.input_dtypes)]
+            zip(input_spaces, io_info.input_shapes, io_info.input_dtypes)]
         self.output_arrays = [np.frombuffer(b, dtype=t).reshape(s) for (b, s, t) in
-                              zip(output_spaces, io_info.output_shapes, io_info.output_dtypes)]
+            zip(output_spaces, io_info.output_shapes, io_info.output_dtypes)]
 
         mp.set_start_method('fork', force=True)
         self.p = mp.Process(target=self.run_infer,
@@ -230,33 +230,6 @@ class BackgroundRuntimeCache:
 
         return buffers
 
-    def infer_asyn(self, feeds: List[np.ndarray], skip) -> None:
-        for i, _ in enumerate(self.input_arrays):
-            self.input_arrays[i][:] = feeds[i][:]
-
-        if skip:
-            self.sync_pipe.send('skip')
-        else:
-            self.sync_pipe.send('cache')
-
-    def wait(self) -> None:
-        self.sync_pipe.recv()
-
-    def get_outputs(self) -> List[np.ndarray]:
-        return self.output_arrays
-
-    def wait_and_get_outputs(self) -> List[np.ndarray]:
-        self.wait()
-        return self.get_outputs()
-
-    def infer(self, feeds: List[np.ndarray]) -> List[np.ndarray]:
-        self.infer_asyn(feeds)
-        return self.wait_and_get_outputs()
-
-    def stop(self):
-        # Stop the sub process
-        self.sync_pipe.send('STOP')
-
     @staticmethod
     def run_infer(
             sync_pipe: mp.connection.Connection,
@@ -277,10 +250,10 @@ class BackgroundRuntimeCache:
 
         # Build numpy arrays on the shared buffers
         input_arrays = [np.frombuffer(b, dtype=t).reshape(s) for (b, s, t) in
-                        zip(input_spaces, io_info.input_shapes, io_info.input_dtypes)]
+            zip(input_spaces, io_info.input_shapes, io_info.input_dtypes)]
 
         output_arrays = [np.frombuffer(b, dtype=t).reshape(s) for (b, s, t) in
-                         zip(output_spaces, io_info.output_shapes, io_info.output_dtypes)]
+            zip(output_spaces, io_info.output_shapes, io_info.output_dtypes)]
 
         # Tell the main function that we are ready
         sync_pipe.send('')
@@ -333,3 +306,30 @@ class BackgroundRuntimeCache:
         # Get shapes, datatypes from an existed engine,
         # then use them to create a BackgroundRuntimeCache
         return cls(device_id, model_path, runtime_info)
+
+    def infer_asyn(self, feeds: List[np.ndarray], skip) -> None:
+        for i, _ in enumerate(self.input_arrays):
+            self.input_arrays[i][:] = feeds[i][:]
+
+        if skip:
+            self.sync_pipe.send('skip')
+        else:
+            self.sync_pipe.send('cache')
+
+    def wait(self) -> None:
+        self.sync_pipe.recv()
+
+    def get_outputs(self) -> List[np.ndarray]:
+        return self.output_arrays
+
+    def wait_and_get_outputs(self) -> List[np.ndarray]:
+        self.wait()
+        return self.get_outputs()
+
+    def infer(self, feeds: List[np.ndarray]) -> List[np.ndarray]:
+        self.infer_asyn(feeds)
+        return self.wait_and_get_outputs()
+
+    def stop(self):
+        # Stop the sub process
+        self.sync_pipe.send('STOP')
