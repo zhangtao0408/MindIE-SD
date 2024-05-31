@@ -124,7 +124,7 @@ class VaeExport(torch.nn.Module):
             latents = 1 / self.scaling_factor * latents
         else:
             logging.error("[ERROR](scaling_factor * latents) is zero!")
-            return None
+            raise ZeroDivisionError
         image = self.vae_model.decode(latents)[0]
         image = (image / 2 + 0.5)
         return image.permute(0, 2, 3, 1)
