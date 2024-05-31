@@ -46,11 +46,14 @@ class BackgroundRuntime:
         output_spaces = self.create_shared_buffers(io_info.output_shapes,
                                                    io_info.output_dtypes)
 
+        self.input_arrays = []
+        self.output_arrays = []
         # Build numpy arrays on the shared buffers
-        self.input_arrays = [np.frombuffer(b, dtype=t).reshape(s) for (b, s, t) in
-            zip(input_spaces, io_info.input_shapes, io_info.input_dtypes)]
-        self.output_arrays = [np.frombuffer(b, dtype=t).reshape(s) for (b, s, t) in
-            zip(output_spaces, io_info.output_shapes, io_info.output_dtypes)]
+        for (b, s, t) in zip(input_spaces, io_info.input_shapes, io_info.input_dtypes):
+            self.input_arrays.append(np.frombuffer(b, dtype=t).reshape(s))
+
+        for (b, s, t) in zip(output_spaces, io_info.output_shapes, io_info.output_dtypes):
+            self.output_arrays.append(np.frombuffer(b, dtype=t).reshape(s))
 
         mp.set_start_method('fork', force=True)
         self.p = mp.Process(target=self.run_infer,
@@ -94,12 +97,13 @@ class BackgroundRuntime:
         # Tell the main function that we are ready
         model = torch.jit.load(model_path).eval()
 
+        input_arrays = []
+        output_arrays = []
         # Build numpy arrays on the shared buffers
-        input_arrays = [np.frombuffer(b, dtype=t).reshape(s) for (b, s, t) in
-            zip(input_spaces, io_info.input_shapes, io_info.input_dtypes)]
-
-        output_arrays = [np.frombuffer(b, dtype=t).reshape(s) for (b, s, t) in
-            zip(output_spaces, io_info.output_shapes, io_info.output_dtypes)]
+        for (b, s, t) in zip(input_spaces, io_info.input_shapes, io_info.input_dtypes):
+            input_arrays.append(np.frombuffer(b, dtype=t).reshape(s))
+        for (b, s, t) in zip(output_spaces, io_info.output_shapes, io_info.output_dtypes):
+            output_arrays.append(np.frombuffer(b, dtype=t).reshape(s))
 
         # Tell the main function that we are ready
         sync_pipe.send('')
@@ -200,10 +204,13 @@ class BackgroundRuntimeCache:
                                                    io_info.output_dtypes)
 
         # Build numpy arrays on the shared buffers
-        self.input_arrays = [np.frombuffer(b, dtype=t).reshape(s) for (b, s, t) in
-            zip(input_spaces, io_info.input_shapes, io_info.input_dtypes)]
-        self.output_arrays = [np.frombuffer(b, dtype=t).reshape(s) for (b, s, t) in
-            zip(output_spaces, io_info.output_shapes, io_info.output_dtypes)]
+
+        self.input_arrays = []
+        self.output_arrays = []
+        for (b, s, t) in zip(input_spaces, io_info.input_shapes, io_info.input_dtypes):
+            self.input_arrays.append(np.frombuffer(b, dtype=t).reshape(s))
+        for (b, s, t) in zip(output_spaces, io_info.output_shapes, io_info.output_dtypes):
+            self.output_arrays.append(np.frombuffer(b, dtype=t).reshape(s))
 
         mp.set_start_method('fork', force=True)
         self.p = mp.Process(target=self.run_infer,
@@ -249,11 +256,12 @@ class BackgroundRuntimeCache:
         model_skip = torch.jit.load(model_path[1]).eval()
 
         # Build numpy arrays on the shared buffers
-        input_arrays = [np.frombuffer(b, dtype=t).reshape(s) for (b, s, t) in
-            zip(input_spaces, io_info.input_shapes, io_info.input_dtypes)]
-
-        output_arrays = [np.frombuffer(b, dtype=t).reshape(s) for (b, s, t) in
-            zip(output_spaces, io_info.output_shapes, io_info.output_dtypes)]
+        input_arrays = []
+        output_arrays = []
+        for (b, s, t) in zip(input_spaces, io_info.input_shapes, io_info.input_dtypes):
+            input_arrays.append(np.frombuffer(b, dtype=t).reshape(s))
+        for (b, s, t) in zip(output_spaces, io_info.output_shapes, io_info.output_dtypes):
+            output_arrays.append(np.frombuffer(b, dtype=t).reshape(s))
 
         # Tell the main function that we are ready
         sync_pipe.send('')

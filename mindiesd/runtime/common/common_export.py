@@ -79,7 +79,7 @@ class Scheduler(torch.nn.Module):
             pred_original_sample = (sample - beta_prod_t ** (0.5) * model_output) / alpha_prod_t ** (0.5)
         else:
             logging.error("[ERROR]alpha_prod_t is zero!")
-            return None
+            raise ZeroDivisionError
         pred_epsilon = model_output
         pred_sample_direction = (1 - alpha_prod_t_prev) ** (0.5) * pred_epsilon
         prev_sample = alpha_prod_t_prev ** (0.5) * pred_original_sample + pred_sample_direction
@@ -106,7 +106,7 @@ class SchedulerParallel(torch.nn.Module):
             pred_original_sample = (sample - beta_prod_t ** (0.5) * model_output) / alpha_prod_t ** (0.5)
         else:
             logging.error("[ERROR]alpha_prod_t is zero!")
-            return None
+            raise ZeroDivisionError
         pred_epsilon = model_output
         pred_sample_direction = (1 - alpha_prod_t_prev) ** (0.5) * pred_epsilon
         prev_sample = alpha_prod_t_prev ** (0.5) * pred_original_sample + pred_sample_direction
