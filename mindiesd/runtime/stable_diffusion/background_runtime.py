@@ -30,6 +30,13 @@ class RuntimeIOInfo:
     output_dtypes: List[type]
 
 
+@dataclass
+class RuntimeIoData:
+    io_info: RuntimeIOInfo
+    input_spaces: List[np.ndarray]
+    output_spaces: List[np.ndarray]
+
+
 class BackgroundRuntime:
     def __init__(
             self,
@@ -55,11 +62,13 @@ class BackgroundRuntime:
         for (b, s, t) in zip(output_spaces, io_info.output_shapes, io_info.output_dtypes):
             self.output_arrays.append(np.frombuffer(b, dtype=t).reshape(s))
 
+        runtime_iodata = RuntimeIoData(
+            io_info=io_info, input_spaces=input_spaces, output_spaces=output_spaces
+        )
         mp.set_start_method('fork', force=True)
         self.p = mp.Process(target=self.run_infer,
                             args=[
-                                sync_pipe_peer, input_spaces, output_spaces,
-                                io_info, device_id, model_path
+                                sync_pipe_peer, runtime_iodata, device_id, model_path
                             ])
         self.p.start()
 
@@ -83,9 +92,7 @@ class BackgroundRuntime:
     @staticmethod
     def run_infer(
             sync_pipe: mp.connection.Connection,
-            input_spaces: List[np.ndarray],
-            output_spaces: List[np.ndarray],
-            io_info: RuntimeIOInfo,
+            runtime_iodata: RuntimeIoData,
             device_id: int,
             model_path: str,
     ) -> None:
@@ -99,6 +106,9 @@ class BackgroundRuntime:
 
         input_arrays = []
         output_arrays = []
+        input_spaces = runtime_iodata.input_spaces
+        output_spaces = runtime_iodata.output_spaces
+        io_info = runtime_iodata.io_info
         # Build numpy arrays on the shared buffers
         for (b, s, t) in zip(input_spaces, io_info.input_shapes, io_info.input_dtypes):
             input_arrays.append(np.frombuffer(b, dtype=t).reshape(s))
@@ -179,20 +189,12 @@ class BackgroundRuntime:
         self.sync_pipe.send('')
 
 
-@dataclass
-class RuntimeIOInfoCache:
-    input_shapes: List[tuple]
-    input_dtypes: List[type]
-    output_shapes: List[tuple]
-    output_dtypes: List[type]
-
-
 class BackgroundRuntimeCache:
     def __init__(
             self,
             device_id: int,
             model_path: str,
-            io_info: RuntimeIOInfoCache
+            io_info: RuntimeIOInfo
     ):
         # Create a pipe for process synchronization
         self.sync_pipe, sync_pipe_peer = mp.Pipe(duplex=True)
@@ -212,11 +214,13 @@ class BackgroundRuntimeCache:
         for (b, s, t) in zip(output_spaces, io_info.output_shapes, io_info.output_dtypes):
             self.output_arrays.append(np.frombuffer(b, dtype=t).reshape(s))
 
+        runtime_iodata = RuntimeIoData(
+            io_info=io_info, input_spaces=input_spaces, output_spaces=output_spaces
+        )
         mp.set_start_method('fork', force=True)
         self.p = mp.Process(target=self.run_infer,
                             args=[
-                                sync_pipe_peer, input_spaces, output_spaces,
-                                io_info, device_id, model_path
+                                sync_pipe_peer, runtime_iodata, device_id, model_path
                             ])
         self.p.start()
 
@@ -240,9 +244,7 @@ class BackgroundRuntimeCache:
     @staticmethod
     def run_infer(
             sync_pipe: mp.connection.Connection,
-            input_spaces: List[np.ndarray],
-            output_spaces: List[np.ndarray],
-            io_info: RuntimeIOInfoCache,
+            runtime_iodata: RuntimeIoData,
             device_id: int,
             model_path: list,
     ) -> None:
@@ -258,6 +260,9 @@ class BackgroundRuntimeCache:
         # Build numpy arrays on the shared buffers
         input_arrays = []
         output_arrays = []
+        input_spaces = runtime_iodata.input_spaces
+        output_spaces = runtime_iodata.output_spaces
+        io_info = runtime_iodata.io_info
         for (b, s, t) in zip(input_spaces, io_info.input_shapes, io_info.input_dtypes):
             input_arrays.append(np.frombuffer(b, dtype=t).reshape(s))
         for (b, s, t) in zip(output_spaces, io_info.output_shapes, io_info.output_dtypes):
@@ -310,7 +315,7 @@ class BackgroundRuntimeCache:
             sync_pipe.send('')
 
     @classmethod
-    def clone(cls, device_id: int, model_path: str, runtime_info: RuntimeIOInfoCache) -> 'BackgroundRuntimeCache':
+    def clone(cls, device_id: int, model_path: str, runtime_info: RuntimeIOInfo) -> 'BackgroundRuntimeCache':
         # Get shapes, datatypes from an existed engine,
         # then use them to create a BackgroundRuntimeCache
         return cls(device_id, model_path, runtime_info)
