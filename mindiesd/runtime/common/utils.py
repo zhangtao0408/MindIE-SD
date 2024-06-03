@@ -68,7 +68,6 @@ def path_standardization(path: str):
         return real_path
     except Exception as e:
         logging.error("Invalid file")
-        return None
 
 
 def parse_arguments():
