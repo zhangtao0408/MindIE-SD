@@ -62,14 +62,6 @@ def check_symlink(path: str):
     return ret
 
 
-def path_standardization(path: str):
-    try:
-        real_path = os.path.relpath(path)
-        return real_path
-    except Exception as e:
-        logging.error("Invalid file")
-
-
 def parse_arguments():
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -236,7 +228,7 @@ class PromptLoader:
 
     def load_prompts_plain(self, file_path: str):
         ret = check_symlink(file_path)
-        real_path = path_standardization(file_path)
+        real_path = os.path.relpath(file_path)
         if ret and real_path:
             with os.fdopen(os.open(real_path, os.O_RDONLY), "r") as f:
                 for _, line in enumerate(f):
@@ -245,7 +237,7 @@ class PromptLoader:
 
     def load_prompts_parti(self, file_path: str):
         ret = check_symlink(file_path)
-        real_path = path_standardization(file_path)
+        real_path = os.path.relpath(file_path)
         if ret and real_path:
             with os.fdopen(os.open(real_path, os.O_RDONLY), "r", encoding='utf8') as f:
                 # Skip the first line
