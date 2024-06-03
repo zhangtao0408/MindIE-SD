@@ -68,7 +68,7 @@ def path_standardization(path: str):
         return real_path
     except Exception as e:
         logging.error("Invalid file")
-        sys.exit()
+        return None
 
 
 def parse_arguments():
@@ -236,25 +236,27 @@ class PromptLoader:
         return ret
 
     def load_prompts_plain(self, file_path: str):
-        check_symlink(file_path)
+        ret = check_symlink(file_path)
         real_path = path_standardization(file_path)
-        with os.fdopen(os.open(real_path, os.O_RDONLY), "r") as f:
-            for _, line in enumerate(f):
-                prompt = line.strip()
-                self.prompts.append((prompt, 0))
+        if ret and real_path:
+            with os.fdopen(os.open(real_path, os.O_RDONLY), "r") as f:
+                for _, line in enumerate(f):
+                    prompt = line.strip()
+                    self.prompts.append((prompt, 0))
 
     def load_prompts_parti(self, file_path: str):
-        check_symlink(file_path)
+        ret = check_symlink(file_path)
         real_path = path_standardization(file_path)
-        with os.fdopen(os.open(real_path, os.O_RDONLY), "r", encoding='utf8') as f:
-            # Skip the first line
-            next(f)
-            tsv_file = csv.reader(f, delimiter="\t")
-            for _, line in enumerate(tsv_file):
-                prompt = line[0]
-                catagory = line[1]
-                if catagory not in self.catagories:
-                    self.catagories.append(catagory)
+        if ret and real_path:
+            with os.fdopen(os.open(real_path, os.O_RDONLY), "r", encoding='utf8') as f:
+                # Skip the first line
+                next(f)
+                tsv_file = csv.reader(f, delimiter="\t")
+                for _, line in enumerate(tsv_file):
+                    prompt = line[0]
+                    catagory = line[1]
+                    if catagory not in self.catagories:
+                        self.catagories.append(catagory)
 
-                catagory_id = self.catagories.index(catagory)
-                self.prompts.append((prompt, catagory_id))
+                    catagory_id = self.catagories.index(catagory)
+                    self.prompts.append((prompt, catagory_id))
