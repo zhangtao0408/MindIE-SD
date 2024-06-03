@@ -16,6 +16,7 @@ import argparse
 import os
 import csv
 import logging
+import sys
 
 
 def check_soc_version(arg_soc: str):
@@ -49,6 +50,25 @@ def check_device_range_valid(value):
                 "device:{} is invalid. valid value range is [{}, {}]".format(
                     ivalue, min_value, max_value))
         return ivalue
+
+
+def check_symlink(path: str):
+    # 校验软链接
+    if not os.path.islink(path):
+        ret = True
+    else:
+        logging.error("Path is symlink")
+        ret = False
+    return ret
+
+
+def path_standardization(path: str):
+    try:
+        real_path = os.path.relpath(path)
+        return real_path
+    except Exception as e:
+        logging.error("Invalid file")
+        sys.exit()
 
 
 def parse_arguments():
@@ -216,13 +236,17 @@ class PromptLoader:
         return ret
 
     def load_prompts_plain(self, file_path: str):
-        with os.fdopen(os.open(file_path, os.O_RDONLY, 0o755), "r") as f:
+        check_symlink(file_path)
+        real_path = path_standardization(file_path)
+        with os.fdopen(os.open(real_path, os.O_RDONLY), "r") as f:
             for _, line in enumerate(f):
                 prompt = line.strip()
                 self.prompts.append((prompt, 0))
 
     def load_prompts_parti(self, file_path: str):
-        with os.fdopen(os.open(file_path, os.O_RDONLY, 0o755), "r", encoding='utf8') as f:
+        check_symlink(file_path)
+        real_path = path_standardization(file_path)
+        with os.fdopen(os.open(real_path, os.O_RDONLY), "r", encoding='utf8') as f:
             # Skip the first line
             next(f)
             tsv_file = csv.reader(f, delimiter="\t")
