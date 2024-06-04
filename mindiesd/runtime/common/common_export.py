@@ -121,7 +121,7 @@ class VaeExport(torch.nn.Module):
 
     def forward(self, latents):
         if self.scaling_factor * latents != 0:
-            latents = 1 / self.scaling_factor * latents
+            latents = 1 / (self.scaling_factor * latents)
         else:
             logging.error("[ERROR](scaling_factor * latents) is zero!")
             raise ZeroDivisionError
