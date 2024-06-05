@@ -12,25 +12,25 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from dataclasses import dataclass
 import time
 import logging
 from typing import Callable, List, Optional, Union
 import numpy as np
 import torch
-from dataclasses import dataclass
-
 from diffusers import StableDiffusionPipeline
+
 import mindietorch
 from mindiesd.runtime.common.utils import check_soc_version
 from .BasePipeline import BasePipeline
 
-clip_time = 0
-unet_time = 0
-vae_time = 0
-p1_time = 0
-p2_time = 0
-p3_time = 0
-scheduler_time = 0
+CLIP_TIME = 0
+UNET_TIME = 0
+VAE_TIME = 0
+P1_TIME = 0
+P2_TIME = 0
+P3_TIME = 0
+SCHEDULER_TIME = 0
 
 
 @dataclass
@@ -240,7 +240,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
             **kwargs,
     ):
         # 0. Default height and width to unet
-        global p1_time, p2_time, p3_time, scheduler_time
+        global P1_TIME, P2_TIME, P3_TIME, SCHEDULER_TIME
         start1 = time.time()
         height = height or self.unet.config.sample_size * self.vae_scale_factor
         width = width or self.unet.config.sample_size * self.vae_scale_factor
@@ -259,7 +259,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
         # check compile
         if not self.is_init:
             logging.error("Pipeline has not been compiled.")
-            return None
+            return ValueError
 
         # 3. Encode input prompt
         text_embeddings = self._encode_prompt(prompt, pipe_params.num_images_per_prompt,
@@ -267,7 +267,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
                                               pipe_params.negative_prompt)
 
         text_embeddings_dtype = text_embeddings.dtype
-        p1_time += time.time() - start1
+        P1_TIME += time.time() - start1
         start2 = time.time()
         # 4. Prepare timesteps
         self.scheduler.set_timesteps(pipe_params.num_inference_steps, device=device)
@@ -283,8 +283,8 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
         extra_step_kwargs = self.prepare_extra_step_kwargs(pipe_params.generator, pipe_params.eta)
 
         # 7. Denoising loop
-        global unet_time
-        global vae_time
+        global UNET_TIME
+        global VAE_TIME
         if self.use_parallel_inferencing and do_classifier_free_guidance:
             # Split embeddings
             text_embeddings, text_embeddings_2 = text_embeddings.chunk(2)
@@ -359,7 +359,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
                         noise_pred = self.compiled_unet(latent_model_input_npu,
                                                         t_npu,
                                                         text_embeddings_npu).to('cpu')
-            unet_time += time.time() - start
+            UNET_TIME += time.time() - start
 
             # perform guidance
             start = time.time()
@@ -384,16 +384,16 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
             # call the callback, if provided
             if pipe_params.callback is not None and i % pipe_params.callback_steps == 0:
                 pipe_params.callback(i, t, latents)
-            scheduler_time += time.time() - start
+            SCHEDULER_TIME += time.time() - start
 
         # 8. Post-processing
-        p2_time += time.time() - start2
+        P2_TIME += time.time() - start2
         start3 = time.time()
 
         # run inference
         start = time.time()
         image = self.compiled_vae_model(latents.to(f'npu:{self.device_0}')).to('cpu')
-        vae_time += time.time() - start
+        VAE_TIME += time.time() - start
 
         # we always cast to float32 as this does not cause significant overhead and is compatible with bfloa16
         image = image.clamp(0, 1).float().numpy()
@@ -404,7 +404,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
         # 10. Convert to PIL
         if pipe_params.output_type == "pil":
             image = self.numpy_to_pil(image)
-        p3_time += time.time() - start3
+        P3_TIME += time.time() - start3
         return (image, has_nsfw_concept)
 
     @torch.no_grad()
@@ -438,7 +438,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
             (nsfw) content, according to the `safety_checker`.
         """
         # 0. Default height and width to unet
-        global p1_time, p2_time, p3_time, scheduler_time
+        global P1_TIME, P2_TIME, P3_TIME, SCHEDULER_TIME
         start1 = time.time()
         height = height or self.unet.config.sample_size * self.vae_scale_factor
         width = width or self.unet.config.sample_size * self.vae_scale_factor
@@ -457,7 +457,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
         # check compile
         if not self.is_init:
             logging.error("Pipeline has not been compiled.")
-            return None
+            return ValueError
 
         # 3. Encode input prompt
         text_embeddings = self._encode_prompt(prompt, pipe_params.num_images_per_prompt,
@@ -465,7 +465,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
                                               pipe_params.negative_prompt)
 
         text_embeddings_dtype = text_embeddings.dtype
-        p1_time += time.time() - start1
+        P1_TIME += time.time() - start1
         start2 = time.time()
         # 4. Prepare timesteps
         self.scheduler.set_timesteps(pipe_params.num_inference_steps, device=device)
@@ -484,16 +484,17 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
                                            pipe_params.generator, pipe_params.latents)
 
         # 7. Denoising loop
-        global unet_time
-        global vae_time
+        global UNET_TIME
+        global VAE_TIME
         stream = mindietorch.npu.Stream(f'npu:{self.device_0}')
         if not self.args.parallel:
             latents = self.denoising_ddim(text_embeddings, latents, pipe_params, do_classifier_free_guidance, stream)
         else:
-            latents = self.denoising_ddim_parallel(text_embeddings, latents, pipe_params, do_classifier_free_guidance, stream)
+            latents = self.denoising_ddim_parallel(text_embeddings, latents, pipe_params,
+                                                   do_classifier_free_guidance, stream)
 
         # 8. Post-processing
-        p2_time += time.time() - start2
+        P2_TIME += time.time() - start2
         start3 = time.time()
 
         # run inference
@@ -503,7 +504,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
         else:
             with mindietorch.npu.stream(stream):
                 image = self.compiled_vae_model(latents).to('cpu')
-        vae_time += time.time() - start
+        VAE_TIME += time.time() - start
 
         # we always cast to float32 as this does not cause significant overhead and is compatible with bfloa16
         image = image.clamp(0, 1).float().numpy()
@@ -514,7 +515,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
         # 10. Convert to PIL
         if pipe_params.output_type == "pil":
             image = self.numpy_to_pil(image)
-        p3_time += time.time() - start3
+        P3_TIME += time.time() - start3
         return (image, has_nsfw_concept)
 
     def _encode_prompt(
@@ -554,16 +555,16 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
         if not torch.equal(text_input_ids, untruncated_ids):
             removed_text = self.tokenizer.batch_decode(
                 untruncated_ids[:, self.tokenizer.model_max_length - 1:-1])
-            print("[warning] The following part of your input was truncated"
+            logging.warn("[warning] The following part of your input was truncated"
                   " because CLIP can only handle sequences up to"
                   f" {self.tokenizer.model_max_length} tokens: {removed_text}")
 
         # run inference
         self.text_encoder.eval()
-        global clip_time
+        global CLIP_TIME
         start = time.time()
         text_embeddings = self.compiled_clip_model(text_input_ids.to(f'npu:{self.device_0}')).to('cpu')
-        clip_time += time.time() - start
+        CLIP_TIME += time.time() - start
 
         # duplicate text embeddings for each generation per prompt, using mps friendly method
         bs_embed, seq_len, _ = text_embeddings.shape
@@ -600,7 +601,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
             # run inference
             start = time.time()
             uncond_embeddings = self.compiled_clip_model(uncond_input.input_ids.to(f'npu:{self.device_0}')).to('cpu')
-            clip_time += time.time() - start
+            CLIP_TIME += time.time() - start
 
             # duplicate unconditional embeddings for each generation per prompt, using mps friendly method
             seq_len = uncond_embeddings.shape[1]
