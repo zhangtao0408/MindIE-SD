@@ -18,6 +18,18 @@ class BasePipeline:
         self.compiled_clip_model = None
         self.compiled_vae_model = None
         self.compiled_scheduler = None
+        self.compiled_cat = None
+        self.compiled_unet = None
+        self.compiled_unet_cache = None
+        self.args = None
+        self.runtime = None
+        self.engines = {}
+        self.contexts = {}
+        self.buffer_bindings = {}
+        self.use_parallel_inferencing = False
+        self.unet_bg = None
+        self.unet_bg_cache = None
+        self.soc_version = None
 
         self.scheduler = None
         self.is_init = False

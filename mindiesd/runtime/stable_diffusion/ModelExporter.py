@@ -22,7 +22,7 @@ from mindiesd.runtime.common.common_export import ClipExport, VaeExport, Schedul
 
 
 class ModelExporter:
-    @classmethod
+    @staticmethod
     def export_clip(self, pipe: MindIEStableDiffusionPipeline) -> None:
         logging.info("Exporting the text encoder...")
         save_dir = pipe.args.output_dir
@@ -44,7 +44,7 @@ class ModelExporter:
         clip_export = ClipExport(clip_model)
         torch.jit.trace(clip_export, dummy_input).save(clip_pt_path)
 
-    @classmethod
+    @staticmethod
     def export_vae(self, pipe: MindIEStableDiffusionPipeline) -> None:
         logging.info("Exporting the image decoder...")
         save_dir = pipe.args.output_dir
@@ -67,7 +67,7 @@ class ModelExporter:
         vae_export = VaeExport(vae_model, scaling_factor)
         torch.jit.trace(vae_export, dummy_input).save(vae_pt_path)
 
-    @classmethod
+    @staticmethod
     def export_cat(self, pipe: MindIEStableDiffusionPipeline) -> None:
         logging.info("Exporting the cat...")
         save_dir = pipe.args.output_dir
@@ -91,7 +91,7 @@ class ModelExporter:
         cat_export.eval()
         torch.jit.trace(cat_export, dummy_input).save(cat_pt_path)
 
-    @classmethod
+    @staticmethod
     def export_ddim(self, pipe: MindIEStableDiffusionPipeline) -> None:
         logging.info("Exporting the ddim...")
         save_dir = pipe.args.output_dir
@@ -136,7 +136,7 @@ class ModelExporter:
         new_ddim.eval()
         torch.jit.trace(new_ddim, dummy_input).save(ddim_pt_path)
 
-    @classmethod
+    @staticmethod
     def export_ddim_parallel(self, pipe: MindIEStableDiffusionPipeline) -> None:
         logging.info("Exporting the ddim...")
         save_dir = pipe.args.output_dir
@@ -181,7 +181,7 @@ class ModelExporter:
         new_ddim.eval()
         torch.jit.trace(new_ddim, dummy_input).save(ddim_pt_path)
 
-    @classmethod
+    @staticmethod
     def export_unet_init(self, pipe: MindIEStableDiffusionPipeline) -> None:
         logging.info("Exporting the image information creater...")
         save_dir = pipe.args.output_dir
@@ -217,7 +217,7 @@ class ModelExporter:
         unet.eval()
         torch.jit.trace(unet, dummy_input).save(unet_pt_path)
 
-    @classmethod
+    @staticmethod
     def export_unet_cache(self, pipe: MindIEStableDiffusionPipeline, if_skip: int) -> None:
         logging.info("Exporting the image information creater...")
         save_dir = pipe.args.output_dir

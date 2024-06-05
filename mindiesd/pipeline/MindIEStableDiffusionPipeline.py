@@ -52,17 +52,7 @@ class PipelineInferParam:
 class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
     def parse_args(self, args):
         super(BasePipeline, self).__init__()
-        self.compiled_cat = None
-        self.compiled_unet = None
-        self.compiled_unet_cache = None
         self.args = args
-        self.runtime = None
-        self.engines = {}
-        self.contexts = {}
-        self.buffer_bindings = {}
-        self.use_parallel_inferencing = False
-        self.unet_bg = None
-        self.unet_bg_cache = None
         self.soc_version = check_soc_version(args.soc)
 
         if isinstance(args.device, list):
