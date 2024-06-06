@@ -21,7 +21,7 @@ import torch
 from diffusers import StableDiffusionPipeline
 
 import mindietorch
-from mindiesd.runtime.common.utils import check_soc_version
+from mindiesd.runtime.common.Utils import check_soc_version
 from .BasePipeline import BasePipeline
 
 CLIP_TIME = 0

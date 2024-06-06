@@ -17,7 +17,7 @@ import logging
 import torch
 from diffusers import DDIMScheduler
 from mindiesd.pipeline.MindIEStableDiffusionPipeline import MindIEStableDiffusionPipeline
-from mindiesd.runtime.common.common_export import ClipExport, VaeExport, Scheduler, \
+from mindiesd.runtime.common.CommonExport import ClipExport, VaeExport, Scheduler, \
     SchedulerParallel, CatExport, UnetExport, UnetExportInit
 
 
