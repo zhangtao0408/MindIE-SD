@@ -252,7 +252,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
             return ValueError
 
         # 3. Encode input prompt
-        text_embeddings = self._encode_prompt(prompt, pipe_params.num_images_per_prompt,
+        text_embeddings = self.encode_prompt(prompt, pipe_params.num_images_per_prompt,
                                               do_classifier_free_guidance,
                                               pipe_params.negative_prompt)
 
@@ -450,7 +450,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
             return ValueError
 
         # 3. Encode input prompt
-        text_embeddings = self._encode_prompt(prompt, pipe_params.num_images_per_prompt,
+        text_embeddings = self.encode_prompt(prompt, pipe_params.num_images_per_prompt,
                                               do_classifier_free_guidance,
                                               pipe_params.negative_prompt)
 
@@ -508,7 +508,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
         P3_TIME += time.time() - start3
         return (image, has_nsfw_concept)
 
-    def _encode_prompt(
+    def encode_prompt(
             self,
             prompt,
             num_images_per_prompt,
