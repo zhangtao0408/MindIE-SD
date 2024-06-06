@@ -16,14 +16,14 @@ import os
 import logging
 import torch
 from diffusers import DDIMScheduler
-from mindiesd.pipeline.MindIEStableDiffusionPipeline import MindIEStableDiffusionPipeline
-from mindiesd.runtime.common.CommonExport import ClipExport, VaeExport, Scheduler, \
+from mindiesd.pipeline.mindie_stablediffusion_pipeline import MindIEStableDiffusionPipeline
+from mindiesd.runtime.common.common_export import ClipExport, VaeExport, Scheduler, \
     SchedulerParallel, CatExport, UnetExport, UnetExportInit
 
 
 class ModelExporter:
     @staticmethod
-    def export_clip(self, pipe: MindIEStableDiffusionPipeline) -> None:
+    def export_clip(pipe: MindIEStableDiffusionPipeline) -> None:
         logging.info("Exporting the text encoder...")
         save_dir = pipe.args.output_dir
         batch_size = pipe.args.batch_size
@@ -45,7 +45,7 @@ class ModelExporter:
         torch.jit.trace(clip_export, dummy_input).save(clip_pt_path)
 
     @staticmethod
-    def export_vae(self, pipe: MindIEStableDiffusionPipeline) -> None:
+    def export_vae(pipe: MindIEStableDiffusionPipeline) -> None:
         logging.info("Exporting the image decoder...")
         save_dir = pipe.args.output_dir
         batch_size = pipe.args.batch_size
@@ -68,7 +68,7 @@ class ModelExporter:
         torch.jit.trace(vae_export, dummy_input).save(vae_pt_path)
 
     @staticmethod
-    def export_cat(self, pipe: MindIEStableDiffusionPipeline) -> None:
+    def export_cat(pipe: MindIEStableDiffusionPipeline) -> None:
         logging.info("Exporting the cat...")
         save_dir = pipe.args.output_dir
         batch_size = pipe.args.batch_size
@@ -92,7 +92,7 @@ class ModelExporter:
         torch.jit.trace(cat_export, dummy_input).save(cat_pt_path)
 
     @staticmethod
-    def export_ddim(self, pipe: MindIEStableDiffusionPipeline) -> None:
+    def export_ddim(pipe: MindIEStableDiffusionPipeline) -> None:
         logging.info("Exporting the ddim...")
         save_dir = pipe.args.output_dir
         steps = pipe.args.steps
@@ -137,7 +137,7 @@ class ModelExporter:
         torch.jit.trace(new_ddim, dummy_input).save(ddim_pt_path)
 
     @staticmethod
-    def export_ddim_parallel(self, pipe: MindIEStableDiffusionPipeline) -> None:
+    def export_ddim_parallel(pipe: MindIEStableDiffusionPipeline) -> None:
         logging.info("Exporting the ddim...")
         save_dir = pipe.args.output_dir
         steps = pipe.args.steps
@@ -182,7 +182,7 @@ class ModelExporter:
         torch.jit.trace(new_ddim, dummy_input).save(ddim_pt_path)
 
     @staticmethod
-    def export_unet_init(self, pipe: MindIEStableDiffusionPipeline) -> None:
+    def export_unet_init(pipe: MindIEStableDiffusionPipeline) -> None:
         logging.info("Exporting the image information creater...")
         save_dir = pipe.args.output_dir
         if pipe.args.parallel:
@@ -218,7 +218,7 @@ class ModelExporter:
         torch.jit.trace(unet, dummy_input).save(unet_pt_path)
 
     @staticmethod
-    def export_unet_cache(self, pipe: MindIEStableDiffusionPipeline, if_skip: int) -> None:
+    def export_unet_cache(pipe: MindIEStableDiffusionPipeline, if_skip: int) -> None:
         logging.info("Exporting the image information creater...")
         save_dir = pipe.args.output_dir
         if pipe.args.parallel:

@@ -21,8 +21,8 @@ import torch
 from diffusers import StableDiffusionPipeline
 
 import mindietorch
-from mindiesd.runtime.common.Utils import check_soc_version
-from .BasePipeline import BasePipeline
+from mindiesd.runtime.common.utils import check_soc_version
+from .base_pipeline import BasePipeline
 
 CLIP_TIME = 0
 UNET_TIME = 0
@@ -293,7 +293,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
                 break
 
             # expand the latents if we are doing classifier free guidance
-            if do_classifier_free_guidance:
+            if not self.use_parallel_inferencing and do_classifier_free_guidance:
                 latent_model_input = torch.cat([latents] * 2)
             else:
                 latent_model_input = latents
