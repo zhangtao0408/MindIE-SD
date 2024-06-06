@@ -154,7 +154,6 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
                         t[None].numpy().astype(np.int64),
                         text_embeddings_2.numpy(),
                         skip_flag.numpy(),
-                        # cache_numpy,
                     ],
                     pipe_params.skip_steps[i])
                 else:
@@ -307,7 +306,6 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
                         t[None].numpy().astype(np.int64),
                         text_embeddings_2.numpy(),
                         skip_flag.numpy(),
-                        # cache_numpy,
                     ],
                         pipe_params.skip_steps[i])
                 else:
