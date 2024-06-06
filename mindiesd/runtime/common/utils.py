@@ -16,7 +16,6 @@ import argparse
 import os
 import csv
 import logging
-import sys
 
 
 def check_soc_version(arg_soc: str):
