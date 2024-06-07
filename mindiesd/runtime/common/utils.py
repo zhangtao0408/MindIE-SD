@@ -61,6 +61,18 @@ def check_symlink(path: str):
     return ret
 
 
+def check_owner(path: str):
+    """
+    check the path owner
+    param: the input path
+    return: whether the path owner is current user or not
+    """
+    path_stat = os.stat(path)
+    path_owner, path_gid = path_stat.st_uid, path_stat.st_gid
+    user_check = path_owner == os.getuid() and path_owner == os.geteuid()
+    return path_owner == 0 or path_gid in os.getgroups() or user_check
+
+
 def parse_arguments():
     parser = argparse.ArgumentParser()
     parser.add_argument(

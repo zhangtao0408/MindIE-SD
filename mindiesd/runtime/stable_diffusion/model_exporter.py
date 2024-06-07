@@ -19,6 +19,7 @@ from diffusers import DDIMScheduler
 from mindiesd.pipeline.mindie_stablediffusion_pipeline import MindIEStableDiffusionPipeline
 from mindiesd.runtime.common.common_export import ClipExport, VaeExport, Scheduler, \
     SchedulerParallel, CatExport, UnetExport, UnetExportInit
+from mindiesd.runtime.common.utils import check_owner, check_symlink
 
 
 class ModelExporter:
@@ -30,6 +31,9 @@ class ModelExporter:
         clip_path = os.path.join(save_dir, "clip/trace")
         if not os.path.exists(clip_path):
             os.makedirs(clip_path, mode=0o640)
+
+        if not check_owner(clip_path) or not check_symlink(clip_path):
+            raise RuntimeError("The path is not owned by current user or root, or is symbolic link.")
 
         clip_pt_path = os.path.join(clip_path, f"clip_bs{batch_size}.pt")
         if os.path.exists(clip_pt_path):
@@ -53,6 +57,9 @@ class ModelExporter:
         if not os.path.exists(vae_path):
             os.makedirs(vae_path, mode=0o640)
 
+        if not check_owner(vae_path) or not check_symlink(vae_path):
+            raise RuntimeError("The path is not owned by current user or root, or is symbolic link.")
+
         vae_pt_path = os.path.join(vae_path, f"vae_bs{batch_size}.pt")
         if os.path.exists(vae_pt_path):
             return
@@ -75,6 +82,9 @@ class ModelExporter:
         cat_path = os.path.join(save_dir, "cat/trace")
         if not os.path.exists(cat_path):
             os.makedirs(cat_path, mode=0o640)
+
+        if not check_owner(cat_path) or not check_symlink(cat_path):
+            raise RuntimeError("The path is not owned by current user or root, or is symbolic link.")
 
         cat_pt_path = os.path.join(cat_path, "cat.pt")
         if os.path.exists(cat_pt_path):
@@ -102,6 +112,9 @@ class ModelExporter:
         ddim_path = os.path.join(save_dir, "ddim/trace")
         if not os.path.exists(ddim_path):
             os.makedirs(ddim_path, mode=0o640)
+
+        if not check_owner(ddim_path) or not check_symlink(ddim_path):
+            raise RuntimeError("The path is not owned by current user or root, or is symbolic link.")
 
         ddim_pt_path = os.path.join(ddim_path, f"ddim{batch_size}.pt")
         if os.path.exists(ddim_pt_path):
@@ -146,6 +159,9 @@ class ModelExporter:
         ddim_path = os.path.join(save_dir, "ddim/trace")
         if not os.path.exists(ddim_path):
             os.makedirs(ddim_path, mode=0o640)
+
+        if not check_owner(ddim_path) or not check_symlink(ddim_path):
+            raise RuntimeError("The path is not owned by current user or root, or is symbolic link.")
 
         ddim_pt_path = os.path.join(ddim_path, f"ddim{batch_size}.pt")
         if os.path.exists(ddim_pt_path):
@@ -196,6 +212,9 @@ class ModelExporter:
         if not os.path.exists(unet_path):
             os.makedirs(unet_path, mode=0o640)
 
+        if not check_owner(unet_path) or not check_symlink(unet_path):
+            raise RuntimeError("The path is not owned by current user or root, or is symbolic link.")
+
         unet_pt_path = os.path.join(unet_path, f"unet_bs{batch_size}.pt")
         if os.path.exists(unet_pt_path):
             return
@@ -231,6 +250,9 @@ class ModelExporter:
         unet_path = os.path.join(save_dir, "unet")
         if not os.path.exists(unet_path):
             os.makedirs(unet_path, mode=0o640)
+
+        if not check_owner(unet_path) or not check_symlink(unet_path):
+            raise RuntimeError("The path is not owned by current user or root, or is symbolic link.")
 
         unet_pt_path = os.path.join(unet_path, f"unet_bs{batch_size}_{if_skip}.pt")
         if os.path.exists(unet_pt_path):
