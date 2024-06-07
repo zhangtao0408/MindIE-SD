@@ -39,10 +39,10 @@ class UnetExport(torch.nn.Module):
         super().__init__()
         self.unet_model = unet_model
 
-    def forward(self, sample, timestep, encoder_hidden_states, if_skip, input_cache=None):
+    def forward(self, sample, timestep, encoder_hidden_states, if_skip, inputCache=None):
         if if_skip:
             logging.info("[Unetexport][forward] skip --------")
-            return self.unet_model(sample, timestep, encoder_hidden_states, if_skip=if_skip, input_cache=input_cache)[0]
+            return self.unet_model(sample, timestep, encoder_hidden_states, if_skip=if_skip, inputCache=inputCache)[0]
         else:
             logging.info("[Unetexport][forward] cache --------")
             return self.unet_model(sample, timestep, encoder_hidden_states, if_skip=if_skip)
@@ -120,8 +120,8 @@ class VaeExport(torch.nn.Module):
         self.scaling_factor = scaling_factor
 
     def forward(self, latents):
-        if self.scaling_factor * latents != 0:
-            latents = 1 / (self.scaling_factor * latents)
+        if self.scaling_factor != 0:
+            latents = (1 / self.scaling_factor) * latents
         else:
             logging.error("[ERROR](scaling_factor * latents) is zero!")
             raise ZeroDivisionError
