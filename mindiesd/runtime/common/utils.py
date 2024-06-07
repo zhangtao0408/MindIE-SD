@@ -61,6 +61,18 @@ def check_symlink(path: str):
     return ret
 
 
+def path_check(path: str):
+    """
+    check path
+    param: path
+    return: data real path after check
+    """
+    if os.path.islink(path) or path is None:
+        raise RuntimeError("The path should not be None or a symbolic link file.")
+    path = os.path.realpath(path)
+    return path
+
+
 def check_owner(path: str):
     """
     check the path owner
