@@ -212,7 +212,7 @@ class ModelExporter:
         if not os.path.exists(unet_path):
             os.makedirs(unet_path, mode=0o640)
 
-        if not check_owner(unet_path) or not check_symlink(unet_path):
+        if not check_owner(unet_path):
             raise RuntimeError("The path is not owned by current user or root.")
 
         unet_pt_path = os.path.join(unet_path, f"unet_bs{batch_size}.pt")
@@ -247,11 +247,11 @@ class ModelExporter:
             # 单卡带unetcache
             batch_size = pipe.args.batch_size * 2
 
-        unet_path = os.path.join(path_check(save_dir), "unet")
+        unet_path = os.path.join(path_check(save_dir), "unet/trace")
         if not os.path.exists(unet_path):
             os.makedirs(unet_path, mode=0o640)
 
-        if not check_owner(unet_path) or not check_symlink(unet_path):
+        if not check_owner(unet_path):
             raise RuntimeError("The path is not owned by current user or root.")
 
         unet_pt_path = os.path.join(unet_path, f"unet_bs{batch_size}_{if_skip}.pt")
