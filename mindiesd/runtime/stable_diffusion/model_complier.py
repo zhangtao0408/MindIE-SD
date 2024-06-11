@@ -272,9 +272,9 @@ class ModelCompiler:
         if not check_owner(unet_compiled_dir):
             raise RuntimeError("The path is not owned by current user or root.")
 
-        unet_compiled_path = os.path.join(unet_compiled_dir, f"unet_bs{batch_size}_aie_compile.ts")
-        if os.path.exists(unet_compiled_path):
-            pipe.compiled_unet = torch.jit.load(unet_compiled_path).eval()
+        self.unet_compiled_path = os.path.join(unet_compiled_dir, f"unet_bs{batch_size}_aie_compile.ts")
+        if os.path.exists(self.unet_compiled_path):
+            pipe.compiled_unet = torch.jit.load(self.unet_compiled_path).eval()
         else:
             model = torch.jit.load(os.path.join(normalizing_path, f"unet/trace/unet_bs{batch_size}.pt")).eval()
             pipe.compiled_unet = (
@@ -297,7 +297,7 @@ class ModelCompiler:
                                     precision_policy=_enums.PrecisionPolicy.FP16,
                                     optimization_level=0
                                     ))
-            torch.jit.save(pipe.compiled_unet, unet_compiled_path)
+            torch.jit.save(pipe.compiled_unet, self.unet_compiled_path)
 
     def compile_unet_cache(self, pipe: MindIEStableDiffusionPipeline):
         # trace unet_cache模型
@@ -315,9 +315,9 @@ class ModelCompiler:
         if not check_owner(unet_cache_compiled_dir):
             raise RuntimeError("The path is not owned by current user or root.")
 
-        unet_cache_compiled_path = os.path.join(unet_cache_compiled_dir, f"unet_bs{batch_size}_aie_compile_0.ts")
-        if os.path.exists(unet_cache_compiled_path):
-            pipe.compiled_unet_cache = torch.jit.load(unet_cache_compiled_path).eval()
+        self.unet_cache_compiled_path = os.path.join(unet_cache_compiled_dir, f"unet_bs{batch_size}_aie_compile_0.ts")
+        if os.path.exists(self.unet_cache_compiled_path):
+            pipe.compiled_unet_cache = torch.jit.load(self.unet_cache_compiled_path).eval()
         else:
             unet_cache = torch.jit.load(os.path.join(normalizing_path, f"unet/trace/unet_bs{batch_size}_0.pt")).eval()
 
@@ -343,7 +343,7 @@ class ModelCompiler:
                                     precision_policy=_enums.PrecisionPolicy.FP16,
                                     optimization_level=0
                                     ))
-            torch.jit.save(pipe.compiled_unet_cache, unet_cache_compiled_path)
+            torch.jit.save(pipe.compiled_unet_cache, self.unet_cache_compiled_path)
 
     def compile_unet_skip(self, pipe: MindIEStableDiffusionPipeline):
         # trace unet_skip模型
@@ -361,9 +361,9 @@ class ModelCompiler:
         if not check_owner(unet_skip_compiled_dir):
             raise RuntimeError("The path is not owned by current user or root.")
 
-        unet_skip_compiled_path = os.path.join(unet_skip_compiled_dir, f"unet_bs{batch_size}_aie_compile_1.ts")
-        if os.path.exists(unet_skip_compiled_path):
-            pipe.compiled_unet_skip = torch.jit.load(unet_skip_compiled_path).eval()
+        self.unet_skip_compiled_path = os.path.join(unet_skip_compiled_dir, f"unet_bs{batch_size}_aie_compile_1.ts")
+        if os.path.exists(self.unet_skip_compiled_path):
+            pipe.compiled_unet_skip = torch.jit.load(self.unet_skip_compiled_path).eval()
         else:
             unet_skip = torch.jit.load(
                 os.path.join(pipe.args.output_dir,
@@ -396,7 +396,7 @@ class ModelCompiler:
                                     precision_policy=_enums.PrecisionPolicy.FP16,
                                     optimization_level=0
                                     ))
-            torch.jit.save(pipe.compiled_unet_skip, unet_skip_compiled_path)
+            torch.jit.save(pipe.compiled_unet_skip, self.unet_skip_compiled_path)
 
     def compile_model(self, pipe: MindIEStableDiffusionPipeline):
         self.compile_clip(pipe)
