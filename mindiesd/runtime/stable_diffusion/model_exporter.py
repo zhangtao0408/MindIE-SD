@@ -19,7 +19,7 @@ from diffusers import DDIMScheduler
 from mindiesd.pipeline.mindie_stablediffusion_pipeline import MindIEStableDiffusionPipeline
 from mindiesd.runtime.common.common_export import ClipExport, VaeExport, Scheduler, \
     SchedulerParallel, CatExport, UnetExport, UnetExportInit
-from mindiesd.runtime.common.utils import check_owner, check_symlink, path_check
+from mindiesd.runtime.common.utils import check_owner, path_check
 
 
 class ModelExporter:
