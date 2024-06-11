@@ -30,11 +30,11 @@ class StableDiffusionPipelineCompiler:
 
         if pipe.args.scheduler == "DDIM":
             pipe.scheduler = DDIMScheduler.from_config(pipe.scheduler.config)
-        if pipe.args.scheduler == "Euler":
+        elif pipe.args.scheduler == "Euler":
             pipe.scheduler = EulerDiscreteScheduler.from_config(pipe.scheduler.config)
-        if pipe.args.scheduler == "DPM":
+        elif pipe.args.scheduler == "DPM":
             pipe.scheduler = DPMSolverMultistepScheduler.from_config(pipe.scheduler.config)
-        if pipe.args.scheduler == "SA-Solver":
+        elif pipe.args.scheduler == "SA-Solver":
             pipe.scheduler = SASolverScheduler.from_config(pipe.scheduler.config)
 
         self.model_compiler.compile_model(pipe)

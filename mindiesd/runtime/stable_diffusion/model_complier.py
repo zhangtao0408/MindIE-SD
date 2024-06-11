@@ -26,6 +26,9 @@ from .model_exporter import ModelExporter
 class ModelCompiler:
     def __init__(self, exporter: ModelExporter):
         self.exporter = exporter
+        self.unet_compiled_path = None
+        self.unet_cache_compiled_path = None
+        self.unet_skip_compiled_path = None
 
     @staticmethod
     def compile_scheduler_impl(pipe: MindIEStableDiffusionPipeline, batch_size: int):
@@ -67,18 +70,11 @@ class ModelCompiler:
                                     soc_version=pipe.soc_version,
                                     optimization_level=0))
 
-    @staticmethod
-    def unet_cache_parallel_background(pipe: MindIEStableDiffusionPipeline):
+    def unet_cache_parallel_background(self, pipe: MindIEStableDiffusionPipeline):
         if pipe.args.parallel:
             batch_size = pipe.args.batch_size
         else:
             batch_size = pipe.args.batch_size * 2
-
-        normalizing_path = path_check(pipe.args.output_dir)
-        unet_cache_compiled_dir = os.path.join(normalizing_path, "unet/compile")
-        unet_cache_compiled_path = os.path.join(unet_cache_compiled_dir, f"unet_bs{batch_size}_aie_compile_0.ts")
-        unet_skip_compiled_dir = os.path.join(normalizing_path, "unet/compile")
-        unet_skip_compiled_path = os.path.join(unet_skip_compiled_dir, f"unet_bs{batch_size}_aie_compile_1.ts")
 
         runtime_info_cache = RuntimeIOInfo(
             input_shapes=[
@@ -104,20 +100,16 @@ class ModelCompiler:
         if pipe.args.parallel and hasattr(pipe, 'device_1'):
             pipe.unet_bg_cache = BackgroundRuntimeCache.clone(
                 pipe.device_1,
-                [unet_cache_compiled_path, unet_skip_compiled_path],
+                [self.unet_cache_compiled_path, self.unet_skip_compiled_path],
                 runtime_info_cache)
             pipe.use_parallel_inferencing = True
 
-    @staticmethod
     def unet_init_parallel_background(self, pipe: MindIEStableDiffusionPipeline):
         if pipe.args.parallel:
             batch_size = pipe.args.batch_size
         else:
             batch_size = pipe.args.batch_size * 2
 
-        normalizing_path = path_check(pipe.args.output_dir)
-        unet_compiled_dir = os.path.join(normalizing_path, "unet/compile")
-        unet_compiled_path = os.path.join(unet_compiled_dir, f"unet_bs{batch_size}_aie_compile.ts")
         runtime_info = RuntimeIOInfo(
             input_shapes=[
                 (batch_size,
@@ -137,7 +129,7 @@ class ModelCompiler:
             output_dtypes=[np.float32]
         )
         if pipe.args.parallel and hasattr(pipe, 'device_1'):
-            pipe.unet_bg = BackgroundRuntime.clone(pipe.device_1, unet_compiled_path, runtime_info)
+            pipe.unet_bg = BackgroundRuntime.clone(pipe.device_1, self.unet_compiled_path, runtime_info)
             pipe.use_parallel_inferencing = True
 
     def compile_cat(self, pipe: MindIEStableDiffusionPipeline):
