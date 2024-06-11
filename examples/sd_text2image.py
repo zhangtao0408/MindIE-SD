@@ -24,7 +24,7 @@ from mindiesd.runtime.stable_diffusion.pipeline_compiler import StableDiffusionP
 
 """
 use example:
-python3 sd_text2image.py \
+python3 sd_text2image.py
 """
 
 
