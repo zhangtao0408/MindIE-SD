@@ -28,7 +28,7 @@ from mindiesd.runtime.stable_diffusion.pipeline_compiler import StableDiffusionP
 """
 use example:
 python3 sd_texts2images.py \
-        --model ${model_base} \
+        --model /data/StableDiffusion/stable-diffusion-2-1-base \
         --prompt_file ./prompts.txt \
         --device 0,1 \
         --save_dir ./results \
@@ -108,7 +108,6 @@ def main():
     if args.parallel:
         if (pipe.unet_bg):
             pipe.unet_bg.stop()
-
         if (pipe.unet_bg_cache):
             pipe.unet_bg_cache.stop()
 

@@ -214,7 +214,7 @@ class ModelCompiler:
         if os.path.exists(scheduler_compiled_path):
             pipe.compiled_scheduler = torch.jit.load(scheduler_compiled_path).eval()
         else:
-            pipe.compile_scheduler_impl(pipe, batch_size)
+            self.compile_scheduler_impl(pipe, batch_size)
             torch.jit.save(pipe.compiled_scheduler, scheduler_compiled_path)
 
     def compile_vae(self, pipe: MindIEStableDiffusionPipeline):
@@ -321,7 +321,7 @@ class ModelCompiler:
             output_dtypes=[np.float32]
         )
         if pipe.args.parallel and hasattr(pipe, 'device_1'):
-            pipe.unet_bg = BackgroundRuntime.clone(self.device_1, unet_compiled_path, runtime_info)
+            pipe.unet_bg = BackgroundRuntime.clone(pipe.device_1, unet_compiled_path, runtime_info)
             pipe.use_parallel_inferencing = True
 
     def compile_unet_cache(self, pipe: MindIEStableDiffusionPipeline):
@@ -390,7 +390,7 @@ class ModelCompiler:
         if os.path.exists(unet_skip_compiled_path):
             pipe.compiled_unet_skip = torch.jit.load(unet_skip_compiled_path).eval()
         else:
-            unet_skip = torch.jit.load(os.path.join(self.args.output_dir, f"unet/unet_bs{batch_size}_1.pt")).eval()
+            unet_skip = torch.jit.load(os.path.join(pipe.args.output_dir, f"unet/trace/unet_bs{batch_size}_1.pt")).eval()
 
             pipe.compiled_unet_skip = (
                 mindietorch.compile(unet_skip,

@@ -182,8 +182,6 @@ class BackgroundRuntime:
 
     def infer_asyn(self, feeds: List[np.ndarray]):
         for i, _ in enumerate(self.input_arrays):
-            logging.info(f'bg input shape: {self.input_arrays[i].shape}')
-            logging.info(f'feeds shape: {feeds[i].shape}')
             self.input_arrays[i][:] = feeds[i][:]
 
         self.sync_pipe.send('')
