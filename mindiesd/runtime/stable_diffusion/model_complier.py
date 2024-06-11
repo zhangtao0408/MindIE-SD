@@ -27,6 +27,105 @@ class ModelCompiler:
     def __init__(self, exporter: ModelExporter):
         self.exporter = exporter
 
+    @staticmethod
+    def compile_scheduler_impl(self, pipe: MindIEStableDiffusionPipeline, batch_size: int):
+        normalizing_path = path_check(pipe.args.output_dir)
+        model = torch.jit.load(os.path.join(normalizing_path, f"ddim/trace/ddim{batch_size}.pt")).eval()
+        # 单卡执行采样器compile
+        if not pipe.args.parallel:
+            pipe.compiled_scheduler = (
+                mindietorch.compile(model,
+                                    inputs=[mindietorch.Input((batch_size,
+                                                               pipe.unet.config.out_channels,
+                                                               pipe.unet.config.sample_size,
+                                                               pipe.unet.config.sample_size),
+                                                              dtype=mindietorch.dtype.FLOAT),
+                                            mindietorch.Input((1,),
+                                                              dtype=mindietorch.dtype.INT64),
+                                            mindietorch.Input((batch_size // 2,
+                                                               pipe.unet.config.out_channels,
+                                                               pipe.unet.config.sample_size,
+                                                               pipe.unet.config.sample_size),
+                                                              dtype=mindietorch.dtype.FLOAT),
+                                            mindietorch.Input((1,),
+                                                              dtype=mindietorch.dtype.INT64)],
+                                    allow_tensor_replace_int=True,
+                                    require_full_compilation=False,
+                                    truncate_long_and_double=False,
+                                    precision_policy=_enums.PrecisionPolicy.FP16,
+                                    soc_version=pipe.soc_version,
+                                    optimization_level=0))
+        # 双卡并行执行采样器compile
+        else:
+            pipe.compiled_scheduler = (
+                mindietorch.compile(model,
+                                    inputs=[mindietorch.Input((batch_size,
+                                                               pipe.unet.config.out_channels,
+                                                               pipe.unet.config.sample_size,
+                                                               pipe.unet.config.sample_size),
+                                                              dtype=mindietorch.dtype.FLOAT),
+                                            mindietorch.Input((batch_size,
+                                                               pipe.unet.config.out_channels,
+                                                               pipe.unet.config.sample_size,
+                                                               pipe.unet.config.sample_size),
+                                                              dtype=mindietorch.dtype.FLOAT),
+                                            mindietorch.Input((1,),
+                                                              dtype=mindietorch.dtype.INT64),
+                                            mindietorch.Input((batch_size,
+                                                               pipe.unet.config.out_channels,
+                                                               pipe.unet.config.sample_size,
+                                                               pipe.unet.config.sample_size),
+                                                              dtype=mindietorch.dtype.FLOAT),
+                                            mindietorch.Input((1,),
+                                                              dtype=mindietorch.dtype.INT64)],
+                                    allow_tensor_replace_int=True,
+                                    require_full_compilation=True,
+                                    truncate_long_and_double=False,
+                                    precision_policy=_enums.PrecisionPolicy.FP16,
+                                    soc_version=pipe.soc_version,
+                                    optimization_level=0))
+
+    @staticmethod
+    def unet_cache_parallel_background(self, pipe: MindIEStableDiffusionPipeline):
+        if pipe.args.parallel:
+            batch_size = pipe.args.batch_size
+        else:
+            batch_size = pipe.args.batch_size * 2
+
+        normalizing_path = path_check(pipe.args.output_dir)
+        unet_cache_compiled_dir = os.path.join(normalizing_path, "unet/compile")
+        unet_cache_compiled_path = os.path.join(unet_cache_compiled_dir, f"unet_bs{batch_size}_aie_compile_0.ts")
+        unet_skip_compiled_dir = os.path.join(normalizing_path, "unet/compile")
+        unet_skip_compiled_path = os.path.join(unet_skip_compiled_dir, f"unet_bs{batch_size}_aie_compile_1.ts")
+
+        runtime_info_cache = RuntimeIOInfo(
+            input_shapes=[
+                (batch_size,
+                 pipe.unet.config.out_channels,
+                 pipe.unet.config.sample_size,
+                 pipe.unet.config.sample_size),
+                (1,),
+                (batch_size,
+                 pipe.text_encoder.config.max_position_embeddings,
+                 pipe.text_encoder.config.hidden_size),
+                (1,)
+            ],
+            input_dtypes=[np.float32, np.int64, np.float32, np.int64],
+            output_shapes=[(batch_size,
+                            pipe.unet.config.out_channels,
+                            pipe.unet.config.sample_size,
+                            pipe.unet.config.sample_size),
+                           (batch_size, 640, pipe.unet.config.sample_size, pipe.unet.config.sample_size)],
+            output_dtypes=[np.float32, np.float32]
+        )
+
+        if pipe.args.parallel and hasattr(pipe, 'device_1'):
+            pipe.unet_bg_cache = BackgroundRuntimeCache.clone(
+                pipe.device_1,
+                [unet_cache_compiled_path, unet_skip_compiled_path],
+                runtime_info_cache)
+            pipe.use_parallel_inferencing = True
+
     def compile_cat(self, pipe: MindIEStableDiffusionPipeline):
         # trace cat模型
         self.exporter.export_cat(pipe)
@@ -90,64 +189,6 @@ class ModelCompiler:
                                     soc_version=pipe.soc_version,
                                     optimization_level=0))
             torch.jit.save(pipe.compiled_clip_model, clip_compiled_path)
-
-    @staticmethod
-    def compile_scheduler_impl(self, pipe: MindIEStableDiffusionPipeline, batch_size: int):
-        normalizing_path = path_check(pipe.args.output_dir)
-        model = torch.jit.load(os.path.join(normalizing_path, f"ddim/trace/ddim{batch_size}.pt")).eval()
-        # 单卡执行采样器compile
-        if not pipe.args.parallel:
-            pipe.compiled_scheduler = (
-                mindietorch.compile(model,
-                                    inputs=[mindietorch.Input((batch_size,
-                                                               pipe.unet.config.out_channels,
-                                                               pipe.unet.config.sample_size,
-                                                               pipe.unet.config.sample_size),
-                                                              dtype=mindietorch.dtype.FLOAT),
-                                            mindietorch.Input((1,),
-                                                              dtype=mindietorch.dtype.INT64),
-                                            mindietorch.Input((batch_size // 2,
-                                                               pipe.unet.config.out_channels,
-                                                               pipe.unet.config.sample_size,
-                                                               pipe.unet.config.sample_size),
-                                                              dtype=mindietorch.dtype.FLOAT),
-                                            mindietorch.Input((1,),
-                                                              dtype=mindietorch.dtype.INT64)],
-                                    allow_tensor_replace_int=True,
-                                    require_full_compilation=False,
-                                    truncate_long_and_double=False,
-                                    precision_policy=_enums.PrecisionPolicy.FP16,
-                                    soc_version=pipe.soc_version,
-                                    optimization_level=0))
-        # 双卡并行执行采样器compile
-        else:
-            pipe.compiled_scheduler = (
-                mindietorch.compile(model,
-                                    inputs=[mindietorch.Input((batch_size,
-                                                               pipe.unet.config.out_channels,
-                                                               pipe.unet.config.sample_size,
-                                                               pipe.unet.config.sample_size),
-                                                              dtype=mindietorch.dtype.FLOAT),
-                                            mindietorch.Input((batch_size,
-                                                               pipe.unet.config.out_channels,
-                                                               pipe.unet.config.sample_size,
-                                                               pipe.unet.config.sample_size),
-                                                              dtype=mindietorch.dtype.FLOAT),
-                                            mindietorch.Input((1,),
-                                                              dtype=mindietorch.dtype.INT64),
-                                            mindietorch.Input((batch_size,
-                                                               pipe.unet.config.out_channels,
-                                                               pipe.unet.config.sample_size,
-                                                               pipe.unet.config.sample_size),
-                                                              dtype=mindietorch.dtype.FLOAT),
-                                            mindietorch.Input((1,),
-                                                              dtype=mindietorch.dtype.INT64)],
-                                    allow_tensor_replace_int=True,
-                                    require_full_compilation=True,
-                                    truncate_long_and_double=False,
-                                    precision_policy=_enums.PrecisionPolicy.FP16,
-                                    soc_version=pipe.soc_version,
-                                    optimization_level=0))
 
     def compile_scheduler(self, pipe: MindIEStableDiffusionPipeline):
         # trace 采样器模型
@@ -281,46 +322,6 @@ class ModelCompiler:
         )
         if pipe.args.parallel and hasattr(pipe, 'device_1'):
             pipe.unet_bg = BackgroundRuntime.clone(self.device_1, unet_compiled_path, runtime_info)
-            pipe.use_parallel_inferencing = True
-
-    def unet_cache_parallel_background(self, pipe: MindIEStableDiffusionPipeline):
-        if pipe.args.parallel:
-            batch_size = pipe.args.batch_size
-        else:
-            batch_size = pipe.args.batch_size * 2
-
-        normalizing_path = path_check(pipe.args.output_dir)
-        unet_cache_compiled_dir = os.path.join(normalizing_path, "unet/compile")
-        unet_cache_compiled_path = os.path.join(unet_cache_compiled_dir, f"unet_bs{batch_size}_aie_compile_0.ts")
-        unet_skip_compiled_dir = os.path.join(normalizing_path, "unet/compile")
-        unet_skip_compiled_path = os.path.join(unet_skip_compiled_dir, f"unet_bs{batch_size}_aie_compile_1.ts")
-
-        runtime_info_cache = RuntimeIOInfo(
-            input_shapes=[
-                (batch_size,
-                 pipe.unet.config.out_channels,
-                 pipe.unet.config.sample_size,
-                 pipe.unet.config.sample_size),
-                (1,),
-                (batch_size,
-                 pipe.text_encoder.config.max_position_embeddings,
-                 pipe.text_encoder.config.hidden_size),
-                (1,)
-            ],
-            input_dtypes=[np.float32, np.int64, np.float32, np.int64],
-            output_shapes=[(batch_size,
-                            pipe.unet.config.out_channels,
-                            pipe.unet.config.sample_size,
-                            pipe.unet.config.sample_size),
-                           (batch_size, 640, pipe.unet.config.sample_size, pipe.unet.config.sample_size)],
-            output_dtypes=[np.float32, np.float32]
-        )
-
-        if pipe.args.parallel and hasattr(pipe, 'device_1'):
-            pipe.unet_bg_cache = BackgroundRuntimeCache.clone(
-                pipe.device_1,
-                [unet_cache_compiled_path, unet_skip_compiled_path],
-                runtime_info_cache)
             pipe.use_parallel_inferencing = True
 
     def compile_unet_cache(self, pipe: MindIEStableDiffusionPipeline):
