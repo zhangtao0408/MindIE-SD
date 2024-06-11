@@ -25,6 +25,22 @@ from mindiesd.runtime.common.utils import parse_arguments, PromptLoader
 from mindiesd.runtime.stable_diffusion.pipeline_compiler import StableDiffusionPipelineCompiler
 
 
+"""
+use example:
+python3 sd_texts2images.py \
+        --model ${model_base} \
+        --prompt_file ./prompts.txt \
+        --device 0,1 \
+        --save_dir ./results \
+        --steps 50 \
+        --scheduler DDIM \
+        --soc A2 \
+        --output_dir ./models \
+        --use_cache \
+        --parallel
+"""
+
+
 def main():
     args = parse_arguments()
     save_dir = args.save_dir
@@ -33,7 +49,7 @@ def main():
         os.makedirs(save_dir)
 
     pipe = MindIEStableDiffusionPipeline.from_pretrained(args.model).to("cpu")
-    pipe.parser_args(args)
+    pipe.parse_args(args)
     if args.parallel:
         mindietorch.set_device(args.device[0])
     else:
@@ -72,26 +88,7 @@ def main():
         infer_num += args.batch_size
 
         start_time = time.time()
-
-        if args.scheduler == "DDIM":
-            if args.parallel:
-                images = pipe.ascendie_infer_ddim(
-                    pipe_params,
-                    prompts
-                )
-            else:
-                stream = mindietorch.npu.Stream("npu:" + str(args.device))
-                with mindietorch.npu.stream(stream):
-                    images = pipe.ascendie_infer_ddim(
-                        pipe_params,
-                        prompts
-                    )
-        else:
-            images = pipe.forward(
-                pipe_params,
-                prompts
-            )
-
+        images = pipe.forward(pipe_params, prompts)
         use_time += time.time() - start_time
 
         for j in range(n_prompts):
@@ -108,7 +105,7 @@ def main():
     print(f"[info] infer number: {infer_num}; use time: {use_time:.3f}s\n"
           f"average time: {use_time / infer_num:.3f}s\n")
 
-    if args.parallel and hasattr(pipe, 'device_1'):
+    if args.parallel:
         if (pipe.unet_bg):
             pipe.unet_bg.stop()
 

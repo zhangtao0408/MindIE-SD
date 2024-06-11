@@ -220,7 +220,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
 
         return latents
 
-    def forward(
+    def infer(
             self,
             pipe_params: PipelineInferParam,
             prompt: Union[str, List[str]],
@@ -396,7 +396,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
         return (image, has_nsfw_concept)
 
     @torch.no_grad()
-    def forward_ddim(
+    def infer_ddim(
             self,
             pipe_params: PipelineInferParam,
             prompt: Union[str, List[str]],
@@ -604,3 +604,16 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
             text_embeddings = torch.cat([uncond_embeddings, text_embeddings])
 
         return text_embeddings
+
+    def forward(
+            self,
+            pipe_params: PipelineInferParam,
+            prompt: Union[str, List[str]],
+            height: Optional[int] = None,
+            width: Optional[int] = None,
+            **kwargs,
+    ):
+        if self.args.scheduler == "DDIM":
+            return self.infer_ddim(pipe_params, prompt, height, width)
+        else:
+            return self.infer(pipe_params, prompt, height, width)

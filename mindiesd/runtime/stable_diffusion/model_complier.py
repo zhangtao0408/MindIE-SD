@@ -28,7 +28,7 @@ class ModelCompiler:
         self.exporter = exporter
 
     @staticmethod
-    def compile_scheduler_impl(self, pipe: MindIEStableDiffusionPipeline, batch_size: int):
+    def compile_scheduler_impl(pipe: MindIEStableDiffusionPipeline, batch_size: int):
         normalizing_path = path_check(pipe.args.output_dir)
         model = torch.jit.load(os.path.join(normalizing_path, f"ddim/trace/ddim{batch_size}.pt")).eval()
         # 单卡执行采样器compile
@@ -86,7 +86,7 @@ class ModelCompiler:
                                     optimization_level=0))
 
     @staticmethod
-    def unet_cache_parallel_background(self, pipe: MindIEStableDiffusionPipeline):
+    def unet_cache_parallel_background(pipe: MindIEStableDiffusionPipeline):
         if pipe.args.parallel:
             batch_size = pipe.args.batch_size
         else:
