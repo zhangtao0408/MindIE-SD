@@ -31,24 +31,24 @@ class ModelCompiler:
     def compile_scheduler_impl(pipe: MindIEStableDiffusionPipeline, batch_size: int):
         normalizing_path = path_check(pipe.args.output_dir)
         model = torch.jit.load(os.path.join(normalizing_path, f"ddim/trace/ddim{batch_size}.pt")).eval()
+        pt_input1 = mindietorch.Input((batch_size,
+                                       pipe.unet.config.out_channels,
+                                       pipe.unet.config.sample_size,
+                                       pipe.unet.config.sample_size),
+                                      dtype=mindietorch.dtype.FLOAT)
+        pt_input2 = mindietorch.Input((1,), dtype=mindietorch.dtype.INT64)
         # 单卡执行采样器compile
         if not pipe.args.parallel:
             pipe.compiled_scheduler = (
                 mindietorch.compile(model,
-                                    inputs=[mindietorch.Input((batch_size,
-                                                               pipe.unet.config.out_channels,
-                                                               pipe.unet.config.sample_size,
-                                                               pipe.unet.config.sample_size),
-                                                              dtype=mindietorch.dtype.FLOAT),
-                                            mindietorch.Input((1,),
-                                                              dtype=mindietorch.dtype.INT64),
+                                    inputs=[pt_input1,
+                                            pt_input2,
                                             mindietorch.Input((batch_size // 2,
                                                                pipe.unet.config.out_channels,
                                                                pipe.unet.config.sample_size,
                                                                pipe.unet.config.sample_size),
                                                               dtype=mindietorch.dtype.FLOAT),
-                                            mindietorch.Input((1,),
-                                                              dtype=mindietorch.dtype.INT64)],
+                                            pt_input2],
                                     allow_tensor_replace_int=True,
                                     require_full_compilation=False,
                                     truncate_long_and_double=False,
@@ -59,25 +59,7 @@ class ModelCompiler:
         else:
             pipe.compiled_scheduler = (
                 mindietorch.compile(model,
-                                    inputs=[mindietorch.Input((batch_size,
-                                                               pipe.unet.config.out_channels,
-                                                               pipe.unet.config.sample_size,
-                                                               pipe.unet.config.sample_size),
-                                                              dtype=mindietorch.dtype.FLOAT),
-                                            mindietorch.Input((batch_size,
-                                                               pipe.unet.config.out_channels,
-                                                               pipe.unet.config.sample_size,
-                                                               pipe.unet.config.sample_size),
-                                                              dtype=mindietorch.dtype.FLOAT),
-                                            mindietorch.Input((1,),
-                                                              dtype=mindietorch.dtype.INT64),
-                                            mindietorch.Input((batch_size,
-                                                               pipe.unet.config.out_channels,
-                                                               pipe.unet.config.sample_size,
-                                                               pipe.unet.config.sample_size),
-                                                              dtype=mindietorch.dtype.FLOAT),
-                                            mindietorch.Input((1,),
-                                                              dtype=mindietorch.dtype.INT64)],
+                                    inputs=[pt_input1, pt_input1, pt_input2, pt_input1, pt_input2],
                                     allow_tensor_replace_int=True,
                                     require_full_compilation=True,
                                     truncate_long_and_double=False,
