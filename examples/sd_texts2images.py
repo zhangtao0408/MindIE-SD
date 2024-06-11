@@ -103,8 +103,12 @@ def main():
 
             image_info[-1]['images'].append(image_save_path)
 
-    logging.info(f"[info] infer number: {infer_num}; use time: {use_time:.3f}s\n"
-          f"average time: {use_time / infer_num:.3f}s\n")
+    if infer_num != 0:
+        average_time = use_time / infer_num
+        logging.info(f"[info] infer number: {infer_num}; use time: {use_time:.3f}s\n"
+              f"average time: {average_time:.3f}s\n")
+    else:
+        logging.error("infer_num is zero")
 
     if args.parallel:
         if (pipe.unet_bg):
