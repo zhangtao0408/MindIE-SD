@@ -22,7 +22,7 @@ MindIESDVersion="1.0.RC1"
 if [ ! -f "${PROJ_ROOT_DIR}"/../CI/config/version.ini ]; then
     echo "version.ini is not exsited !"
 else
-    MindIEServiceVersion=$(cat ${PROJ_ROOT_DIR}/../CI/config/version.ini | grep "PackageName" | cut -d "=" -f 2)
+    MindIESDVersion=$(cat ${PROJ_ROOT_DIR}/../CI/config/version.ini | grep "PackageName" | cut -d "=" -f 2)
 fi
 echo "MindIESDVersion $MindIESDVersion"
 python3 ${PROJ_ROOT_DIR}/setup.py --setup_cmd='bdist_wheel' --version=${MindIESDVersion}
