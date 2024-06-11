@@ -126,6 +126,38 @@ class ModelCompiler:
                 runtime_info_cache)
             pipe.use_parallel_inferencing = True
 
+    @staticmethod
+    def unet_init_parallel_background(self, pipe: MindIEStableDiffusionPipeline):
+        if pipe.args.parallel:
+            batch_size = pipe.args.batch_size
+        else:
+            batch_size = pipe.args.batch_size * 2
+
+        normalizing_path = path_check(pipe.args.output_dir)
+        unet_compiled_dir = os.path.join(normalizing_path, "unet/compile")
+        unet_compiled_path = os.path.join(unet_compiled_dir, f"unet_bs{batch_size}_aie_compile.ts")
+        runtime_info = RuntimeIOInfo(
+            input_shapes=[
+                (batch_size,
+                 pipe.unet.config.out_channels,
+                 pipe.unet.config.sample_size,
+                 pipe.unet.config.sample_size),
+                (1,),
+                (batch_size,
+                 pipe.text_encoder.config.max_position_embeddings,
+                 pipe.text_encoder.config.hidden_size)
+            ],
+            input_dtypes=[np.float32, np.int64, np.float32],
+            output_shapes=[(batch_size,
+                            pipe.unet.config.out_channels,
+                            pipe.unet.config.sample_size,
+                            pipe.unet.config.sample_size)],
+            output_dtypes=[np.float32]
+        )
+        if pipe.args.parallel and hasattr(pipe, 'device_1'):
+            pipe.unet_bg = BackgroundRuntime.clone(pipe.device_1, unet_compiled_path, runtime_info)
+            pipe.use_parallel_inferencing = True
+
     def compile_cat(self, pipe: MindIEStableDiffusionPipeline):
         # trace cat模型
         self.exporter.export_cat(pipe)
@@ -293,37 +325,6 @@ class ModelCompiler:
                                     ))
             torch.jit.save(pipe.compiled_unet, unet_compiled_path)
 
-    def unet_init_parallel_background(self, pipe: MindIEStableDiffusionPipeline):
-        if pipe.args.parallel:
-            batch_size = pipe.args.batch_size
-        else:
-            batch_size = pipe.args.batch_size * 2
-
-        normalizing_path = path_check(pipe.args.output_dir)
-        unet_compiled_dir = os.path.join(normalizing_path, "unet/compile")
-        unet_compiled_path = os.path.join(unet_compiled_dir, f"unet_bs{batch_size}_aie_compile.ts")
-        runtime_info = RuntimeIOInfo(
-            input_shapes=[
-                (batch_size,
-                 pipe.unet.config.out_channels,
-                 pipe.unet.config.sample_size,
-                 pipe.unet.config.sample_size),
-                (1,),
-                (batch_size,
-                 pipe.text_encoder.config.max_position_embeddings,
-                 pipe.text_encoder.config.hidden_size)
-            ],
-            input_dtypes=[np.float32, np.int64, np.float32],
-            output_shapes=[(batch_size,
-                            pipe.unet.config.out_channels,
-                            pipe.unet.config.sample_size,
-                            pipe.unet.config.sample_size)],
-            output_dtypes=[np.float32]
-        )
-        if pipe.args.parallel and hasattr(pipe, 'device_1'):
-            pipe.unet_bg = BackgroundRuntime.clone(pipe.device_1, unet_compiled_path, runtime_info)
-            pipe.use_parallel_inferencing = True
-
     def compile_unet_cache(self, pipe: MindIEStableDiffusionPipeline):
         # trace unet_cache模型
         self.exporter.export_unet_cache(pipe, 0)
@@ -390,7 +391,10 @@ class ModelCompiler:
         if os.path.exists(unet_skip_compiled_path):
             pipe.compiled_unet_skip = torch.jit.load(unet_skip_compiled_path).eval()
         else:
-            unet_skip = torch.jit.load(os.path.join(pipe.args.output_dir, f"unet/trace/unet_bs{batch_size}_1.pt")).eval()
+            unet_skip = torch.jit.load(
+                os.path.join(pipe.args.output_dir,
+                             f"unet/trace/unet_bs{batch_size}_1.pt")
+            ).eval()
 
             pipe.compiled_unet_skip = (
                 mindietorch.compile(unet_skip,

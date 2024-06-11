@@ -15,6 +15,7 @@
 import json
 import os
 import time
+import logging
 import sys
 from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent.parent))
@@ -84,7 +85,7 @@ def main():
         save_names = input_info['save_names']
         n_prompts = input_info['n_prompts']
 
-        print(f"[{infer_num + n_prompts}/{len(prompt_loader)}]: {prompts}")
+        logging.info(f"[{infer_num + n_prompts}/{len(prompt_loader)}]: {prompts}")
         infer_num += args.batch_size
 
         start_time = time.time()
@@ -102,7 +103,7 @@ def main():
 
             image_info[-1]['images'].append(image_save_path)
 
-    print(f"[info] infer number: {infer_num}; use time: {use_time:.3f}s\n"
+    logging.info(f"[info] infer number: {infer_num}; use time: {use_time:.3f}s\n"
           f"average time: {use_time / infer_num:.3f}s\n")
 
     if args.parallel:

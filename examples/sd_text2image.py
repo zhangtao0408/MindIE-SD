@@ -12,14 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
 import sys
 from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 import mindietorch
 from mindiesd.pipeline.mindie_stablediffusion_pipeline import MindIEStableDiffusionPipeline, PipelineInferParam
-from mindiesd.runtime.common.utils import parse_arguments, PromptLoader
+from mindiesd.runtime.common.utils import parse_arguments
 from mindiesd.runtime.stable_diffusion.pipeline_compiler import StableDiffusionPipelineCompiler
 
 
@@ -54,7 +53,8 @@ def main():
         skip_steps[int(i)] = 1
 
     pipe_params = PipelineInferParam(num_inference_steps=args.steps, skip_steps=skip_steps, flag_cache=flag_cache)
-    prompt = "Beautiful illustration of Snow piles. in a serene landscape, magic realism, narrative realism, beautiful matte painting, heavenly lighting, retrowave, 4 k hd wallpaper"
+    prompt = ("Beautiful illustration of Snow piles. in a serene landscape, magic realism, narrative realism, "
+              "beautiful matte painting, heavenly lighting, retrowave, 4 k hd wallpaper")
     images = pipe.forward(pipe_params, prompt)
 
     image = images[0][0]
