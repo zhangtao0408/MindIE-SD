@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import os
+import logging
 import transformers
 
 
@@ -20,7 +21,9 @@ def main():
     transformers_path = transformers.__path__
     transformers_version = transformers.__version__
     
-    assert transformers_version is not '4.26.1', "expectation transformers==4.26.1"        
+    if transformers_version != '4.26.1':
+        logging.error("expectation transformers==4.26.1")
+        raise RuntimeError
     os.system(f'patch -p0 {transformers_path[0]}/models/clip/modeling_clip.py clip.patch')
 
 

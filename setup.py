@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
+import logging
 import os
 import sys
 import argparse
@@ -28,7 +28,7 @@ parser.add_argument("--version", type=str, default="1.0.RC1")
 args = parser.parse_args()
 # 把路径参数从系统命令中移除，只保留setup需要的参数
 sys.argv = [sys.argv[0], args.setup_cmd]
-print(sys.argv)
+logging.info(sys.argv)
 
 mindie_sd_version = args.version
 

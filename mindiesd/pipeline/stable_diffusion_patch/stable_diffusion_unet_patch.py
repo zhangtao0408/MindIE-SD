@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import os
+import logging
 import diffusers
 
 
@@ -20,7 +21,9 @@ def main():
     diffusers_path = diffusers.__path__
     diffusers_version = diffusers.__version__
 
-    assert diffusers_version is not '0.26.3', "expectation diffusers==0.26.3"
+    if diffusers_version != '0.26.3':
+        logging.error("expectation diffusers==0.26.3")
+        raise RuntimeError
     os.system(f'patch -p0 {diffusers_path[0]}/models/unets/unet_2d_condition.py unet_2d_condition.patch')
 
 

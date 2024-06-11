@@ -91,6 +91,7 @@ class ModelCompiler:
                                     optimization_level=0))
             torch.jit.save(pipe.compiled_clip_model, clip_compiled_path)
 
+    @staticmethod
     def compile_scheduler_impl(self, pipe: MindIEStableDiffusionPipeline, batch_size: int):
         normalizing_path = path_check(pipe.args.output_dir)
         model = torch.jit.load(os.path.join(normalizing_path, f"ddim/trace/ddim{batch_size}.pt")).eval()
@@ -278,9 +279,9 @@ class ModelCompiler:
                             pipe.unet.config.sample_size)],
             output_dtypes=[np.float32]
         )
-        if pipe.args.parallel and hasattr(self, 'device_1'):
-            self.unet_bg = BackgroundRuntime.clone(self.device_1, unet_compiled_path, runtime_info)
-            self.use_parallel_inferencing = True
+        if pipe.args.parallel and hasattr(pipe, 'device_1'):
+            pipe.unet_bg = BackgroundRuntime.clone(self.device_1, unet_compiled_path, runtime_info)
+            pipe.use_parallel_inferencing = True
 
     def unet_cache_parallel_background(self, pipe: MindIEStableDiffusionPipeline):
         if pipe.args.parallel:
@@ -315,12 +316,12 @@ class ModelCompiler:
             output_dtypes=[np.float32, np.float32]
         )
 
-        if pipe.args.parallel and hasattr(self, 'device_1'):
-            self.unet_bg_cache = BackgroundRuntimeCache.clone(
-                self.device_1,
+        if pipe.args.parallel and hasattr(pipe, 'device_1'):
+            pipe.unet_bg_cache = BackgroundRuntimeCache.clone(
+                pipe.device_1,
                 [unet_cache_compiled_path, unet_skip_compiled_path],
                 runtime_info_cache)
-            self.use_parallel_inferencing = True
+            pipe.use_parallel_inferencing = True
 
     def compile_unet_cache(self, pipe: MindIEStableDiffusionPipeline):
         # trace unet_cache模型

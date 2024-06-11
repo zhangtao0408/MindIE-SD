@@ -62,7 +62,7 @@ def main():
     current_prompt = None
     pipe_params = PipelineInferParam(num_inference_steps=args.steps, skip_steps=skip_steps, flag_cache=flag_cache)
 
-    for i, input_info in enumerate(prompt_loader):
+    for _, input_info in enumerate(prompt_loader):
         prompts = input_info['prompts']
         catagories = input_info['catagories']
         save_names = input_info['save_names']
