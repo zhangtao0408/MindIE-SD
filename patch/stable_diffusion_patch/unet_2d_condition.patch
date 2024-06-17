@@ -103,7 +103,7 @@
 
          if is_controlnet:
              new_down_block_res_samples = ()
-@@ -1146,61 +1175,85 @@
+@@ -1146,61 +1175,83 @@
              down_block_res_samples = new_down_block_res_samples
 
          # 4. mid

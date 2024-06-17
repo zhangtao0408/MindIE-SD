@@ -1,6 +1,6 @@
 --- attention_processor.py	2024-02-22 19:06:56.596000000 +0800
 +++ attention_processor.py	2024-02-22 19:07:17.232000000 +0800
-@@ -205,10 +205,11 @@
+@@ -205,10 +205,7 @@
          # We use the AttnProcessor2_0 by default when torch 2.x is used which uses
          # torch.nn.functional.scaled_dot_product_attention for native Flash/memory_efficient_attention
          # but only if it has the default `scale` argument. TODO remove scale_qk check when we move to torch 2.1
