@@ -15,6 +15,11 @@
 set -e
 BUILD_DIR=$(dirname $(readlink -f $0))
 PROJ_ROOT_DIR=${BUILD_DIR}/..
+export OUTPUT_DIR=$PROJ_ROOT_DIR/output
+
+if [ ! -d "$OUTPUT_DIR" ];then
+    mkdir -p $OUTPUT_DIR
+fi
 
 rm -rf ${PROJ_ROOT_DIR}/dist/*
 cd ${PROJ_ROOT_DIR}
@@ -26,4 +31,14 @@ else
 fi
 echo "MindIESDVersion $MindIESDVersion"
 python3 ${PROJ_ROOT_DIR}/setup.py --setup_cmd='bdist_wheel' --version=${MindIESDVersion}
-cd -
+
+cd $OUTPUT_DIR
+rm -rf $OUTPUT_DIR/*
+mkdir -p $OUTPUT_DIR/Ascend-mindie-sd_${MindIESDVersion}_linux
+cp ${PROJ_ROOT_DIR}/dist/mindie*.whl ./Ascend-mindie-sd_${MindIESDVersion}_linux
+cp -r ${PROJ_ROOT_DIR}/patch/stable_diffusion_patch ./Ascend-mindie-sd_${MindIESDVersion}_linux
+cp ${PROJ_ROOT_DIR}/requirements.txt ./Ascend-mindie-sd_${MindIESDVersion}_linux
+
+tar_package_name="Ascend-mindie-sd_${MindIESDVersion}_linux.tar.gz"
+tar czf $tar_package_name ./Ascend-mindie-sd_${MindIESDVersion}_linux --owner=0 --group=0
+rm -rf ./Ascend-mindie-sd_${MindIESDVersion}_linux
