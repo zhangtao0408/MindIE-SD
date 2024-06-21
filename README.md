@@ -21,12 +21,15 @@ MindIE-SD其依赖组件为driver驱动包、firmware固件包、CANN开发套�
 
 ### 2.1 安装驱动和固件
 
-1. [获取地址](https://www.hiascend.com/zh/hardware/firmware-drivers/community?product=2&model=15&cann=6.3.RC2.alpha002&driver=1.0.19.alpha)
-2. [安装指导手册](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/63RC2alpha002/softwareinstall/instg/instg_000018.html)
+1. 获取地址
+- [800I A2](https://www.hiascend.com/hardware/firmware-drivers/community?product=4&model=32&cann=8.0.RC1.beta1&driver=1.0.RC1.alpha)
+- [Duo卡](https://www.hiascend.com/hardware/firmware-drivers/community?product=2&model=17&cann=8.0.RC2.alpha002&driver=1.0.22.alpha)
+2. [安装指导手册](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/80RC2alpha002/softwareinst/instg/instg_0019.html)
 ### 2.2 CANN开发套件包+kernel包+MindIE包下载
 1. 下载：
-- 800I A2: https://www.hiascend.com/developer/download/community/result?module=pt+ie+cann&product=4&model=32
-2. 安装：[环境准备指导](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/63RC2alpha002/softwareinstall/instg/instg_000021.html)
+- [800I A2](https://www.hiascend.com/developer/download/community/result?module=pt+ie+cann&product=4&model=32)
+- [Duo卡](https://www.hiascend.com/developer/download/community/result?module=pt+ie+cann&product=2&model=17)
+2. [环境准备指导](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/80RC2alpha002/softwareinst/instg/instg_0001.html)
 
 3. 快速安装：
 - CANN开发套件包+kernel包安装
