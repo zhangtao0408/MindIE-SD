@@ -99,7 +99,7 @@ class BackgroundRuntime:
         # The sub process function
         # Create a runtime
         mindietorch.set_device(device_id)
-        logging.info(f"[INFO] bg device id: {device_id}")
+        logging.info("[INFO] bg device id: %d", device_id)
 
         # Tell the main function that we are ready
         model = torch.jit.load(model_path).eval()
@@ -249,7 +249,7 @@ class BackgroundRuntimeCache:
         # The sub process function
         # Create a runtime
         mindietorch.set_device(device_id)
-        logging.info(f"[INFO] bg device id: {device_id}")
+        logging.info("[INFO] bg device id: %d", device_id)
 
         # Tell the main function that we are ready
         model_cache = torch.jit.load(model_path[0]).eval()

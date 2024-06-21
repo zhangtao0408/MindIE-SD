@@ -12,6 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+"""
+use example:
+python3 sd_text2image.py
+"""
+
 import sys
 from pathlib import Path
 sys.path.append(str(Path(__file__).resolve().parent.parent))
@@ -22,15 +27,8 @@ from mindiesd.runtime.common.utils import parse_arguments
 from mindiesd.runtime.stable_diffusion.pipeline_compiler import StableDiffusionPipelineCompiler
 
 
-"""
-use example:
-python3 sd_text2image.py
-"""
-
-
 def main():
     args = parse_arguments()
-    args.save_dir = "./result.png"
     args.model = "/data/StableDiffusion/stable-diffusion-2-1-base"
     args.scheduler = "DDIM"
     args.device = 1
@@ -58,7 +56,7 @@ def main():
     images = pipe.forward(pipe_params, prompt)
 
     image = images[0][0]
-    image.save(args.save_dir)
+    image.save("./result.png")
     mindietorch.finalize()
 
 
