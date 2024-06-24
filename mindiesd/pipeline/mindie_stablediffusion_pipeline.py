@@ -57,7 +57,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
 
         if isinstance(args.device, list):
             self.device_0, self.device_1 = args.device
-            logging.info(f'Using parallel inferencing on device {self.device_0} and {self.device_1}')
+            logging.info('Using parallel inferencing on device %d and %d', self.device_0, self.device_1)
         else:
             self.device_0 = args.device
 
@@ -248,7 +248,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
         # check compile
         if not self.is_init:
             logging.error("Pipeline has not been compiled.")
-            return ValueError
+            raise ValueError
 
         # 3. Encode input prompt
         text_embeddings = self.encode_prompt(prompt, pipe_params.num_images_per_prompt,
@@ -445,7 +445,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
         # check compile
         if not self.is_init:
             logging.error("Pipeline has not been compiled.")
-            return ValueError
+            raise ValueError
 
         # 3. Encode input prompt
         text_embeddings = self.encode_prompt(prompt, pipe_params.num_images_per_prompt,
@@ -543,9 +543,9 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
         if not torch.equal(text_input_ids, untruncated_ids):
             removed_text = self.tokenizer.batch_decode(
                 untruncated_ids[:, self.tokenizer.model_max_length - 1:-1])
-            logging.warn("[warning] The following part of your input was truncated"
+            logging.warning("[warning] The following part of your input was truncated"
                   " because CLIP can only handle sequences up to"
-                  f" {self.tokenizer.model_max_length} tokens: {removed_text}")
+                  " %d text: %s", self.tokenizer.model_max_length, removed_text)
 
         # run inference
         self.text_encoder.eval()

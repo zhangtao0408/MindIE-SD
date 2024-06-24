@@ -42,7 +42,7 @@ class ModelExporter:
         clip_model = pipe.text_encoder
 
         max_position_embeddings = clip_model.config.max_position_embeddings
-        logging.info(f'max_position_embeddings: {max_position_embeddings}')
+        logging.info('max_position_embeddings: %s', max_position_embeddings)
         dummy_input = torch.ones([batch_size, max_position_embeddings], dtype=torch.int64)
 
         clip_export = ClipExport(clip_model)

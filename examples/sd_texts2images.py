@@ -12,20 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import json
-import os
-import time
-import logging
-import sys
-from pathlib import Path
-sys.path.append(str(Path(__file__).resolve().parent.parent))
-
-import mindietorch
-from mindiesd.pipeline.mindie_stablediffusion_pipeline import MindIEStableDiffusionPipeline, PipelineInferParam
-from mindiesd.runtime.common.utils import parse_arguments, PromptLoader
-from mindiesd.runtime.stable_diffusion.pipeline_compiler import StableDiffusionPipelineCompiler
-
-
 """
 use example:
 python3 sd_texts2images.py \
@@ -40,6 +26,19 @@ python3 sd_texts2images.py \
         --use_cache \
         --parallel
 """
+
+import json
+import os
+import time
+import logging
+import sys
+from pathlib import Path
+sys.path.append(str(Path(__file__).resolve().parent.parent))
+
+import mindietorch
+from mindiesd.pipeline.mindie_stablediffusion_pipeline import MindIEStableDiffusionPipeline, PipelineInferParam
+from mindiesd.runtime.common.utils import parse_arguments, PromptLoader
+from mindiesd.runtime.stable_diffusion.pipeline_compiler import StableDiffusionPipelineCompiler
 
 
 def main():
@@ -85,7 +84,7 @@ def main():
         save_names = input_info['save_names']
         n_prompts = input_info['n_prompts']
 
-        logging.info(f"[{infer_num + n_prompts}/{len(prompt_loader)}]: {prompts}")
+        logging.info(f"[%d/%d]: %s", infer_num + n_prompts, len(prompt_loader), prompts)
         infer_num += args.batch_size
 
         start_time = time.time()
@@ -105,8 +104,8 @@ def main():
 
     if infer_num != 0:
         average_time = use_time / infer_num
-        logging.info(f"[info] infer number: {infer_num}; use time: {use_time:.3f}s\n"
-              f"average time: {average_time:.3f}s\n")
+        logging.info("[info] infer number: %d; use time: %.3f s\n"
+              "average time: %.3f s\n", infer_num, use_time, average_time)
     else:
         logging.error("infer_num is zero")
 
