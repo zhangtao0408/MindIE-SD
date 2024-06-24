@@ -545,7 +545,7 @@ class MindIEStableDiffusionPipeline(StableDiffusionPipeline, BasePipeline):
                 untruncated_ids[:, self.tokenizer.model_max_length - 1:-1])
             logging.warning("[warning] The following part of your input was truncated"
                   " because CLIP can only handle sequences up to"
-                  " %d tokens: %s", self.tokenizer.model_max_length, removed_text)
+                  " %d text: %s", self.tokenizer.model_max_length, removed_text)
 
         # run inference
         self.text_encoder.eval()
