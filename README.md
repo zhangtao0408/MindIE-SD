@@ -86,7 +86,7 @@ patch -p0 ${TRANSFORMERS_PATH}/models/clip/modeling_clip.py clip.patch
 ```
 ```shell
 DIFFUSERS_PATH=`python3 -c "import diffusers; print(diffusers.__path__[0])"`
-patch -p0 ${DIFFUSERS_PATH}/models/clip/modeling_clip.py clip.patch
+patch -p0 ${DIFFUSERS_PATH}/models/attention_processor.py attention_processor.patch
 ```
 如果采用unet_cache优化策略，则需额外执行以下命令：
 ```shell
