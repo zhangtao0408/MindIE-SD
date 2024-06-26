@@ -397,21 +397,3 @@ class ModelCompiler:
                                     optimization_level=0
                                     ))
             torch.jit.save(pipe.compiled_unet_skip, self.unet_skip_compiled_path)
-
-    def compile_model(self, pipe: MindIEStableDiffusionPipeline):
-        self.compile_clip(pipe)
-        self.compile_vae(pipe)
-
-        if not pipe.args.parallel:
-            self.compile_cat(pipe)
-        self.compile_scheduler(pipe)
-
-        if not pipe.args.use_cache:
-            self.compile_unet_init(pipe)
-            if pipe.args.parallel:
-                self.unet_init_parallel_background(pipe)
-        else:
-            self.compile_unet_cache(pipe)
-            self.compile_unet_skip(pipe)
-            if pipe.args.parallel:
-                self.unet_cache_parallel_background(pipe)
