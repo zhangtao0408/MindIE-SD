@@ -15,8 +15,7 @@
 from diffusers import DPMSolverMultistepScheduler, EulerDiscreteScheduler, DDIMScheduler, SASolverScheduler, \
     EulerAncestralDiscreteScheduler
 from mindiesd.pipeline.mindie_stablediffusion_xl_pipeline import MindIEStableDiffusionXLPipeline
-from .xl_model_complier import XLModelCompiler
-from .xl_model_exporter import XLModelExporter
+from .xl_model_complier import XLModelCompiler, XLModelExporter
 
 
 class StableDiffusionXLPipelineCompiler:

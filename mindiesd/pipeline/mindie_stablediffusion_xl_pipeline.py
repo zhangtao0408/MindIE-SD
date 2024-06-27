@@ -12,25 +12,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from dataclasses import dataclass
-import time
 import logging
-from typing import Callable, List, Optional, Union
-import numpy as np
-import torch
 from diffusers import StableDiffusionXLPipeline
-
-import mindietorch
 from mindiesd.runtime.common.utils import check_soc_version
 from .base_pipeline import BasePipeline
-
-CLIP_TIME = 0
-UNET_TIME = 0
-VAE_TIME = 0
-P1_TIME = 0
-P2_TIME = 0
-P3_TIME = 0
-SCHEDULER_TIME = 0
 
 
 class MindIEStableDiffusionXLPipeline(StableDiffusionXLPipeline, BasePipeline):
@@ -38,7 +23,6 @@ class MindIEStableDiffusionXLPipeline(StableDiffusionXLPipeline, BasePipeline):
         super(BasePipeline, self).__init__()
         self.args = args
         self.soc_version = check_soc_version(args.soc)
-
         if isinstance(args.device, list):
             self.device_0, self.device_1 = args.device
             logging.info('Using parallel inferencing on device %d and %d', self.device_0, self.device_1)

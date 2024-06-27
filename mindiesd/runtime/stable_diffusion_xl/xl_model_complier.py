@@ -74,7 +74,6 @@ class XLModelCompiler:
             torch.jit.save(pipe.compiled_clip_model, clip_compiled_path)
 
     def compile_clip(self, pipe: MindIEStableDiffusionXLPipeline):
-        global MIN_BATCH, MAX_BATCH
         flag, batch_size = pipe.args.flag, pipe.args.batch_size
         height, width = pipe.args.height, pipe.args.width
         normalizing_path = path_check(pipe.args.output_dir)
@@ -141,7 +140,6 @@ class XLModelCompiler:
             torch.jit.save(pipe.compiled_vae_model, vae_compiled_path)
 
     def compile_vae(self, pipe: MindIEStableDiffusionXLPipeline):
-        global MIN_BATCH, MAX_BATCH, MIN_HEIGHT, MAX_HEIGHT, MIN_WIDTH, MAX_WIDTH
         flag, batch_size = pipe.args.flag, pipe.args.batch_size
         height_size, width_size = pipe.args.height // 8, pipe.args.width // 8
         normalizing_path = path_check(pipe.args.output_dir)
@@ -206,7 +204,6 @@ class XLModelCompiler:
 
     def compile_unet_init(self, pipe):
         logging.info("Exporting the image information creater...")
-        global MIN_BATCH, MAX_BATCH, MIN_HEIGHT, MAX_HEIGHT, MIN_WIDTH, MAX_WIDTH
         normalizing_path = path_check(pipe.args.output_dir)
         flag, batch_size = pipe.args.flag, pipe.args.batch_size * 2
         height_size, width_size = pipe.args.height // 8, pipe.args.width // 8
@@ -294,7 +291,6 @@ class XLModelCompiler:
 
     def compile_unet_cache(self, pipe):
         logging.info("Exporting the image information creater...")
-        global MIN_BATCH, MAX_BATCH, MIN_HEIGHT, MAX_HEIGHT, MIN_WIDTH, MAX_WIDTH
         normalizing_path = path_check(pipe.args.output_dir)
         if pipe.args.parallel:
             parallel = "parallel_"
@@ -400,7 +396,6 @@ class XLModelCompiler:
 
     def compile_unet_skip(self, pipe):
         logging.info("Exporting the image information creater...")
-        global MIN_BATCH, MAX_BATCH, MIN_HEIGHT, MAX_HEIGHT, MIN_WIDTH, MAX_WIDTH
         normalizing_path = path_check(pipe.args.output_dir)
         if pipe.args.parallel:
             parallel = "parallel_"
@@ -513,7 +508,6 @@ class XLModelCompiler:
 
     def compile_ddim_parallel(self, pipe):
         logging.info("Exporting the ddim...")
-        global MIN_BATCH, MAX_BATCH, MIN_HEIGHT, MAX_HEIGHT, MIN_WIDTH, MAX_WIDTH
         normalizing_path = path_check(pipe.args.output_dir)
         flag, batch_size = pipe.args.flag, pipe.args.batch_size
         height_size, width_size = pipe.args.height // 8, pipe.args.width // 8
@@ -599,7 +593,6 @@ class XLModelCompiler:
 
     def compile_ddim(self, pipe, args):
         logging.info("Exporting the ddim...")
-        global MIN_BATCH, MAX_BATCH, MIN_HEIGHT, MAX_HEIGHT, MIN_WIDTH, MAX_WIDTH
         normalizing_path = path_check(pipe.args.output_dir)
         flag, batch_size = args.flag, args.batch_size * 2
         height_size, width_size = args.height // 8, args.width // 8
