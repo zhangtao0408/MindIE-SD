@@ -85,6 +85,13 @@ def check_owner(path: str):
     return path_owner == 0 or path_gid in os.getgroups() or user_check
 
 
+def mkdir_path(path: str):
+    if not os.path.exists(path):
+        os.makedirs(path, mode=0o640)
+    if not check_owner(path):
+        raise RuntimeError("The path is not owned by current user or root.")
+
+
 def parse_arguments():
     parser = argparse.ArgumentParser()
     parser.add_argument(

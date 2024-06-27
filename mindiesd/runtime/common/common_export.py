@@ -194,6 +194,7 @@ class VaeExport(torch.nn.Module):
         image = (image / 2 + 0.5)
         return image.permute(0, 2, 3, 1)
 
+
 class XLVaeExport(torch.nn.Module):
     def __init__(self, vae_model):
         super().__init__()
