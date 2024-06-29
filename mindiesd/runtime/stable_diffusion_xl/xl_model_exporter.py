@@ -35,9 +35,13 @@ class XLModelExporter:
         if not os.path.exists(clip_pt_path):
             clip_export = XLClipExport(encoder_model)
             torch.jit.trace(clip_export, dummy_input).save(clip_pt_path)
+        else:
+            logging.info("clip_pt_path already exists, skip trace.")
         if not os.path.exists(clip2_pt_path):
             clip_export = XLClipExport(encoder_2_model)
             torch.jit.trace(clip_export, dummy_input).save(clip2_pt_path)
+        else:
+            logging.info("clip2_pt_path already exists, skip trace.")
 
     @staticmethod
     def export_vae(pipe, batch_size, vae_pt_path):
@@ -50,6 +54,8 @@ class XLModelExporter:
             dummy_input = torch.ones([batch_size, in_channels, sample_size, sample_size], dtype=torch.float32)
             vae_export = XLVaeExport(vae_model)
             torch.jit.trace(vae_export, dummy_input).save(vae_pt_path)
+        else:
+            logging.info("vae_pt_path already exists, skip trace.")
 
     @staticmethod
     def export_unet_common(pipe, unet_pt_path, batch_size, unet_type):
@@ -157,19 +163,29 @@ class XLModelExporter:
     def export_ddim_parallel(self, pipe, ddim_pt_path, batch_size):
         if not os.path.exists(ddim_pt_path):
             self.export_ddim_common(pipe, ddim_pt_path, batch_size, "ddim_parallel")
+        else:
+            logging.info("ddim_pt_path_parallel already exists, skip trace.")
 
     def export_ddim(self, pipe, ddim_pt_path, batch_size):
         if not os.path.exists(ddim_pt_path):
             self.export_ddim_common(pipe, ddim_pt_path, batch_size, "ddim")
+        else:
+            logging.info("ddim_pt_path already exists, skip trace.")
 
     def export_unet_init(self, pipe, unet_pt_path, batch_size):
         if not os.path.exists(unet_pt_path):
             self.export_unet_common(pipe, unet_pt_path, batch_size, "unet_init")
+        else:
+            logging.info("unet_init_pt_path already exists, skip trace.")
 
     def export_unet_cache(self, pipe, unet_pt_path, batch_size):
         if not os.path.exists(unet_pt_path):
             self.export_unet_common(pipe, unet_pt_path, batch_size, "unet_cache")
+        else:
+            logging.info("uunet_cache_pt_path already exists, skip trace.")
 
     def export_unet_skip(self, pipe, unet_pt_path, batch_size):
         if not os.path.exists(unet_pt_path):
             self.export_unet_common(pipe, unet_pt_path, batch_size, "unet_skip")
+        else:
+            logging.info("unet_skip_pt_path already exists, skip trace.")
