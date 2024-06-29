@@ -37,5 +37,21 @@ class StableDiffusionPipelineCompiler:
         elif pipe.args.scheduler == "SA-Solver":
             pipe.scheduler = SASolverScheduler.from_config(pipe.scheduler.config)
 
-        self.model_compiler.compile_model(pipe)
+        self.model_compiler.compile_clip(pipe)
+        self.model_compiler.compile_vae(pipe)
+
+        if not pipe.args.parallel:
+            self.model_compiler.compile_cat(pipe)
+        self.model_compiler.compile_scheduler(pipe)
+
+        if not pipe.args.use_cache:
+            self.model_compiler.compile_unet_init(pipe)
+            if pipe.args.parallel:
+                self.model_compiler.unet_init_parallel_background(pipe)
+        else:
+            self.model_compiler.compile_unet_cache(pipe)
+            self.model_compiler.compile_unet_skip(pipe)
+            if pipe.args.parallel:
+                self.model_compiler.unet_cache_parallel_background(pipe)
+
         pipe.is_init = True

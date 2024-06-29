@@ -21,6 +21,7 @@ class BasePipeline:
         self.compiled_cat = None
         self.compiled_unet = None
         self.compiled_unet_cache = None
+        self.compiled_unet_skip = None
         self.args = None
         self.runtime = None
         self.engines = {}

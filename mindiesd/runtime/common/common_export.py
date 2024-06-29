@@ -34,6 +34,23 @@ class UnetExportInit(torch.nn.Module):
         return self.unet_model(sample, timestep, encoder_hidden_states)[0]
 
 
+class XLUnetExportInit(torch.nn.Module):
+    def __init__(self, unet_model):
+        super().__init__()
+        self.unet_model = unet_model
+
+    def forward(
+            self,
+            sample,
+            timestep,
+            encoder_hidden_states,
+            text_embeds,
+            time_ids
+    ):
+        return self.unet_model(sample, timestep, encoder_hidden_states,
+                               added_cond_kwargs={"text_embeds": text_embeds, "time_ids": time_ids})[0]
+
+
 class UnetExport(torch.nn.Module):
     def __init__(self, unet_model):
         super().__init__()
@@ -46,6 +63,31 @@ class UnetExport(torch.nn.Module):
         else:
             logging.info("[Unetexport][forward] cache --------")
             return self.unet_model(sample, timestep, encoder_hidden_states, if_skip=if_skip)
+
+
+class XLUnetExport(torch.nn.Module):
+    def __init__(self, unet_model):
+        super().__init__()
+        self.unet_model = unet_model
+
+    def forward(
+            self,
+            sample,
+            timestep,
+            encoder_hidden_states,
+            text_embeds,
+            time_ids,
+            if_skip,
+            inputCache=None
+    ):
+        if if_skip:
+            return self.unet_model(sample, timestep, encoder_hidden_states,
+                                   added_cond_kwargs={"text_embeds": text_embeds, "time_ids": time_ids},
+                                   if_skip=if_skip, inputCache=inputCache)[0]
+        else:
+            return self.unet_model(sample, timestep, encoder_hidden_states,
+                                   added_cond_kwargs={"text_embeds": text_embeds, "time_ids": time_ids},
+                                   if_skip=if_skip)
 
 
 class CatExport(torch.nn.Module):
@@ -79,6 +121,33 @@ class Scheduler(torch.nn.Module):
             pred_original_sample = (sample - beta_prod_t ** (0.5) * model_output) / alpha_prod_t ** (0.5)
         else:
             logging.error("[ERROR]alpha_prod_t is zero!")
+            raise ZeroDivisionError
+        pred_epsilon = model_output
+        pred_sample_direction = (1 - alpha_prod_t_prev) ** (0.5) * pred_epsilon
+        prev_sample = alpha_prod_t_prev ** (0.5) * pred_original_sample + pred_sample_direction
+        return prev_sample
+
+
+class XLScheduler(torch.nn.Module):
+    def __init__(self, num_train_timesteps=1000, num_inference_steps=50, alphas_cumprod=None,
+                 guidance_scale=5.0, alpha_prod_t_prev_cache=None):
+        super(Scheduler, self).__init__()
+        self.num_train_timesteps = num_train_timesteps
+        self.num_inference_steps = num_inference_steps
+        self.alphas_cumprod = alphas_cumprod
+        self.guidance_scale = guidance_scale
+        self.alpha_prod_t_prev_cache = alpha_prod_t_prev_cache
+
+    def forward(self, noise_pred_uncond: torch.FloatTensor, noise_pred_text: torch.FloatTensor, timestep: int,
+                sample: torch.FloatTensor, step_index: int):
+        model_output = noise_pred_uncond + self.guidance_scale * (noise_pred_text - noise_pred_uncond)
+        alpha_prod_t = self.alphas_cumprod[timestep]
+        alpha_prod_t_prev = self.alpha_prod_t_prev_cache[step_index]
+        beta_prod_t = 1 - alpha_prod_t
+        if alpha_prod_t != 0:
+            pred_original_sample = (sample - beta_prod_t ** (0.5) * model_output) / alpha_prod_t ** (0.5)
+        else:
+            logging.error("alpha_prod_t is zero")
             raise ZeroDivisionError
         pred_epsilon = model_output
         pred_sample_direction = (1 - alpha_prod_t_prev) ** (0.5) * pred_epsilon
@@ -128,3 +197,50 @@ class VaeExport(torch.nn.Module):
         image = self.vae_model.decode(latents)[0]
         image = (image / 2 + 0.5)
         return image.permute(0, 2, 3, 1)
+
+
+class XLVaeExport(torch.nn.Module):
+    def __init__(self, vae_model):
+        super().__init__()
+        self.vae_model = vae_model
+
+    def forward(self, latents):
+        return self.vae_model.decoder(latents)
+
+
+class XLClipExport(torch.nn.Module):
+    def __init__(self, clip_model):
+        super().__init__()
+        self.clip_model = clip_model
+
+    def forward(self, x, output_hidden_states=True, return_dict=False):
+        return self.clip_model(x, output_hidden_states=output_hidden_states, return_dict=return_dict)
+
+
+class NewScheduler(torch.nn.Module):
+    def __init__(self, num_train_timesteps=1000, num_inference_steps=50, alphas_cumprod=None,
+                 guidance_scale=5.0, alpha_prod_t_prev_cache=None):
+        super(NewScheduler, self).__init__()
+        self.num_train_timesteps = num_train_timesteps
+        self.num_inference_steps = num_inference_steps
+        self.alphas_cumprod = alphas_cumprod
+        self.guidance_scale = guidance_scale
+        self.alpha_prod_t_prev_cache = alpha_prod_t_prev_cache
+
+    def forward(self, model_output: torch.FloatTensor, timestep: int, sample: torch.FloatTensor, step_index: int):
+        divide_batch = (model_output.shape[0]) // 2
+        noise_pred_uncond = model_output[:divide_batch, ..., ..., ...]
+        noise_pred_text = model_output[divide_batch:, ..., ..., ...]
+        model_output = noise_pred_uncond + self.guidance_scale * (noise_pred_text - noise_pred_uncond)
+        alpha_prod_t = self.alphas_cumprod[timestep]
+        alpha_prod_t_prev = self.alpha_prod_t_prev_cache[step_index]
+        beta_prod_t = 1 - alpha_prod_t
+        if alpha_prod_t != 0:
+            pred_original_sample = (sample - beta_prod_t ** (0.5) * model_output) / alpha_prod_t ** (0.5)
+        else:
+            logging.error("[ERROR]alpha_prod_t is zero")
+            raise ZeroDivisionError
+        pred_epsilon = model_output
+        pred_sample_direction = (1 - alpha_prod_t_prev) ** (0.5) * pred_epsilon
+        prev_sample = alpha_prod_t_prev ** (0.5) * pred_original_sample + pred_sample_direction
+        return prev_sample

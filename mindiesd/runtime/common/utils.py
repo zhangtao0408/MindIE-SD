@@ -70,6 +70,8 @@ def path_check(path: str):
     if os.path.islink(path) or path is None:
         raise RuntimeError("The path should not be None or a symbolic link file.")
     path = os.path.realpath(path)
+    if not check_owner(path):
+        raise RuntimeError("The path is not owned by current user or root.")
     return path
 
 
@@ -83,6 +85,14 @@ def check_owner(path: str):
     path_owner, path_gid = path_stat.st_uid, path_stat.st_gid
     user_check = path_owner == os.getuid() and path_owner == os.geteuid()
     return path_owner == 0 or path_gid in os.getgroups() or user_check
+
+
+def mkdir_path(path: str):
+    path = path_check(path)
+    if not os.path.exists(path):
+        os.makedirs(path, mode=0o640)
+    else:
+        logging.info("path already exists.")
 
 
 def parse_arguments():
