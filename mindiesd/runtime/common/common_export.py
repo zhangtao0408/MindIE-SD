@@ -144,7 +144,11 @@ class XLScheduler(torch.nn.Module):
         alpha_prod_t = self.alphas_cumprod[timestep]
         alpha_prod_t_prev = self.alpha_prod_t_prev_cache[step_index]
         beta_prod_t = 1 - alpha_prod_t
-        pred_original_sample = (sample - beta_prod_t ** (0.5) * model_output) / alpha_prod_t ** (0.5)
+        if alpha_prod_t != 0:
+            pred_original_sample = (sample - beta_prod_t ** (0.5) * model_output) / alpha_prod_t ** (0.5)
+        else:
+            logging.error("alpha_prod_t is zero")
+            raise ZeroDivisionError
         pred_epsilon = model_output
         pred_sample_direction = (1 - alpha_prod_t_prev) ** (0.5) * pred_epsilon
         prev_sample = alpha_prod_t_prev ** (0.5) * pred_original_sample + pred_sample_direction
@@ -231,7 +235,11 @@ class NewScheduler(torch.nn.Module):
         alpha_prod_t = self.alphas_cumprod[timestep]
         alpha_prod_t_prev = self.alpha_prod_t_prev_cache[step_index]
         beta_prod_t = 1 - alpha_prod_t
-        pred_original_sample = (sample - beta_prod_t ** (0.5) * model_output) / alpha_prod_t ** (0.5)
+        if alpha_prod_t != 0:
+            pred_original_sample = (sample - beta_prod_t ** (0.5) * model_output) / alpha_prod_t ** (0.5)
+        else:
+            logging.error("[ERROR]alpha_prod_t is zero")
+            raise ZeroDivisionError
         pred_epsilon = model_output
         pred_sample_direction = (1 - alpha_prod_t_prev) ** (0.5) * pred_epsilon
         prev_sample = alpha_prod_t_prev ** (0.5) * pred_original_sample + pred_sample_direction

@@ -23,7 +23,7 @@ class MindIEStableDiffusionXLPipeline(StableDiffusionXLPipeline, BasePipeline):
         super(BasePipeline, self).__init__()
         self.args = args
         self.soc_version = check_soc_version(args.soc)
-        if isinstance(args.device, list):
+        if isinstance(args.device, list) and len(args.device) == 2:
             self.device_0, self.device_1 = args.device
             logging.info('Using parallel inferencing on device %d and %d', self.device_0, self.device_1)
         else:

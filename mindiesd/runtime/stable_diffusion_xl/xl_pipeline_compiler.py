@@ -29,15 +29,15 @@ class StableDiffusionXLPipelineCompiler:
 
         if pipe.args.scheduler == "DDIM":
             pipe.scheduler = DDIMScheduler.from_config(pipe.scheduler.config)
-        if pipe.args.scheduler == "Euler":
+        elif pipe.args.scheduler == "Euler":
             pipe.scheduler = EulerDiscreteScheduler.from_config(pipe.scheduler.config)
-        if pipe.args.scheduler == "DPM":
+        elif pipe.args.scheduler == "DPM":
             pipe.scheduler = DPMSolverMultistepScheduler.from_config(pipe.scheduler.config)
-        if pipe.args.scheduler == "SA-Solver":
+        elif pipe.args.scheduler == "SA-Solver":
             pipe.scheduler = SASolverScheduler.from_config(pipe.scheduler.config)
-        if pipe.args.scheduler == "EulerAncestral":
+        elif pipe.args.scheduler == "EulerAncestral":
             pipe.scheduler = EulerAncestralDiscreteScheduler.from_config(pipe.scheduler.config)
-        if pipe.args.scheduler == "DPM++SDEKarras":
+        elif pipe.args.scheduler == "DPM++SDEKarras":
             pipe.scheduler = DPMSolverMultistepScheduler.from_config(pipe.scheduler.config)
             pipe.scheduler.config.algorithm_type = 'sde-dpmsolver++'
             pipe.scheduler.config.use_karras_sigmas = True
