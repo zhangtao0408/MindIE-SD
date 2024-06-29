@@ -53,8 +53,9 @@ class StableDiffusionXLPipelineCompiler:
             self.model_compiler.compile_unet_skip(pipe)
         else:
             self.model_compiler.compile_unet_init(pipe)
-        if pipe.args.parallel:
+        if pipe.args.parallel and pipe.args.use_cache:
             self.model_compiler.compile_ddim_parallel(pipe)
+            self.model_compiler.unet_cache_parallel_background(pipe)
         else:
             self.model_compiler.compile_ddim(pipe)
 
