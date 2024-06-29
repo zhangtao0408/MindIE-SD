@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import logging
 from diffusers import DPMSolverMultistepScheduler, EulerDiscreteScheduler, DDIMScheduler, SASolverScheduler, \
     EulerAncestralDiscreteScheduler
 from mindiesd.pipeline.mindie_stablediffusion_xl_pipeline import MindIEStableDiffusionXLPipeline
@@ -41,6 +42,9 @@ class StableDiffusionXLPipelineCompiler:
             pipe.scheduler = DPMSolverMultistepScheduler.from_config(pipe.scheduler.config)
             pipe.scheduler.config.algorithm_type = 'sde-dpmsolver++'
             pipe.scheduler.config.use_karras_sigmas = True
+        else:
+            logging.error("[ERROR]Unsupported scheduler")
+            raise RuntimeError
 
         self.model_compiler.compile_clip(pipe)
         self.model_compiler.compile_vae(pipe)

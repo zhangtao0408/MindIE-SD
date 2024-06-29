@@ -131,6 +131,9 @@ class XLModelCompiler:
                 mindietorch.Input(min_shape=min_shape, max_shape=max_shape, dtype=mindietorch.dtype.INT64))
             model = torch.jit.load(clip2_pt_path).eval()
             self.compile_clip_impl(pipe, model, inputs, clip2_compiled_dynamic_path, pipe.soc_version)
+        else:
+            logging.error("[ERROR]Unsupported flag")
+            raise RuntimeError
 
     def compile_vae_impl(self, pipe, model, inputs, vae_compiled_path, soc_version):
         if os.path.exists(vae_compiled_path):
@@ -191,6 +194,9 @@ class XLModelCompiler:
                                   dtype=mindietorch.dtype.FLOAT)
             ]
             self.compile_vae_impl(pipe, model, inputs, vae_compiled_dynamic_path, pipe.soc_version)
+        else:
+            logging.error("[ERROR]Unsupported flag")
+            raise RuntimeError
 
     def compile_unet_init_impl(self, pipe, model, inputs, unet_init_compiled_path, soc_version):
         if os.path.exists(unet_init_compiled_path):
@@ -275,6 +281,9 @@ class XLModelCompiler:
                 mindietorch.Input(min_shape=min_shape_5, max_shape=max_shape_5, dtype=mindietorch.dtype.FLOAT),
             ]
             self.compile_unet_init_impl(pipe, model, inputs, unet_compiled_dynamic_path, pipe.soc_version)
+        else:
+            logging.error("[ERROR]Unsupported flag")
+            raise RuntimeError
 
     def compile_unet_cache_impl(self, pipe, model, inputs, unet_compiled_path, soc_version):
         if os.path.exists(unet_compiled_path):
@@ -377,6 +386,9 @@ class XLModelCompiler:
                 mindietorch.Input(min_shape=min_shape_6, max_shape=max_shape_6, dtype=mindietorch.dtype.INT64)
             ]
             self.compile_unet_cache_impl(pipe, model, inputs, unet_compiled_dynamic_path, pipe.soc_version)
+        else:
+            logging.error("[ERROR]Unsupported flag")
+            raise RuntimeError
 
     def compile_unet_skip_impl(self, pipe, model, inputs, unet_compiled_path, soc_version):
         if os.path.exists(unet_compiled_path):
@@ -487,6 +499,9 @@ class XLModelCompiler:
                 mindietorch.Input(min_shape=min_shape_7, max_shape=max_shape_7, dtype=mindietorch.dtype.FLOAT)
             ]
             self.compile_unet_skip_impl(pipe, model, inputs, unet_compiled_dynamic_path, pipe.soc_version)
+        else:
+            logging.error("[ERROR]Unsupported flag")
+            raise RuntimeError
 
     def compile_ddim_parallel_impl(self, pipe, model, inputs, scheduler_compiled_path, soc_version):
         if os.path.exists(scheduler_compiled_path):
