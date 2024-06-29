@@ -66,6 +66,7 @@ class XLModelCompiler:
                                    optimization_level=compile_param.optimization_level)
 
     def compile_clip_impl(self, pipe, model, inputs, clip_compiled_path, soc_version):
+        clip_compiled_path = path_check(clip_compiled_path)
         if os.path.exists(clip_compiled_path):
             if "clip2" in clip_compiled_path:
                 pipe.compiled_clip_model_2 = torch.jit.load(clip_compiled_path).eval()
@@ -136,6 +137,7 @@ class XLModelCompiler:
             raise RuntimeError
 
     def compile_vae_impl(self, pipe, model, inputs, vae_compiled_path, soc_version):
+        vae_compiled_path = path_check(vae_compiled_path)
         if os.path.exists(vae_compiled_path):
             pipe.compiled_vae_model = torch.jit.load(vae_compiled_path).eval()
         else:
@@ -199,6 +201,7 @@ class XLModelCompiler:
             raise RuntimeError
 
     def compile_unet_init_impl(self, pipe, model, inputs, unet_init_compiled_path, soc_version):
+        unet_init_compiled_path = path_check(unet_init_compiled_path)
         if os.path.exists(unet_init_compiled_path):
             pipe.compiled_unet = torch.jit.load(unet_init_compiled_path).eval()
         else:
@@ -286,6 +289,7 @@ class XLModelCompiler:
             raise RuntimeError
 
     def compile_unet_cache_impl(self, pipe, model, inputs, unet_compiled_path, soc_version):
+        unet_compiled_path = path_check(unet_compiled_path)
         if os.path.exists(unet_compiled_path):
             pipe.compiled_unet_cache = torch.jit.load(unet_compiled_path).eval()
         else:
@@ -391,6 +395,7 @@ class XLModelCompiler:
             raise RuntimeError
 
     def compile_unet_skip_impl(self, pipe, model, inputs, unet_compiled_path, soc_version):
+        unet_compiled_path = path_check(unet_compiled_path)
         if os.path.exists(unet_compiled_path):
             pipe.compiled_unet_skip = torch.jit.load(unet_compiled_path).eval()
         else:
@@ -504,6 +509,7 @@ class XLModelCompiler:
             raise RuntimeError
 
     def compile_ddim_parallel_impl(self, pipe, model, inputs, scheduler_compiled_path, soc_version):
+        scheduler_compiled_path = path_check(scheduler_compiled_path)
         if os.path.exists(scheduler_compiled_path):
             pipe.compiled_unet_skip = torch.jit.load(scheduler_compiled_path).eval()
         else:

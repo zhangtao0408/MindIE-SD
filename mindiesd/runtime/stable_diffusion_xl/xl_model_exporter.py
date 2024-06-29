@@ -110,6 +110,9 @@ class XLModelExporter:
             )
             unet = XLUnetExport(unet_model).eval()
             torch.jit.trace(unet, dummy_input).save(unet_pt_path)
+        else:
+            logging.error("[ERROR]Unsupported unet_type")
+            raise RuntimeError
 
     @staticmethod
     def export_ddim_common(pipe, ddim_pt_path, batch_size, ddim_type):
@@ -156,6 +159,9 @@ class XLModelExporter:
                 guidance_scale=pipe.args.guidance_scale,
                 alpha_prod_t_prev_cache=torch.tensor(alpha_prod_t_prev_cache)
             )
+        else:
+            logging.error("[ERROR]Unsupported ddim_type")
+            raise RuntimeError
 
         new_ddim.eval()
         torch.jit.trace(new_ddim, dummy_input).save(ddim_pt_path)

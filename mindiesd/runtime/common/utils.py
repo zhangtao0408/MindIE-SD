@@ -91,6 +91,8 @@ def mkdir_path(path: str):
     path = path_check(path)
     if not os.path.exists(path):
         os.makedirs(path, mode=0o640)
+    else:
+        logging.info("path already exists.")
 
 
 def parse_arguments():
