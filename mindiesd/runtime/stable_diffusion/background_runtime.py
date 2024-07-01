@@ -28,7 +28,6 @@ class RuntimeIOInfo:
     input_dtypes: List[type]
     output_shapes: List[tuple]
     output_dtypes: List[type]
-    model_type: str = "StableDiffusion"
 
 
 @dataclass
@@ -280,52 +279,31 @@ class BackgroundRuntimeCache:
             if flag == 'STOP':
                 break
 
-            if io_info.model_type == "StableDiffusion":
+            if flag == 'cache':
                 sample, timestep, encoder_hidden_states, return_flag = \
                     [torch.Tensor(input_array) for input_array in input_arrays]
-                encoder_hidden_states_npu = encoder_hidden_states.to(torch.float32).to(f"npu:{device_id}")
-            elif io_info.model_type == "StableDiffusionXL":
-                sample, timestep, prompt_embeds, add_text_embeds, add_time_ids, return_flag = [
-                    torch.Tensor(input_array) for input_array in input_arrays
-                ]
-                prompt_embeds_npu = prompt_embeds.to(torch.float32).to(f"npu:{device_id}")
-                add_text_embeds_npu = add_text_embeds.to(torch.float32).to(f"npu:{device_id}")
-                add_time_ids_npu = add_time_ids.to(torch.float32).to(f"npu:{device_id}")
             else:
-                logging.error("[ERROR]model_type is unsupported")
-                raise ValueError
+                sample, timestep, encoder_hidden_states, return_flag = \
+                    [torch.Tensor(input_array) for input_array in input_arrays]
 
             sample_npu = sample.to(torch.float32).to(f"npu:{device_id}")
             timestep_npu = timestep.to(torch.int64).to(f"npu:{device_id}")
+            encoder_hidden_states_npu = encoder_hidden_states.to(torch.float32).to(f"npu:{device_id}")
             flag_npu = return_flag.to(torch.int64).to(f"npu:{device_id}")
 
             if flag == 'cache':
                 with mindietorch.npu.stream(stream):
-                    if io_info.model_type == "StableDiffusion":
-                        output_npu = model_cache(sample_npu, timestep_npu, encoder_hidden_states_npu, flag_npu)
-                    elif io_info.model_type == "StableDiffusionXL":
-                        output_npu = model_cache(sample_npu, timestep_npu, prompt_embeds_npu, add_text_embeds_npu,
-                                                 add_time_ids_npu, flag_npu)
-                    else:
-                        logging.error("[ERROR]model_type is unsupported")
-                        raise ValueError
+                    output_npu = model_cache(sample_npu, timestep_npu, encoder_hidden_states_npu, flag_npu)
                     stream.synchronize()
 
                     output_cpu0 = output_npu[0].to('cpu')
                     output0 = output_cpu0.numpy()
                     output_arrays[0][:] = output0
+
                     return_cache = output_npu[1]
             else:
                 with mindietorch.npu.stream(stream):
-                    if io_info.model_type == "StableDiffusion":
-                        output_npu = model_skip(sample_npu, timestep_npu, encoder_hidden_states_npu,
-                                                flag_npu, return_cache)
-                    elif io_info.model_type == "StableDiffusionXL":
-                        output_npu = model_skip(sample_npu, timestep_npu, prompt_embeds_npu, add_text_embeds_npu,
-                                                add_time_ids_npu, flag_npu, return_cache)
-                    else:
-                        logging.error("[ERROR]model_type is unsupported")
-                        raise ValueError
+                    output_npu = model_skip(sample_npu, timestep_npu, encoder_hidden_states_npu, flag_npu, return_cache)
                     stream.synchronize()
 
                     output_cpu0 = output_npu.to('cpu')
