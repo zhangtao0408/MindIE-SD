@@ -351,7 +351,7 @@ class MindIEStableDiffusionXLPipeline(StableDiffusionXLPipeline, BasePipeline):
             pipe_params.latents,
         )
 
-        # 6. Prepare extra step kwargs.
+        # 6. Prepare extra step kwargs. TODO: Logic should ideally just be moved out of the pipeline
         extra_step_kwargs = self.prepare_extra_step_kwargs(pipe_params.generator, pipe_params.eta)
 
         # 7. Prepare added time ids & embeddings
