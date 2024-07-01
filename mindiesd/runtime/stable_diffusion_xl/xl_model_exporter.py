@@ -19,14 +19,11 @@ import torch
 from diffusers import DDIMScheduler
 from mindiesd.runtime.common.common_export import XLVaeExport, XLScheduler, \
     XLUnetExport, XLUnetExportInit, XLClipExport, NewScheduler
-from mindiesd.runtime.common.utils import path_check
 
 
 class XLModelExporter:
     @staticmethod
     def export_clip(pipe, batch_size, clip_pt_path, clip2_pt_path) -> None:
-        clip_pt_path = path_check(clip_pt_path)
-        clip2_pt_path = path_check(clip2_pt_path)
         logging.info("Exporting the text encoder...")
         encoder_model = pipe.text_encoder
         encoder_2_model = pipe.text_encoder_2
@@ -45,7 +42,6 @@ class XLModelExporter:
 
     @staticmethod
     def export_vae(pipe, batch_size, vae_pt_path):
-        vae_pt_path = path_check(vae_pt_path)
         if not os.path.exists(vae_pt_path):
             vae_model = pipe.vae
             unet_model = pipe.unet
@@ -59,7 +55,6 @@ class XLModelExporter:
 
     @staticmethod
     def export_unet_common(pipe, unet_pt_path, batch_size, unet_type):
-        unet_pt_path = path_check(unet_pt_path)
         unet_model = pipe.unet
         encoder_model = pipe.text_encoder
         encoder_model_2 = pipe.text_encoder_2
@@ -116,7 +111,6 @@ class XLModelExporter:
 
     @staticmethod
     def export_ddim_common(pipe, ddim_pt_path, batch_size, ddim_type):
-        ddim_pt_path = path_check(ddim_pt_path)
         scheduler = DDIMScheduler.from_config(pipe.scheduler.config)
         scheduler.set_timesteps(pipe.args.steps, device="cpu")
         timesteps = scheduler.timesteps[:pipe.args.steps]

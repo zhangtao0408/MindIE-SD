@@ -16,6 +16,7 @@ import argparse
 import os
 import csv
 import logging
+import hpsv2
 
 
 def check_soc_version(arg_soc: str):
@@ -88,7 +89,6 @@ def check_owner(path: str):
 
 
 def mkdir_path(path: str):
-    path = path_check(path)
     if not os.path.exists(path):
         os.makedirs(path, mode=0o640)
     else:
@@ -112,7 +112,7 @@ def parse_arguments():
     )
     parser.add_argument(
         "--prompt_file_type",
-        choices=["plain", "parti"],
+        choices=["plain", "parti", "hpsv2"],
         default="plain",
         help="Type of prompt file.",
     )
@@ -155,7 +155,7 @@ def parse_arguments():
     )
     parser.add_argument(
         "--scheduler",
-        choices=["DDIM", "Euler", "DPM", "SA-Solver"],
+        choices=["DDIM", "Euler", "DPM", "SA-Solver", "EulerAncestral", "DPM++SDEKarras"],
         default="DDIM",
         help="Type of Sampling methods. Can choose from DDIM, Euler, DPM, SA-Solver",
     )
@@ -196,6 +196,41 @@ def parse_arguments():
         type=float,
         default=7.5,
         help="guidance_scale"
+    )
+    parser.add_argument(
+        "--max_num_prompts",
+        default=0,
+        type=int,
+        help="Limit the number of prompts (0: no limit).",
+    )
+    parser.add_argument(
+        "--flag",
+        choices=[0, 1, 2, 3],
+        default=0,
+        type=int,
+        help="0 is static; 1 is dynami dims; 2 is dynamic range; 3 is quant",
+    )
+    parser.add_argument(
+        "--height",
+        default=1024,
+        type=int,
+        help="image height",
+    )
+    parser.add_argument(
+        "--width",
+        default=1024,
+        type=int,
+        help="image width"
+    )
+    parser.add_argument(
+        "--save_unet_input",
+        action="store_true",
+        help="save unet input for quant."
+    )
+    parser.add_argument(
+        "--quant",
+        action="store_true",
+        help="use quantize unet."
     )
 
     return parser.parse_args()
@@ -284,3 +319,75 @@ class PromptLoader:
 
                     catagory_id = self.catagories.index(catagory)
                     self.prompts.append((prompt, catagory_id))
+
+
+class XLPromptLoader(PromptLoader):
+    def __init__(
+            self,
+            prompt_file: str,
+            prompt_file_type: str,
+            batch_size: int,
+            num_images_per_prompt: int = 1,
+            max_num_prompts: int = 0
+    ):
+        self.prompts = []
+        self.catagories = ['Not_specified']
+        self.batch_size = batch_size
+        self.num_images_per_prompt = num_images_per_prompt
+
+        if prompt_file_type == 'plain':
+            self.load_prompts_plain(prompt_file, max_num_prompts)
+        elif prompt_file_type == 'parti':
+            self.load_prompts_parti(prompt_file, max_num_prompts)
+        elif prompt_file_type == 'hpsv2':
+            self.load_prompts_hpsv2(max_num_prompts)
+        else:
+            print("This operation is not supported!")
+
+        self.current_id = 0
+        self.inner_id = 0
+
+    def load_prompts_plain(self, file_path: str, max_num_prompts: int):
+        file_path = path_check(file_path)
+        if file_path:
+            with os.fdopen(os.open(file_path, os.O_RDONLY), "r") as f:
+                for i, line in enumerate(f):
+                    if max_num_prompts and i == max_num_prompts:
+                        break
+
+                    prompt = line.strip()
+                    self.prompts.append((prompt, 0))
+
+    def load_prompts_parti(self, file_path: str, max_num_prompts: int):
+        file_path = path_check(file_path)
+        if file_path:
+            with os.fdopen(os.open(file_path, os.O_RDONLY), "r") as f:
+                # Skip the first line
+                next(f)
+                tsv_file = csv.reader(f, delimiter="\t")
+                for i, line in enumerate(tsv_file):
+                    if max_num_prompts and i == max_num_prompts:
+                        break
+
+                    prompt = line[0]
+                    catagory = line[1]
+                    if catagory not in self.catagories:
+                        self.catagories.append(catagory)
+
+                    catagory_id = self.catagories.index(catagory)
+                    self.prompts.append((prompt, catagory_id))
+
+    def load_prompts_hpsv2(self, max_num_prompts: int):
+        all_prompts = hpsv2.benchmark_prompts('all')
+        count = 0
+        for style, prompts in all_prompts.items():
+            for prompt in prompts:
+                count += 1
+                if max_num_prompts and count >= max_num_prompts:
+                    break
+
+                if style not in self.catagories:
+                    self.catagories.append(style)
+
+                catagory_id = self.catagories.index(style)
+                self.prompts.append((prompt, catagory_id))
