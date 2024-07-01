@@ -42,6 +42,14 @@ class XLPipelineInferParam:
     negative_prompt_2: Optional[Union[str, List[str]]] = None
     num_images_per_prompt: Optional[int] = 1
     eta: float = 0.0
+    cross_attention_kwargs: Optional[dict[str, any]] = None
+    guidance_rescale: float = 0.0
+    original_size: Optional[tuple[int, int]] = None
+    crops_coords_top_left: tuple[int, int] = (0, 0)
+    target_size: Optional[tuple[int, int]] = None
+    negative_original_size: Optional[tuple[int, int]] = None
+    negative_crops_coords_top_left: tuple[int, int] = (0, 0)
+    negative_target_size: Optional[tuple[int, int]] = None
     generator: Optional[Union[torch.Generator, List[torch.Generator]]] = None
     latents: Optional[torch.FloatTensor] = None
     prompt_embeds: Optional[torch.FloatTensor] = None
@@ -51,14 +59,6 @@ class XLPipelineInferParam:
     output_type: Optional[str] = "pil"
     callback: Optional[Callable[[int, int, torch.FloatTensor], None]] = None
     callback_steps: int = 1
-    cross_attention_kwargs: Optional[dict[str, any]] = None
-    guidance_rescale: float = 0.0
-    original_size: Optional[tuple[int, int]] = None
-    crops_coords_top_left: tuple[int, int] = (0, 0)
-    target_size: Optional[tuple[int, int]] = None
-    negative_original_size: Optional[tuple[int, int]] = None
-    negative_crops_coords_top_left: tuple[int, int] = (0, 0)
-    negative_target_size: Optional[tuple[int, int]] = None
     clip_skip: Optional[int] = None
     skip_steps: Optional[List[int]] = None
     flag_cache: int = None
@@ -75,7 +75,6 @@ class MindIEStableDiffusionXLPipeline(StableDiffusionXLPipeline, BasePipeline):
         else:
             self.device_0 = args.device
 
-        self.data = None
         if self.args.save_unet_input:
             self.data = {'use_cache': self.args.use_cache, 'parallel': isinstance(self.args.device, list)}
 
@@ -136,7 +135,6 @@ class MindIEStableDiffusionXLPipeline(StableDiffusionXLPipeline, BasePipeline):
         # textual inversion: procecss multi-vector tokens if necessary
         prompt_embeds_list = []
         prompts = [prompt, prompt_2]
-        # flag = 0
         for prompt, tokenizer, text_encoder in zip(prompts, tokenizers, text_encoders):
             if isinstance(self, TextualInversionLoaderMixin):
                 prompt = self.maybe_convert_prompt(prompt, tokenizer)
@@ -156,7 +154,7 @@ class MindIEStableDiffusionXLPipeline(StableDiffusionXLPipeline, BasePipeline):
                 removed_text = tokenizer.batch_decode(untruncated_ids[:, tokenizer.model_max_length - 1: -1])
                 logging.warning(
                     "The following part of your input was truncated because CLIP can only handle sequences up to"
-                    " %d tokens: %s", tokenizer.model_max_length, removed_text
+                    " %d removed_text: %s", tokenizer.model_max_length, removed_text
                 )
 
             # We are only ALWAYS interested in the pooled output of the final text encoder
@@ -275,7 +273,8 @@ class MindIEStableDiffusionXLPipeline(StableDiffusionXLPipeline, BasePipeline):
             height (`int`, *optional*, defaults to self.unet.config.sample_size * self.vae_scale_factor):
                 The height in pixels of the generated image. This is set to 1024 by default for the best results.
                 Anything below 512 pixels won't work well for
-                [stabilityai/stable-diffusion-xl-base-1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0)
+                [stabilityai/stable-diffusion-xl-base-1.0]
+                (https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0)
                 and checkpoints that are not specifically fine-tuned on low resolutions.
             width (`int`, *optional*, defaults to self.unet.config.sample_size * self.vae_scale_factor):
                 The width in pixels of the generated image. This is set to 1024 by default for the best results.
@@ -428,13 +427,15 @@ class MindIEStableDiffusionXLPipeline(StableDiffusionXLPipeline, BasePipeline):
                 if pipe_params.flag_cache:
                     if pipe_params.skip_steps[i]:
                         if self.data is not None and 'skip' not in self.data:
-                            self.data['skip'] = (latent_model_input.to('cpu'),
-                                                 t.to(torch.int64)[None].to('cpu'),
-                                                 prompt_embeds.to('cpu'),
-                                                 add_text_embeds.to('cpu'),
-                                                 add_time_ids.to('cpu'),
-                                                 skip_flag.to('cpu'),
-                                                 cache.to('cpu'))
+                            self.data['skip'] = (
+                                latent_model_input.to('cpu'),
+                                t.to(torch.int64)[None].to('cpu'),
+                                prompt_embeds.to('cpu'),
+                                add_text_embeds.to('cpu'),
+                                add_time_ids.to('cpu'),
+                                skip_flag.to('cpu'),
+                                cache.to('cpu')
+                            )
                         noise_pred = self.compiled_unet_skip(latent_model_input,
                                                              t.to(torch.int64)[None].to(f'npu:{self.device_0}'),
                                                              prompt_embeds.to(f'npu:{self.device_0}'),
@@ -444,12 +445,14 @@ class MindIEStableDiffusionXLPipeline(StableDiffusionXLPipeline, BasePipeline):
                                                              cache, )
                     else:
                         if self.data is not None and 'cache' not in self.data:
-                            self.data['cache'] = (latent_model_input.to('cpu'),
-                                                  t.to(torch.int64)[None].to('cpu'),
-                                                  prompt_embeds.to('cpu'),
-                                                  add_text_embeds.to('cpu'),
-                                                  add_time_ids.to('cpu'),
-                                                  cache_flag.to('cpu'))
+                            self.data['cache'] = (
+                                latent_model_input.to('cpu'),
+                                t.to(torch.int64)[None].to('cpu'),
+                                prompt_embeds.to('cpu'),
+                                add_text_embeds.to('cpu'),
+                                add_time_ids.to('cpu'),
+                                cache_flag.to('cpu')
+                            )
                         outputs = self.compiled_unet_cache(latent_model_input,
                                                            t.to(torch.int64)[None].to(f'npu:{self.device_0}'),
                                                            prompt_embeds.to(f'npu:{self.device_0}'),
@@ -461,11 +464,13 @@ class MindIEStableDiffusionXLPipeline(StableDiffusionXLPipeline, BasePipeline):
                         cache = outputs[1]
                 else:
                     if self.data is not None and 'no_cache' not in self.data:
-                        self.data['no_cache'] = (latent_model_input.to('cpu'),
-                                                 t.to(torch.int64)[None].to('cpu'),
-                                                 prompt_embeds.to('cpu'),
-                                                 add_text_embeds.to('cpu'),
-                                                 add_time_ids.to('cpu'))
+                        self.data['no_cache'] = (
+                            latent_model_input.to('cpu'),
+                            t.to(torch.int64)[None].to('cpu'),
+                            prompt_embeds.to('cpu'),
+                            add_text_embeds.to('cpu'),
+                            add_time_ids.to('cpu')
+                        )
                     noise_pred = self.compiled_unet(latent_model_input,
                                                     t.to(torch.int64)[None].to(f'npu:{self.device_0}'),
                                                     prompt_embeds.to(f'npu:{self.device_0}'),
@@ -518,10 +523,8 @@ class MindIEStableDiffusionXLPipeline(StableDiffusionXLPipeline, BasePipeline):
                     noise_pred_npu = self.compiled_unet_skip(latent_model_input_npu,  # [1, 4, 128, 128]
                                                              t.to(torch.int64)[None].to(f'npu:{self.device_0}'),
                                                              negative_prompt_embeds.to(f'npu:{self.device_0}'),
-                                                             # [1, 77, 2048]
                                                              negative_pooled_prompt_embeds.to(
                                                                  f'npu:{self.device_0}'),
-                                                             # [1, 1280]
                                                              negative_add_time_ids.to(f'npu:{self.device_0}'),
                                                              skip_flag.to(f'npu:{self.device_0}'),
                                                              cache, )  # if_skip, cache
@@ -568,7 +571,11 @@ class MindIEStableDiffusionXLPipeline(StableDiffusionXLPipeline, BasePipeline):
             if needs_upcasting:
                 self.upcast_vae()
                 latents = latents.to(next(iter(self.vae.post_quant_conv.parameters())).dtype)
-            latents = latents / self.vae.config.scaling_factor
+            if self.vae.config.scaling_factor != 0:
+                latents = latents / self.vae.config.scaling_factor
+            else:
+                logging.error("vae.config.scaling_factor is zero")
+                raise ZeroDivisionError
             start = time.time()
             latents = self.vae.post_quant_conv(latents)
             image = self.compiled_vae_model(latents.to(f'npu:{self.device_0}')).to('cpu')
@@ -585,4 +592,4 @@ class MindIEStableDiffusionXLPipeline(StableDiffusionXLPipeline, BasePipeline):
             image = self.numpy_to_pil(image)
 
         P3_TIME += time.time() - start2
-        return (image, None)
+        return image

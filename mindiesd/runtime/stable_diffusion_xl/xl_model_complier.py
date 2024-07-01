@@ -218,7 +218,7 @@ class XLModelCompiler:
         unet_init_trace_dir = os.path.join(normalizing_path, "unet/trace")
         mkdir_path(unet_init_trace_dir)
         unet_pt_path = os.path.join(unet_init_trace_dir, f"unet_bs{batch_size}.pt")
-        self.exporter.export_unet_init(pipe, batch_size, unet_pt_path)
+        self.exporter.export_unet_init(pipe, unet_pt_path, batch_size)
         # compile unet_init模型
         unet_init_compiled_dir = os.path.join(normalizing_path, "unet/compile")
         mkdir_path(unet_init_compiled_dir)

@@ -321,7 +321,7 @@ class PromptLoader:
                     self.prompts.append((prompt, catagory_id))
 
 
-class XLPromptLoader(PromptLoader):
+class XLPromptLoader:
     def __init__(
             self,
             prompt_file: str,
@@ -342,40 +342,73 @@ class XLPromptLoader(PromptLoader):
         elif prompt_file_type == 'hpsv2':
             self.load_prompts_hpsv2(max_num_prompts)
         else:
-            print("This operation is not supported!")
+            logging.error("This operation is not supported!")
+            raise ValueError
 
         self.current_id = 0
         self.inner_id = 0
 
-    def load_prompts_plain(self, file_path: str, max_num_prompts: int):
-        file_path = path_check(file_path)
-        if file_path:
-            with os.fdopen(os.open(file_path, os.O_RDONLY), "r") as f:
-                for i, line in enumerate(f):
-                    if max_num_prompts and i == max_num_prompts:
-                        break
+    def __len__(self):
+        return len(self.prompts) * self.num_images_per_prompt
 
-                    prompt = line.strip()
-                    self.prompts.append((prompt, 0))
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.current_id == len(self.prompts):
+            raise StopIteration
+
+        ret = {
+            'prompts': [],
+            'catagories': [],
+            'save_names': [],
+            'n_prompts': self.batch_size,
+        }
+        for _ in range(self.batch_size):
+            if self.current_id == len(self.prompts):
+                ret['prompts'].append('')
+                ret['save_names'].append('')
+                ret['catagories'].append('')
+                ret['n_prompts'] -= 1
+
+            else:
+                prompt, catagory_id = self.prompts[self.current_id]
+                ret['prompts'].append(prompt)
+                ret['catagories'].append(self.catagories[catagory_id])
+                ret['save_names'].append(f'{self.current_id}_{self.inner_id}')
+
+                self.inner_id += 1
+                if self.inner_id == self.num_images_per_prompt:
+                    self.inner_id = 0
+                    self.current_id += 1
+
+        return ret
+
+    def load_prompts_plain(self, file_path: str, max_num_prompts: int):
+        with os.fdopen(os.open(file_path, os.O_RDONLY), "r") as f:
+            for i, line in enumerate(f):
+                if max_num_prompts and i == max_num_prompts:
+                    break
+
+                prompt = line.strip()
+                self.prompts.append((prompt, 0))
 
     def load_prompts_parti(self, file_path: str, max_num_prompts: int):
-        file_path = path_check(file_path)
-        if file_path:
-            with os.fdopen(os.open(file_path, os.O_RDONLY), "r") as f:
-                # Skip the first line
-                next(f)
-                tsv_file = csv.reader(f, delimiter="\t")
-                for i, line in enumerate(tsv_file):
-                    if max_num_prompts and i == max_num_prompts:
-                        break
+        with os.fdopen(os.open(file_path, os.O_RDONLY), "r") as f:
+            # Skip the first line
+            next(f)
+            tsv_file = csv.reader(f, delimiter="\t")
+            for i, line in enumerate(tsv_file):
+                if max_num_prompts and i == max_num_prompts:
+                    break
 
-                    prompt = line[0]
-                    catagory = line[1]
-                    if catagory not in self.catagories:
-                        self.catagories.append(catagory)
+                prompt = line[0]
+                catagory = line[1]
+                if catagory not in self.catagories:
+                    self.catagories.append(catagory)
 
-                    catagory_id = self.catagories.index(catagory)
-                    self.prompts.append((prompt, catagory_id))
+                catagory_id = self.catagories.index(catagory)
+                self.prompts.append((prompt, catagory_id))
 
     def load_prompts_hpsv2(self, max_num_prompts: int):
         all_prompts = hpsv2.benchmark_prompts('all')

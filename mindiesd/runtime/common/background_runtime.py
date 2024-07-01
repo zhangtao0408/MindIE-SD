@@ -285,9 +285,8 @@ class BackgroundRuntimeCache:
                     [torch.Tensor(input_array) for input_array in input_arrays]
                 encoder_hidden_states_npu = encoder_hidden_states.to(torch.float32).to(f"npu:{device_id}")
             elif io_info.model_type == "StableDiffusionXL":
-                sample, timestep, prompt_embeds, add_text_embeds, add_time_ids, return_flag = [
-                    torch.Tensor(input_array) for input_array in input_arrays
-                ]
+                sample, timestep, prompt_embeds, add_text_embeds, add_time_ids, return_flag = \
+                    [torch.Tensor(input_array) for input_array in input_arrays]
                 prompt_embeds_npu = prompt_embeds.to(torch.float32).to(f"npu:{device_id}")
                 add_text_embeds_npu = add_text_embeds.to(torch.float32).to(f"npu:{device_id}")
                 add_time_ids_npu = add_time_ids.to(torch.float32).to(f"npu:{device_id}")
