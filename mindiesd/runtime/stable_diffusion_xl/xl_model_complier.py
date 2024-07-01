@@ -206,7 +206,7 @@ class XLModelCompiler:
         else:
             compile_param = CompileParam(model, inputs, soc_version=soc_version)
             pipe.compiled_unet = self.compile_common(compile_param)
-            torch.jit.save(pipe.compiled_unet_model, unet_init_compiled_path)
+            torch.jit.save(pipe.compiled_unet, unet_init_compiled_path)
 
     def compile_unet_init(self, pipe):
         logging.info("Exporting the image information creater...")
