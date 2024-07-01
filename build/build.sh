@@ -29,8 +29,6 @@ if [ ! -f "${PROJ_ROOT_DIR}"/../CI/config/version.ini ]; then
 else
     MindIESDVersion=$(cat ${PROJ_ROOT_DIR}/../CI/config/version.ini | grep "PackageName" | cut -d "=" -f 2)
 fi
-MindIESDVersion=$(echo $MindIESDVersion | sed -E 's/([0-9]+)\.([0-9]+)\.RC([0-9]+)\.([0-9]+)/\1.\2rc\3.post\4/')
-MindIESDVersion=$(echo $MindIESDVersion | sed -s 's!.T!+t!')
 echo "MindIESDVersion $MindIESDVersion"
 python3 ${PROJ_ROOT_DIR}/setup.py --setup_cmd='bdist_wheel' --version=${MindIESDVersion}
 
