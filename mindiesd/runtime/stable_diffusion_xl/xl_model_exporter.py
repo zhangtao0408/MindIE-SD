@@ -75,8 +75,6 @@ class XLModelExporter:
             )
             unet = XLUnetExportInit(unet_model).eval()
             torch.jit.trace(unet, dummy_input).save(unet_pt_path)
-            unet = XLUnetExportInit(unet_model).eval()
-            torch.jit.trace(unet, dummy_input).save(unet_pt_path)
         elif unet_type == "unet_cache":
             dummy_input = (
                 torch.ones([batch_size, in_channels, sample_size, sample_size], dtype=torch.float32),

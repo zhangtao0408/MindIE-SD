@@ -332,6 +332,7 @@ class XLModelCompiler:
         # compile
         if flag == 0:
             # 静态
+            self.unet_cache_compiled_path = unet_compiled_static_path
             model = torch.jit.load(unet_pt_path).eval()
             inputs = [
                 mindietorch.Input((batch_size, in_channels, height_size, width_size),
@@ -347,6 +348,7 @@ class XLModelCompiler:
             self.compile_unet_cache_impl(pipe, model, inputs, unet_compiled_static_path, pipe.soc_version)
         elif flag == 1:
             # 动态dims
+            self.unet_cache_compiled_path = unet_compiled_path
             model = torch.jit.load(unet_pt_path).eval()
             inputs = []
             for height, width in zip(HEIGHTS, WIDTHS):
@@ -364,6 +366,7 @@ class XLModelCompiler:
                 inputs.append(inputs_gear)
             self.compile_unet_cache_impl(pipe, model, inputs, unet_compiled_path, pipe.soc_version)
         elif flag == 2:
+            self.unet_cache_compiled_path = unet_compiled_dynamic_path
             model = torch.jit.load(unet_pt_path).eval()
             if pipe.args.parallel:
                 min_batch_temp, max_batch_temp = MIN_BATCH, MAX_BATCH
@@ -437,6 +440,7 @@ class XLModelCompiler:
         # compile
         if flag == 0:
             # 静态
+            self.unet_skip_compiled_path = unet_compiled_static_path
             model = torch.jit.load(unet_pt_path).eval()
             inputs = [
                 mindietorch.Input((batch_size, in_channels, height_size, width_size),
@@ -454,6 +458,7 @@ class XLModelCompiler:
             self.compile_unet_skip_impl(pipe, model, inputs, unet_compiled_static_path, pipe.soc_version)
         elif flag == 1:
             # 动态dims
+            self.unet_skip_compiled_path = unet_compiled_path
             model = torch.jit.load(unet_pt_path).eval()
             inputs = []
             for height, width in zip(HEIGHTS, WIDTHS):
@@ -474,6 +479,7 @@ class XLModelCompiler:
                 inputs.append(inputs_gear)
             self.compile_unet_skip_impl(pipe, model, inputs, unet_compiled_path, pipe.soc_version)
         elif flag == 2:
+            self.unet_skip_compiled_path = unet_compiled_dynamic_path
             model = torch.jit.load(unet_pt_path).eval()
             if pipe.args.parallel:
                 min_batch_temp, max_batch_temp = MIN_BATCH, MAX_BATCH
@@ -663,7 +669,7 @@ class XLModelCompiler:
             logging.error("[ERROR]Unsupported flag")
             raise RuntimeError
 
-    def compile_unet_cache_parallel_background(self, pipe):
+    def unet_cache_parallel_background(self, pipe):
         batch_size = pipe.args.batch_size
         in_channels = pipe.unet.config.out_channels
         sample_size = pipe.unet.config.sample_size
@@ -686,9 +692,9 @@ class XLModelCompiler:
             model_type="StableDiffusionXL"
         )
 
-        if pipe.args.parallel and hasattr(self, 'device_1'):
+        if pipe.args.parallel and hasattr(pipe, 'device_1'):
             pipe.unet_bg = BackgroundRuntimeCache.clone(
-                self.device_1,
+                pipe.device_1,
                 [self.unet_cache_compiled_path, self.unet_skip_compiled_path],
                 runtime_info_cache)
             pipe.use_parallel_inferencing = True
