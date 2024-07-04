@@ -36,3 +36,4 @@ class BasePipeline:
         self.is_init = False
         self.device_0 = None
         self.device_1 = None
+        self.data = None

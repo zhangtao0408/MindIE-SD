@@ -19,7 +19,7 @@ import mindietorch
 from mindietorch import _enums
 from mindiesd.pipeline.mindie_stablediffusion_pipeline import MindIEStableDiffusionPipeline
 from mindiesd.runtime.common.utils import check_owner, path_check
-from .background_runtime import BackgroundRuntime, BackgroundRuntimeCache, RuntimeIOInfo
+from mindiesd.runtime.common.background_runtime import BackgroundRuntime, BackgroundRuntimeCache, RuntimeIOInfo
 from .model_exporter import ModelExporter
 
 

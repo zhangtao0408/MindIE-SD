@@ -16,12 +16,14 @@ from dataclasses import dataclass
 import os
 import logging
 import math
-from typing import Callable, List, Optional, Union
+from typing import List
 import torch
+import numpy as np
 import mindietorch
 from mindietorch import _enums
 from mindiesd.pipeline.mindie_stablediffusion_xl_pipeline import MindIEStableDiffusionXLPipeline
 from mindiesd.runtime.common.utils import path_check, mkdir_path
+from mindiesd.runtime.common.background_runtime import BackgroundRuntimeCache, RuntimeIOInfo
 from .xl_model_exporter import XLModelExporter
 
 # 动态shape支持的分辨率
@@ -35,14 +37,14 @@ WIDTHS = [1024, 512]
 
 @dataclass
 class CompileParam:
-    model: torch.nn.Module = None,
-    inputs: List[mindietorch.Input] = None,
-    allow_tensor_replace_int: bool = True,
-    require_full_compilation: bool = True,
-    truncate_long_and_double: bool = True,
-    min_block_size: int = 1,
-    soc_version: str = "Ascend910B4",
-    precision_policy: _enums.PrecisionPolicy = _enums.PrecisionPolicy.FP16,
+    model: any = None
+    inputs: List[mindietorch.Input] = None
+    allow_tensor_replace_int: bool = True
+    require_full_compilation: bool = True
+    truncate_long_and_double: bool = True
+    min_block_size: int = 1
+    soc_version: str = "Ascend910B4"
+    precision_policy: _enums.PrecisionPolicy = _enums.PrecisionPolicy.FP16
     optimization_level: int = 0
 
 
@@ -66,7 +68,6 @@ class XLModelCompiler:
                                    optimization_level=compile_param.optimization_level)
 
     def compile_clip_impl(self, pipe, model, inputs, clip_compiled_path, soc_version):
-        clip_compiled_path = path_check(clip_compiled_path)
         if os.path.exists(clip_compiled_path):
             if "clip2" in clip_compiled_path:
                 pipe.compiled_clip_model_2 = torch.jit.load(clip_compiled_path).eval()
@@ -137,7 +138,6 @@ class XLModelCompiler:
             raise RuntimeError
 
     def compile_vae_impl(self, pipe, model, inputs, vae_compiled_path, soc_version):
-        vae_compiled_path = path_check(vae_compiled_path)
         if os.path.exists(vae_compiled_path):
             pipe.compiled_vae_model = torch.jit.load(vae_compiled_path).eval()
         else:
@@ -201,13 +201,12 @@ class XLModelCompiler:
             raise RuntimeError
 
     def compile_unet_init_impl(self, pipe, model, inputs, unet_init_compiled_path, soc_version):
-        unet_init_compiled_path = path_check(unet_init_compiled_path)
         if os.path.exists(unet_init_compiled_path):
             pipe.compiled_unet = torch.jit.load(unet_init_compiled_path).eval()
         else:
             compile_param = CompileParam(model, inputs, soc_version=soc_version)
             pipe.compiled_unet = self.compile_common(compile_param)
-            torch.jit.save(pipe.compiled_unet_model, unet_init_compiled_path)
+            torch.jit.save(pipe.compiled_unet, unet_init_compiled_path)
 
     def compile_unet_init(self, pipe):
         logging.info("Exporting the image information creater...")
@@ -219,7 +218,7 @@ class XLModelCompiler:
         unet_init_trace_dir = os.path.join(normalizing_path, "unet/trace")
         mkdir_path(unet_init_trace_dir)
         unet_pt_path = os.path.join(unet_init_trace_dir, f"unet_bs{batch_size}.pt")
-        self.exporter.export_unet_init(pipe, batch_size, unet_pt_path)
+        self.exporter.export_unet_init(pipe, unet_pt_path, batch_size)
         # compile unet_init模型
         unet_init_compiled_dir = os.path.join(normalizing_path, "unet/compile")
         mkdir_path(unet_init_compiled_dir)
@@ -289,7 +288,6 @@ class XLModelCompiler:
             raise RuntimeError
 
     def compile_unet_cache_impl(self, pipe, model, inputs, unet_compiled_path, soc_version):
-        unet_compiled_path = path_check(unet_compiled_path)
         if os.path.exists(unet_compiled_path):
             pipe.compiled_unet_cache = torch.jit.load(unet_compiled_path).eval()
         else:
@@ -334,6 +332,7 @@ class XLModelCompiler:
         # compile
         if flag == 0:
             # 静态
+            self.unet_cache_compiled_path = unet_compiled_static_path
             model = torch.jit.load(unet_pt_path).eval()
             inputs = [
                 mindietorch.Input((batch_size, in_channels, height_size, width_size),
@@ -349,6 +348,7 @@ class XLModelCompiler:
             self.compile_unet_cache_impl(pipe, model, inputs, unet_compiled_static_path, pipe.soc_version)
         elif flag == 1:
             # 动态dims
+            self.unet_cache_compiled_path = unet_compiled_path
             model = torch.jit.load(unet_pt_path).eval()
             inputs = []
             for height, width in zip(HEIGHTS, WIDTHS):
@@ -366,6 +366,7 @@ class XLModelCompiler:
                 inputs.append(inputs_gear)
             self.compile_unet_cache_impl(pipe, model, inputs, unet_compiled_path, pipe.soc_version)
         elif flag == 2:
+            self.unet_cache_compiled_path = unet_compiled_dynamic_path
             model = torch.jit.load(unet_pt_path).eval()
             if pipe.args.parallel:
                 min_batch_temp, max_batch_temp = MIN_BATCH, MAX_BATCH
@@ -395,7 +396,6 @@ class XLModelCompiler:
             raise RuntimeError
 
     def compile_unet_skip_impl(self, pipe, model, inputs, unet_compiled_path, soc_version):
-        unet_compiled_path = path_check(unet_compiled_path)
         if os.path.exists(unet_compiled_path):
             pipe.compiled_unet_skip = torch.jit.load(unet_compiled_path).eval()
         else:
@@ -440,6 +440,7 @@ class XLModelCompiler:
         # compile
         if flag == 0:
             # 静态
+            self.unet_skip_compiled_path = unet_compiled_static_path
             model = torch.jit.load(unet_pt_path).eval()
             inputs = [
                 mindietorch.Input((batch_size, in_channels, height_size, width_size),
@@ -457,6 +458,7 @@ class XLModelCompiler:
             self.compile_unet_skip_impl(pipe, model, inputs, unet_compiled_static_path, pipe.soc_version)
         elif flag == 1:
             # 动态dims
+            self.unet_skip_compiled_path = unet_compiled_path
             model = torch.jit.load(unet_pt_path).eval()
             inputs = []
             for height, width in zip(HEIGHTS, WIDTHS):
@@ -477,6 +479,7 @@ class XLModelCompiler:
                 inputs.append(inputs_gear)
             self.compile_unet_skip_impl(pipe, model, inputs, unet_compiled_path, pipe.soc_version)
         elif flag == 2:
+            self.unet_skip_compiled_path = unet_compiled_dynamic_path
             model = torch.jit.load(unet_pt_path).eval()
             if pipe.args.parallel:
                 min_batch_temp, max_batch_temp = MIN_BATCH, MAX_BATCH
@@ -509,10 +512,191 @@ class XLModelCompiler:
             raise RuntimeError
 
     def compile_ddim_parallel_impl(self, pipe, model, inputs, scheduler_compiled_path, soc_version):
-        scheduler_compiled_path = path_check(scheduler_compiled_path)
         if os.path.exists(scheduler_compiled_path):
-            pipe.compiled_unet_skip = torch.jit.load(scheduler_compiled_path).eval()
+            pipe.compiled_scheduler = torch.jit.load(scheduler_compiled_path).eval()
         else:
             compile_param = CompileParam(model, inputs, True, True, False, soc_version=soc_version)
             pipe.compiled_scheduler = self.compile_common(compile_param)
             torch.jit.save(pipe.compiled_scheduler, scheduler_compiled_path)
+
+    def compile_ddim_parallel(self, pipe):
+        logging.info("Exporting the ddim...")
+        normalizing_path = path_check(pipe.args.output_dir)
+        flag, batch_size = pipe.args.flag, pipe.args.batch_size
+        height_size, width_size = pipe.args.height // 8, pipe.args.width // 8
+        height, width = pipe.args.height, pipe.args.width
+        # trace ddim模型
+        ddim_trace_dir = os.path.join(normalizing_path, "ddim/trace")
+        mkdir_path(ddim_trace_dir)
+        ddim_pt_path = os.path.join(ddim_trace_dir, f"ddim_bs{batch_size}.pt")
+        self.exporter.export_ddim_parallel(pipe, ddim_pt_path, batch_size)
+        # compile ddim模型
+        ddim_compiled_dir = os.path.join(normalizing_path, "ddim/compile")
+        mkdir_path(ddim_compiled_dir)
+
+        scheduler_compiled_static_path = os.path.join(
+            ddim_compiled_dir,
+            f"ddim_bs{batch_size}_parallel_compile_static_{height}x{width}.ts"
+        )
+        scheduler_compiled_path = os.path.join(ddim_compiled_dir, f"ddim_bs{batch_size}_parallel_compile.ts")
+        scheduler_compiled_dynamic_path = os.path.join(ddim_compiled_dir, f"ddim_parallel_compile_dynamic.ts")
+        in_channels = 4
+        # compile
+        if flag == 0:
+            # 静态
+            model = torch.jit.load(ddim_pt_path).eval()
+            inputs = [
+                mindietorch.Input((batch_size, in_channels, height_size, width_size),
+                                  dtype=mindietorch.dtype.FLOAT),
+                mindietorch.Input((batch_size, in_channels, height_size, width_size),
+                                  dtype=mindietorch.dtype.FLOAT),
+                mindietorch.Input((1,), dtype=mindietorch.dtype.INT64),
+                mindietorch.Input((batch_size, in_channels, height_size, width_size),
+                                  dtype=mindietorch.dtype.FLOAT),
+                mindietorch.Input((1,), dtype=mindietorch.dtype.INT64)
+            ]
+            self.compile_ddim_parallel_impl(pipe, model, inputs, scheduler_compiled_static_path, pipe.soc_version)
+        elif flag == 1:
+            # 动态dims
+            model = torch.jit.load(ddim_pt_path).eval()
+            inputs = []
+            for height, width in zip(HEIGHTS, WIDTHS):
+                inputs_gear = [
+                    mindietorch.Input((batch_size, in_channels, height // 8, width // 8),
+                                      dtype=mindietorch.dtype.FLOAT),
+                    mindietorch.Input((batch_size, in_channels, height // 8, width // 8),
+                                      dtype=mindietorch.dtype.FLOAT),
+                    mindietorch.Input((1,), dtype=mindietorch.dtype.INT64),
+                    mindietorch.Input((batch_size, in_channels, height // 8, width // 8),
+                                      dtype=mindietorch.dtype.FLOAT),
+                    mindietorch.Input((1,), dtype=mindietorch.dtype.INT64)
+                ]
+                inputs.append(inputs_gear)
+            self.compile_ddim_parallel_impl(pipe, model, inputs, scheduler_compiled_path, pipe.soc_version)
+        elif flag == 2:
+            model = torch.jit.load(ddim_pt_path).eval()
+            min_shape_1 = (MIN_BATCH, in_channels, MIN_HEIGHT, MIN_WIDTH)
+            max_shape_1 = (MAX_BATCH, in_channels, MAX_HEIGHT, MAX_WIDTH)
+            min_shape_2 = (MIN_BATCH, in_channels, MIN_HEIGHT, MIN_WIDTH)
+            max_shape_2 = (MAX_BATCH, in_channels, MAX_HEIGHT, MAX_WIDTH)
+            min_shape_3, max_shape_3 = (1,), (1,)
+            min_shape_4 = (MIN_BATCH, in_channels, MIN_HEIGHT, MIN_WIDTH)
+            max_shape_4 = (MAX_BATCH, in_channels, MAX_HEIGHT, MAX_WIDTH)
+            min_shape_5, max_shape_5 = (1,), (1,)
+            inputs = [
+                mindietorch.Input(min_shape=min_shape_1, max_shape=max_shape_1, dtype=mindietorch.dtype.FLOAT),
+                mindietorch.Input(min_shape=min_shape_2, max_shape=max_shape_2, dtype=mindietorch.dtype.FLOAT),
+                mindietorch.Input(min_shape=min_shape_3, max_shape=max_shape_3, dtype=mindietorch.dtype.INT64),
+                mindietorch.Input(min_shape=min_shape_4, max_shape=max_shape_4, dtype=mindietorch.dtype.FLOAT),
+                mindietorch.Input(min_shape=min_shape_5, max_shape=max_shape_5, dtype=mindietorch.dtype.INT64)
+            ]
+            self.compile_ddim_parallel_impl(pipe, model, inputs, scheduler_compiled_dynamic_path, pipe.soc_version)
+        else:
+            logging.error("[ERROR]Unsupported flag")
+            raise RuntimeError
+
+    def compile_ddim_impl(self, pipe, model, inputs, scheduler_compiled_path, soc_version):
+        if os.path.exists(scheduler_compiled_path):
+            pipe.compiled_scheduler = torch.jit.load(scheduler_compiled_path).eval()
+        else:
+            compile_param = CompileParam(model, inputs, True, True, False, soc_version=soc_version)
+            pipe.compiled_scheduler = self.compile_common(compile_param)
+            torch.jit.save(pipe.compiled_scheduler, scheduler_compiled_path)
+
+    def compile_ddim(self, pipe):
+        logging.info("Exporting the ddim...")
+        normalizing_path = path_check(pipe.args.output_dir)
+        flag, batch_size = pipe.args.flag, pipe.args.batch_size * 2
+        height_size, width_size = pipe.args.height // 8, pipe.args.width // 8
+        height, width = pipe.args.height, pipe.args.width
+        # trace ddim模型
+        ddim_trace_dir = os.path.join(normalizing_path, "ddim/trace")
+        mkdir_path(ddim_trace_dir)
+        ddim_pt_path = os.path.join(ddim_trace_dir, f"ddim_bs{batch_size}.pt")
+        self.exporter.export_ddim(pipe, ddim_pt_path, batch_size)
+        # compile ddim模型
+        ddim_compiled_dir = os.path.join(normalizing_path, "ddim/compile")
+        mkdir_path(ddim_compiled_dir)
+        scheduler_compiled_static_path = \
+            os.path.join(ddim_compiled_dir, f"ddim_bs{batch_size}_compile_static_{height}x{width}.ts")
+        scheduler_compiled_path = os.path.join(ddim_compiled_dir, f"ddim_bs{batch_size}_compile.ts")
+        scheduler_compiled_dynamic_path = os.path.join(ddim_compiled_dir, f"ddim_compile_dynamic.ts")
+        in_channels = 4
+        # compile
+        if flag == 0:
+            # 静态
+            model = torch.jit.load(ddim_pt_path).eval()
+            inputs = [
+                mindietorch.Input((batch_size, in_channels, height_size, width_size),
+                                  dtype=mindietorch.dtype.FLOAT),
+                mindietorch.Input((1,), dtype=mindietorch.dtype.INT64),
+                mindietorch.Input((batch_size // 2, in_channels, height_size, width_size),
+                                  dtype=mindietorch.dtype.FLOAT),
+                mindietorch.Input((1,), dtype=mindietorch.dtype.INT64)
+            ]
+            self.compile_ddim_impl(pipe, model, inputs, scheduler_compiled_static_path, pipe.soc_version)
+        elif flag == 1:
+            # 动态dims
+            model = torch.jit.load(ddim_pt_path).eval()
+            inputs = []
+            for height, width in zip(HEIGHTS, WIDTHS):
+                inputs_gear = [
+                    mindietorch.Input((batch_size, in_channels, height // 8, width // 8),
+                                      dtype=mindietorch.dtype.FLOAT),
+                    mindietorch.Input((1,), dtype=mindietorch.dtype.INT64),
+                    mindietorch.Input((batch_size // 2, in_channels, height // 8, width // 8),
+                                      dtype=mindietorch.dtype.FLOAT),
+                    mindietorch.Input((1,), dtype=mindietorch.dtype.INT64)
+                ]
+                inputs.append(inputs_gear)
+            self.compile_ddim_impl(pipe, model, inputs, scheduler_compiled_path, pipe.soc_version)
+        elif flag == 2:
+            model = torch.jit.load(ddim_pt_path).eval()
+            min_shape_1 = (MIN_BATCH * 2, in_channels, MIN_HEIGHT, MIN_WIDTH)
+            max_shape_1 = (MAX_BATCH * 2, in_channels, MAX_HEIGHT, MAX_WIDTH)
+            min_shape_2, max_shape_2 = (1,), (1,)
+            min_shape_3 = (MIN_BATCH, in_channels, MIN_HEIGHT, MIN_WIDTH)
+            max_shape_3 = (MAX_BATCH, in_channels, MAX_HEIGHT, MAX_WIDTH)
+            min_shape_4, max_shape_4 = (1,), (1,)
+            inputs = [
+                mindietorch.Input(min_shape=min_shape_1, max_shape=max_shape_1, dtype=mindietorch.dtype.FLOAT),
+                mindietorch.Input(min_shape=min_shape_2, max_shape=max_shape_2, dtype=mindietorch.dtype.INT64),
+                mindietorch.Input(min_shape=min_shape_3, max_shape=max_shape_3, dtype=mindietorch.dtype.FLOAT),
+                mindietorch.Input(min_shape=min_shape_4, max_shape=max_shape_4, dtype=mindietorch.dtype.INT64)
+            ]
+            self.compile_ddim_impl(pipe, model, inputs, scheduler_compiled_dynamic_path, pipe.soc_version)
+        else:
+            logging.error("[ERROR]Unsupported flag")
+            raise RuntimeError
+
+    def unet_cache_parallel_background(self, pipe):
+        batch_size = pipe.args.batch_size
+        in_channels = pipe.unet.config.out_channels
+        sample_size = pipe.unet.config.sample_size
+        encoder_hidden_size_2 = pipe.text_encoder_2.config.hidden_size
+        encoder_hidden_size = pipe.text_encoder.config.hidden_size + encoder_hidden_size_2
+        max_position_embeddings = pipe.text_encoder.config.max_position_embeddings
+        runtime_info_cache = RuntimeIOInfo(
+            input_shapes=[
+                (batch_size, in_channels, sample_size, sample_size),
+                (1,),
+                (batch_size, max_position_embeddings, encoder_hidden_size),
+                (batch_size, encoder_hidden_size_2),
+                (batch_size, 6),
+                (1,)
+            ],
+            input_dtypes=[np.float32, np.int64, np.float32, np.float32, np.float32, np.int64],
+            output_shapes=[(batch_size, in_channels, sample_size, sample_size),
+                           (batch_size, 1280, sample_size, sample_size)],
+            output_dtypes=[np.float32, np.float32],
+            model_type="StableDiffusionXL"
+        )
+
+        if pipe.args.parallel and hasattr(pipe, 'device_1'):
+            pipe.unet_bg = BackgroundRuntimeCache.clone(
+                pipe.device_1,
+                [self.unet_cache_compiled_path, self.unet_skip_compiled_path],
+                runtime_info_cache)
+            pipe.use_parallel_inferencing = True
+        else:
+            logging.error("[ERROR]Unsupport to compile unet_cache_parallel_background")

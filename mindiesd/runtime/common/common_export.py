@@ -131,7 +131,7 @@ class Scheduler(torch.nn.Module):
 class XLScheduler(torch.nn.Module):
     def __init__(self, num_train_timesteps=1000, num_inference_steps=50, alphas_cumprod=None,
                  guidance_scale=5.0, alpha_prod_t_prev_cache=None):
-        super(Scheduler, self).__init__()
+        super(XLScheduler, self).__init__()
         self.num_train_timesteps = num_train_timesteps
         self.num_inference_steps = num_inference_steps
         self.alphas_cumprod = alphas_cumprod
