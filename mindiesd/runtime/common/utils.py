@@ -249,9 +249,9 @@ class PromptLoader:
         self.batch_size = batch_size
         self.num_images_per_prompt = num_images_per_prompt
 
+        prompt_file = path_check(prompt_file)
         if prompt_file_type == 'plain':
             self.load_prompts_plain(prompt_file)
-
         elif prompt_file_type == 'parti':
             self.load_prompts_parti(prompt_file)
 
