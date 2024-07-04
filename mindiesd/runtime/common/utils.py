@@ -312,13 +312,17 @@ class PromptLoader:
                 next(f)
                 tsv_file = csv.reader(f, delimiter="\t")
                 for _, line in enumerate(tsv_file):
-                    prompt = line[0]
-                    catagory = line[1]
-                    if catagory not in self.catagories:
-                        self.catagories.append(catagory)
+                    if len(line) >= 2:
+                        prompt = line[0]
+                        catagory = line[1]
+                        if catagory not in self.catagories:
+                            self.catagories.append(catagory)
 
-                    catagory_id = self.catagories.index(catagory)
-                    self.prompts.append((prompt, catagory_id))
+                        catagory_id = self.catagories.index(catagory)
+                        self.prompts.append((prompt, catagory_id))
+                    else:
+                        logging.error("parti prompts is invalid.")
+                        raise RuntimeError
 
 
 class XLPromptLoader:
@@ -395,6 +399,7 @@ class XLPromptLoader:
                 self.prompts.append((prompt, 0))
 
     def load_prompts_parti(self, file_path: str, max_num_prompts: int):
+
         with os.fdopen(os.open(file_path, os.O_RDONLY), "r") as f:
             # Skip the first line
             next(f)
@@ -402,14 +407,17 @@ class XLPromptLoader:
             for i, line in enumerate(tsv_file):
                 if max_num_prompts and i == max_num_prompts:
                     break
+                if len(line) >= 2:
+                    prompt = line[0]
+                    catagory = line[1]
+                    if catagory not in self.catagories:
+                        self.catagories.append(catagory)
 
-                prompt = line[0]
-                catagory = line[1]
-                if catagory not in self.catagories:
-                    self.catagories.append(catagory)
-
-                catagory_id = self.catagories.index(catagory)
-                self.prompts.append((prompt, catagory_id))
+                    catagory_id = self.catagories.index(catagory)
+                    self.prompts.append((prompt, catagory_id))
+                else:
+                    logging.error("parti prompts is invalid.")
+                    raise RuntimeError
 
     def load_prompts_hpsv2(self, max_num_prompts: int):
         all_prompts = hpsv2.benchmark_prompts('all')
