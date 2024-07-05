@@ -56,12 +56,12 @@ chmod +x ./Ascend-mindie_${version}_linux-${arch}.run
 # 方式一：默认路径安装
 ./Ascend-mindie_${version}_linux-${arch}.run --install
 # 设置环境变量
-cd /usr/local/Ascend/aie && source set_env.sh
+cd /usr/local/Ascend/mindie && source set_env.sh
 
 # 方式二：指定路径安装
 ./Ascend-mindie_${version}_linux-${arch}.run --install-path=${AieInstallPath}
 # 设置环境变量
-cd ${AieInstallPath}/aie && source set_env.sh
+cd ${AieInstallPath}/mindie && source set_env.sh
 ```
 ### 2.4 torch安装
 [安装包下载](https://download.pytorch.org/whl/cpu/torch/)
@@ -77,7 +77,7 @@ pip install torch-${version}-cp310-cp310-linux_${arch}.whl
 2. 进入MindIE-SD/build目录下，执行```bash build.sh```，在MindIE-SD下生成dist文件夹。
 3. 进入dist文件夹，执行安装```pip install mindiesd-xxx-none-any.whl```包
 
-## 四、StableDiffusion使用
+## 四、StableDiffusion 1.5/2.1使用
 ### 4.1 打patch修改代码
 1. 进入MindIE-SD/patch/stable_diffusion_patch文件夹，分别执行以下命令：
 ```shell
@@ -106,7 +106,7 @@ patch -p0 ${DIFFUSERS_PATH}/models/unets/unet_2d_condition.py unet_2d_condition.
 - use_cache: 【可选】推荐使用UnetCache策略，不配置则不生效。
 
 2. 运行样例代码：
-```commandline
+```shell
 python3 sd_text2image.py
 ```
 
@@ -114,7 +114,7 @@ python3 sd_text2image.py
 
 #### 4.2.2 读取文件传入多条prompt文生图并测试性能
 1. 进入MindIE-SD/examples目录，运行样例代码：
-```commandline
+```shell
 python3 sd_texts2images.py \
         --model /data/StableDiffusion/stable-diffusion-2-1-base \
         --prompt_file ./prompts.txt \
@@ -148,3 +148,53 @@ python3 sd_texts2images.py \
 | :------: |:----:|:----:|:----:|
 | Duo并行  |  50  | 2.3s | 1.39s |
 | A2     |  50  |  1.4s  |  0.85s  |
+
+## 五、StableDiffusionXL使用
+### 5.1 打patch修改代码
+1. 打patch之前先确认以下python库的版本是否满足要求，且为原装版本，未经其他patch修改过：
+- diffusers==0.26.3
+- transformers==4.26.1
+2. 进入MindIE-SD/patch/stable_diffusion_patch文件夹，分别执行以下命令：
+```shell
+TRANSFORMERS_PATH=`python3 -c "import transformers; print(transformers.__path__[0])"`
+patch -p0 ${TRANSFORMERS_PATH}/models/clip/modeling_clip.py clip.patch
+```
+```shell
+DIFFUSERS_PATH=`python3 -c "import diffusers; print(diffusers.__path__[0])"`
+patch -p0 ${DIFFUSERS_PATH}/models/attention_processor.py attention_processor.patch
+```
+如果采用unet_cache优化策略，则需额外执行以下命令：
+```shell
+patch -p0 ${DIFFUSERS_PATH}/models/unets/unet_2d_condition.py unet_2d_condition.patch
+```
+### 5.2 执行文生图推理样例
+1. 进入MindIE-SD/examples目录，运行样例代码：
+```shell
+python3 sdxl_texts2images.py \
+        --model /data/StableDiffusion/stable-diffusion-2-1-base \
+        --prompt_file ./prompts.txt \
+        --device 0 \
+        --save_dir ./results_unetCache \
+        --steps 50 \
+        --soc A2 \
+        --output_dir ./models \
+        --use_cache \
+        --flag 0 \
+        --height 1024 \
+        --width 1024
+```
+参数说明：
+- model: 模型名称或本地模型目录的路径。
+- prompt_file: 输入prompt文本文件，按行分割。
+- device: 推理设备ID；可用逗号分割传入两个设备ID，此时会使用并行方式进行推理。
+- steps: 生成图片迭代次数，默认值50。
+- save_dir: 生成图片的保存路径，默认为./results。
+- scheduler: 【可选】DDIM/Euler/DPM/SA-Solver/ulerAncestral/DPM++SDEKarras等采样器，推荐使用DDIM采样器。
+- soc: 硬件配置，根据硬件配置选择Duo或者A2，默认为A2。
+- output_dir: 编译好的模型路径，默认为"./models"。
+- use_cache: 【可选】推荐使用UnetCache策略，不配置则不生效。
+- flag：默认为0。0代表静态，只支持分辨率为1024x1024；1代表动态分档，支持的分辨率为1024x1024和512x512；2代表动态shape，height的范围为[512, 1024]，width的范围是[512, 1664]。
+- height：图像的高，需满足flag对应的约束的范围。
+- width：图像的宽，需满足flag对应的约束的范围。
+
+2. 整个过程会进行模型trace，模型compile，模型推理，推理完成得到生成的图片，并得到性能数据。模型compile耗时较长，一次compile完成保存的ts文件可在下次推理时直接加载调用，减少重复compile。
