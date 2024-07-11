@@ -126,13 +126,6 @@ def main():
 
     if hasattr(pipe, 'device_1') and pipe.unet_bg:
         pipe.unet_bg.stop()
-    # Save image information to a json file
-    if os.path.exists(args.info_file_save_path):
-        os.remove(args.info_file_save_path)
-
-    with os.fdopen(os.open(args.info_file_save_path, os.O_RDWR | os.O_CREAT, 0o640), "w") as f:
-        json.dump(image_info, f)
-    mindietorch.finalize()
 
 
 if __name__ == "__main__":
