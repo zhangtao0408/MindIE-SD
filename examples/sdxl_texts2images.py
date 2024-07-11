@@ -34,6 +34,7 @@ import time
 import logging
 import sys
 from pathlib import Path
+
 sys.path.append(str(Path(__file__).resolve().parent.parent))
 
 import numpy as np
@@ -45,6 +46,7 @@ from mindiesd.runtime.stable_diffusion_xl.xl_pipeline_compiler import StableDiff
 
 def main():
     args = parse_arguments()
+    # 使用sdxl的cache策略
     args.cache_steps = "1,2,4,6,7,9,10,12,13,14,16,18,19,21,23,24,26,27,29,\
                 30,31,33,34,36,37,39,40,42,43,45,47,48,49"
 
@@ -83,7 +85,7 @@ def main():
     current_prompt = None
     pipe_params = XLPipelineInferParam(num_inference_steps=args.steps, guidance_scale=5.0,
                                        skip_steps=skip_steps, flag_cache=flag_cache)
-    for i, input_info in enumerate(prompt_loader):
+    for _, input_info in enumerate(prompt_loader):
         prompts = input_info['prompts']
         catagories = input_info['catagories']
         save_names = input_info['save_names']
@@ -115,7 +117,7 @@ def main():
     if infer_num != 0:
         average_time = use_time / infer_num
         logging.info("[info] infer number: %d; use time: %.3f s\n"
-              "average time: %.3f s\n", infer_num, use_time, average_time)
+                     "average time: %.3f s\n", infer_num, use_time, average_time)
     else:
         logging.error("infer_num is zero")
 
