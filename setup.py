@@ -40,13 +40,6 @@ setup(
     setup_requires=[],
     zip_safe=False,
     python_requires=">=3.10",
-    install_requires=[
-        "setuptools==57.5.0",
-        "torch==2.1.0",
-        "diffusers==0.26.3",
-        "transformers==4.26.1",
-        "open_clip_torch==2.20.0"
-    ],
     include_package_data=True,
     packages=find_packages(),
 )
