@@ -79,7 +79,7 @@ pip install torch-${version}-cp310-cp310-linux_${arch}.whl
 
 ## 四、StableDiffusion 1.5/2.1使用
 ### 4.1 打patch修改代码
-1. 进入MindIE-SD/patch/stable_diffusion_patch文件夹，分别执行以下命令：
+1. 进入MindIE-SD/mindiesd/patch/stable_diffusion_patch文件夹，分别执行以下命令：
 ```shell
 TRANSFORMERS_PATH=`python3 -c "import transformers; print(transformers.__path__[0])"`
 patch -p0 ${TRANSFORMERS_PATH}/models/clip/modeling_clip.py clip.patch
@@ -154,7 +154,7 @@ python3 sd_texts2images.py \
 1. 打patch之前先确认以下python库的版本是否满足要求，且为原装版本，未经其他patch修改过：
 - diffusers==0.26.3
 - transformers==4.26.1
-2. 进入MindIE-SD/patch/stable_diffusion_patch文件夹，分别执行以下命令：
+2. 进入MindIE-SD/mindiesd/patch/stable_diffusion_patch文件夹，分别执行以下命令：
 ```shell
 TRANSFORMERS_PATH=`python3 -c "import transformers; print(transformers.__path__[0])"`
 patch -p0 ${TRANSFORMERS_PATH}/models/clip/modeling_clip.py clip.patch
