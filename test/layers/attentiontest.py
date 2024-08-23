@@ -50,7 +50,6 @@ def load_cross_attn_weights_from_dict(attn, state_dict):
 
 
 class TestAttention(unittest.TestCase):
-    @unittest.skip("跳过这个测试方法")
     def test_attention(self):
         import mindietorch
         torch.manual_seed(1234)
@@ -96,7 +95,6 @@ class TestAttention(unittest.TestCase):
         print("Compire sd npu result with open-sora cpu result: cosins : ", sd_opensora_cosins[0])
         self.assertTrue(sd_opensora_cosins[0] > 0.99)
 
-    @unittest.skip("跳过这个测试方法")
     def test_mutil_head_cross_attention(self):
         import mindietorch
         torch.manual_seed(0)
