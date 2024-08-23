@@ -158,5 +158,6 @@ class STDiT3Block(nn.Module, PretrainedModel):
 
         return x
     
+    # 需要实现权重加载转换方法
     def load_weights(self, weights):
         log("tets func")

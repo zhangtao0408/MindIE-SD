@@ -1,5 +1,10 @@
 import torch
 
+class ModelCompileConfig:
+    def __init__(self):
+        self.backend = "npu"
+        
+
 def compile(torch_module: torch.nn.Module, cfg, input_shape=None, input_dtype=None):
     if cfg.backend == "npu":
         # Todo: 通过替换模块中的FA等NPU性能更优模块来修改模型，参考diffusers使用npu的attention的替换方法

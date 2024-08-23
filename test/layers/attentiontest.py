@@ -11,8 +11,6 @@ History: NA
 import sys
 import unittest
 import torch
-import torch_npu
-import mindietorch
 from open_sora import blocks
 sys.path.append("../../mindiesd")
 from layers.attention import Attention, MultiHeadCrossAttention
@@ -54,6 +52,7 @@ def load_cross_attn_weights_from_dict(attn, state_dict):
 class TestAttention(unittest.TestCase):
     @unittest.skip("跳过这个测试方法")
     def test_attention(self):
+        import mindietorch
         torch.manual_seed(1234)
         attn_input = torch.randn([2, 1024, 1280], dtype=torch.float32)
         open_sora_attn = blocks.Attention(1280, num_heads=16, qkv_bias=True)
@@ -79,7 +78,8 @@ class TestAttention(unittest.TestCase):
         print("Compire sd npu result with open-sora cpu result: cosins : ", sd_opensora_cosins[0])
         self.assertTrue(sd_opensora_cosins[0] > 0.99)
     
-    def test_attention(self):
+    def test_attention_npu(self):
+        import torch_npu
         torch_npu.npu.set_device(0)
         torch.manual_seed(1234)
         attn_input = torch.randn([2, 1024, 1280], dtype=torch.float32)
@@ -89,7 +89,7 @@ class TestAttention(unittest.TestCase):
 
         open_sora_result = open_sora_attn.forward(attn_input)
         
-        mindiesd_attn.to(torch.float).to("npu:0")
+        mindiesd_attn.to("npu")
         sd_result = mindiesd_attn(attn_input.to(torch.float).to("npu:0")).to("cpu")
 
         sd_opensora_cosins = torch.cosine_similarity(sd_result.reshape((1, -1)), open_sora_result.reshape((1, -1)))
@@ -98,6 +98,7 @@ class TestAttention(unittest.TestCase):
 
     @unittest.skip("跳过这个测试方法")
     def test_mutil_head_cross_attention(self):
+        import mindietorch
         torch.manual_seed(0)
         attn_input = torch.randn([2, 1024, 1280], dtype=torch.float32)
         cond_input = torch.randn([2, 240, 1280], dtype=torch.float32)

@@ -15,6 +15,7 @@ class TextToAudioPipeline():
         self.scheduler = scheduler
         self.vae = vae
         self.text_encoder = text_encoder
+        self.backend = "npu"
     
     @torch.no_grad()
     def __call__(
