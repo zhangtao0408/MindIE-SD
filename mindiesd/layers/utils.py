@@ -12,52 +12,68 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import importlib
 import torch
+import torch.nn as nn
 
-def rearrange(x: torch.Tensor, type, T, S):
-    return {
+
+def rearrange(x: torch.Tensor, type, t, s):
+    rearrange_function = {
         'B (T S) C -> (B S) T C': rearrange_b_ts_c_2_bs_t_c,
         '(B S) T C -> B (T S) C': rearrange_bs_t_c_2_b_ts_c,
         'B (T S) C -> (B T) S C': rearrange_b_ts_c_2_bt_s_c,
         '(B T) S C -> B (T S) C': rearrange_bt_s_c_2_b_ts_c,
         'B (T S) C -> B T S C': rearrange_b_ts_c_2_b_t_s_c,
         'B T S C -> B (T S) C': rearrange_b_t_s_c_2_b_ts_c,
-    }[type](x, T, S)
+    }
+    rearrange_func = rearrange_function.get(type, None)
+    if rearrange_func is None:
+        raise ValueError(f"Unsupported rearrange type: {type}")
+    return rearrange_func(x, t, s)
 
 
-def rearrange_b_ts_c_2_bs_t_c(x, T, S):
+def rearrange_b_ts_c_2_bs_t_c(x, t, s):
+    # 2, 32400, 1152]
     shape = x.shape
-    x = x.view(shape[0], T, S, shape[-1])
+    x = x.view(shape[0], t, s, shape[-1])
     x = x.transpose(1, 2)
-    return x.view(shape[0] * S, T, shape[-1])
+    return x.reshape(shape[0] * s, t, shape[-1])
 
 
-def rearrange_bs_t_c_2_b_ts_c(x, T, S):
+def rearrange_bs_t_c_2_b_ts_c(x, t, s):
     shape = x.shape
-    x = x.view(-1, S, T, shape[-1])
+    x = x.view(-1, s, t, shape[-1])
     x = x.transpose(1, 2)
-    return x.view(-1, T * S, shape[-1])
+    return x.reshape(-1, t * s, shape[-1])
 
 
-def rearrange_b_ts_c_2_bt_s_c(x, T, S):
+def rearrange_b_ts_c_2_bt_s_c(x, t, s):
     shape = x.shape
-    return x.view(-1, S, shape[-1])
+    return x.reshape(-1, s, shape[-1])
 
 
-def rearrange_bt_s_c_2_b_ts_c(x, T, S):
+def rearrange_bt_s_c_2_b_ts_c(x, t, s):
     shape = x.shape
-    return x.view(-1, T * S, shape[-1])
+    return x.reshape(-1, t * s, shape[-1])
 
 
-def rearrange_b_ts_c_2_b_t_s_c(x, T, S):
+def rearrange_b_ts_c_2_b_t_s_c(x, t, s):
     shape = x.shape
-    return x.view(shape[0], T, S, shape[-1])
+    return x.reshape(shape[0], t, s, shape[-1])
 
 
-def rearrange_b_t_s_c_2_b_ts_c(x, T, S):
+def rearrange_b_t_s_c_2_b_ts_c(x, t, s):
     shape = x.shape
-    return x.view(shape[0], T * S, shape[-1])
+    return x.reshape(shape[0], t * s, shape[-1])
 
 
-def t2i_modulate(x, shift, scale):
-    return x * (1 + scale) + shift
+def rearrange_flatten_t(x):
+    x_shape = x.shape
+    x = x.transpose(1, 2)
+    return x.view((x_shape[0] * x_shape[2]), x_shape[1], x_shape[3], x_shape[4])
+
+
+def rearrange_unflatten_t(x, b):
+    x_shape = x.shape
+    x = x.view(b, x_shape[0] // b, x_shape[1], x_shape[2], x_shape[3])
+    return x.transpose(1, 2)
