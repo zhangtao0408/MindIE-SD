@@ -504,12 +504,12 @@ class STDiT3(PreTrainedModel):
 
         # === if dsp parallel, gather x across T ===
         if self.enable_sequence_parallelism:
-            x = rearrange(x, "B (T S) C -> B T S C", T =x_shape0_t, S=s_hw)
+            x = rearrange(x, "B (T S) C -> B T S C", t=x_shape0_t, s=s_hw)
             x = gather_sequence(
                 x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
             )
             x_shape0_t, s_hw = x.shape[1], x.shape[2]
-            x = rearrange(x, "B T S C -> B (T S) C", T=x_shape0_t, S=s_hw)
+            x = rearrange(x, "B T S C -> B (T S) C", t=x_shape0_t, s=s_hw)
             x_mask = x_mask_org
 
         # === final layer ===
