@@ -1,0 +1,81 @@
+from mindiesd.utils.patch_utils import Patchify, Depatchify
+from mindiesd.layers.patch_conv3d import PatchConv3d
+import os
+import torch
+import torch_npu
+import random
+import torch.distributed as dist
+from torch import nn
+import colossalai
+
+def set_seed(seed: int = 42):
+    random.seed(seed)
+    torch.manual_seed(seed)
+
+def speed_conv3d(hidden_state, rank, convs):
+    # speed test for nn.Conv3d
+    custom_stream = torch_npu.npu.Stream()
+    for _ in range(20):
+        with torch_npu.npu.stream(custom_stream):
+            start_event = torch_npu.npu.Event(enable_timing=True)
+            end_event = torch_npu.npu.Event(enable_timing=True)
+            start_event.record()
+            result = convs(hidden_state)
+            end_event.record()
+            custom_stream.synchronize()
+            elapsed_time = start_event.elapsed_time(end_event)
+            if rank == 0:
+                print(f"Round:{_}, time: {elapsed_time} ms")
+
+def speed_patchconv3d(hidden_state, rank, patch_convs):
+    # speed test for PatchConv3d
+    patch = Patchify()
+    depatch = Depatchify()
+    custom_stream = torch_npu.npu.Stream()
+    for _ in range(20):
+        with torch_npu.npu.stream(custom_stream):
+            start_event = torch_npu.npu.Event(enable_timing=True)
+            end_event = torch_npu.npu.Event(enable_timing=True)
+            patch_hidden_state = patch(hidden_state)
+            start_event.record()
+            patch_result = patch_convs(patch_hidden_state)
+            end_event.record()
+            custom_stream.synchronize()
+            elapsed_time = start_event.elapsed_time(end_event)
+            if rank == 0:
+                print(f"Round:{_}, time: {elapsed_time} ms")
+
+def performance_test(hidden_state, rank, convs, patch_convs):
+    # performance test
+    result = convs(hidden_state)
+    patch = Patchify()
+    depatch = Depatchify()
+    patch_hidden_state = patch(hidden_state)
+    patch_hidden_state = patch_convs(patch_hidden_state, convs.weight, convs.bias)
+    patch_result = depatch(patch_hidden_state)
+    if rank == 0:
+        if not torch.allclose(result, patch_result, atol=1e-10):
+            print("two results are not equal\n", flush=True)
+        else:
+            print("two results are equal\n", flush=True)
+
+
+def main():
+    set_seed()
+    colossalai.launch_from_torch()
+    rank = dist.get_rank()
+    torch.device('npu', rank)
+
+    convs = nn.Conv3d(256, 512, 3, 1, 1).to(f"npu:{rank}", dtype=torch.bfloat16)
+    patch_convs = PatchConv3d(256, 512, 3, 1, 1).to(f"npu:{rank}", dtype=torch.bfloat16)
+    hidden_state = torch.randn(
+        1, 256, 6, 92, 162, dtype=torch.bfloat16, device=f"npu:{rank}")
+    performance_test(hidden_state, rank, convs, patch_convs)
+    speed_conv3d(hidden_state, rank, convs)
+    speed_patchconv3d(hidden_state, rank, patch_convs)
+
+
+
+if __name__ == '__main__':
+    os.environ['MASTER_ADDR'] = 'localhost'
+    main()
