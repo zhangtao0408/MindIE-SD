@@ -19,7 +19,10 @@ import torch.nn as nn
 from diffusers.models import AutoencoderKL, AutoencoderKLTemporalDecoder
 from transformers import PretrainedConfig, PreTrainedModel
 
-from mindiesd.models.vae_temporal import vae_temporal_sd
+from mindiesd.utils.patch_utils import Patchify, Depatchify
+from mindiesd.models.vae_temporal import vae_temporal_sd, CausalConv3d
+from mindiesd.layers.patch_conv3d import PatchConv3d, Conv3dAdapter
+from mindiesd.layers.norm import PatchGroupNorm3d, GroupNorm3dAdapter
 from mindiesd.layers.utils import rearrange_flatten_t, rearrange_unflatten_t
 
 logging.basicConfig(level=logging.INFO)
@@ -70,7 +73,7 @@ class VideoAutoencoderKL(nn.Module):
 
     def decode(self, x, **kwargs):
         # x shape is : (B, C, T, H, W)
-        x_shape0_b = x.shape[0]
+        B = x.shape[0]
         x = rearrange_flatten_t(x)
 
         if self.micro_batch_size is None:
@@ -84,7 +87,7 @@ class VideoAutoencoderKL(nn.Module):
                 x_bs = self.module.decode(x_bs / 0.18215).sample
                 x_out.append(x_bs)
             x = torch.cat(x_out, dim=0)
-        x = rearrange_unflatten_t(x, b=x_shape0_b)
+        x = rearrange_unflatten_t(x, B=B)
         return x
 
     def get_latent_size(self, input_size):
@@ -149,6 +152,7 @@ class VideoAutoencoderPipelineConfig(PretrainedConfig):
             num_frames=32,
             image_size=(720, 1280),
             fps=8,
+            set_patch_parallel=False,
             **kwargs,
     ):
         self.vae_2d = vae_2d
@@ -162,6 +166,7 @@ class VideoAutoencoderPipelineConfig(PretrainedConfig):
         self.num_frames = num_frames
         self.image_size = image_size
         self.fps = fps
+        self.set_patch_parallel = set_patch_parallel
 
         super().__init__(**kwargs)
 
@@ -174,7 +179,8 @@ class VideoAutoencoderPipeline(PreTrainedModel):
         self.num_frames = config.num_frames
         self.image_size = config.image_size
         self.fps = config.fps
-
+        
+        self.set_patch_parallel = config.set_patch_parallel
         self.spatial_vae = VideoAutoencoderKL(**config.vae_2d)
         self.temporal_vae = vae_temporal_sd()
 
@@ -200,6 +206,11 @@ class VideoAutoencoderPipeline(PreTrainedModel):
 
         input_size = (self.num_frames, *self.image_size)
         self.latent_size = self.get_latent_size(input_size)
+
+        # Patchify and DePatchify
+        if self.set_patch_parallel:
+            self.patchify = Patchify()
+            self.depatchify = Depatchify()
 
     @property
     def dtype(self):
@@ -242,10 +253,29 @@ class VideoAutoencoderPipeline(PreTrainedModel):
             return (z - self.shift) / self.scale
 
     def decode(self, z, num_frames=None):
+        if self.set_patch_parallel:
+            for name, module in self.temporal_vae.named_modules():
+                if isinstance(module, PatchConv3d) or isinstance(module, PatchGroupNorm3d):
+                    continue
+                for subname, submodule in module.named_children():
+                    if isinstance(submodule, nn.Conv3d):
+                        wrapped_submodule = Conv3dAdapter(submodule, isinstance(module, CausalConv3d))
+                        setattr(module, subname, wrapped_submodule)
+                    elif isinstance(submodule, nn.GroupNorm):
+                        wrapped_submodule = GroupNorm3dAdapter(submodule)
+                        setattr(module, subname, wrapped_submodule)
+
         if not self.cal_loss:
             z = z * self.scale.to(z.dtype) + self.shift.to(z.dtype)
 
-        if self.micro_frame_size is None:
+        if self.set_patch_parallel:
+            z_patch = self.patchify(z, dim=-1, is_overlap=True)
+            x_z_patch = self.temporal_vae.decode(z_patch, num_frames=num_frames)
+            x_z = self.depatchify(x_z_patch, dim=-1, is_overlap=True)
+            x_z_patch = self.patchify(x_z, dim=-3, is_overlap=True)
+            x_patch = self.spatial_vae.decode(x_z_patch)
+            x = self.depatchify(x_patch, dim=-3, is_overlap=True)
+        elif self.micro_frame_size is None:
             x_z = self.temporal_vae.decode(z, num_frames=num_frames)
             x = self.spatial_vae.decode(x_z)
         else:
@@ -264,7 +294,6 @@ class VideoAutoencoderPipeline(PreTrainedModel):
             return x
 
     def forward(self, x):
-        # assert self.cal_loss, "This method is only available when cal_loss is True"
         if not self.cal_loss:
             logger.error("This method is only available when cal_loss is True")
             raise ValueError("This method is only available when cal_loss is True")
@@ -288,6 +317,7 @@ def open_sora_vae_v1_2(
         local_files_only=False,
         freeze_vae_2d=False,
         cal_loss=False,
+        set_patch_parallel=False,
 ):
     vae_2d = dict(
         from_pretrained=from_pretrained_vae_2d,
@@ -308,6 +338,7 @@ def open_sora_vae_v1_2(
         num_frames=num_frames,
         image_size=image_size,
         fps=fps,
+        set_patch_parallel=set_patch_parallel,
     )
 
     model = VideoAutoencoderPipeline.from_pretrained(from_pretrained, **kwargs)
