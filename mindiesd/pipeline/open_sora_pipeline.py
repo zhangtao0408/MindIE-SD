@@ -82,7 +82,7 @@ class TextToAudioPipeline():
         os.makedirs(save_dir, exist_ok=True)
 
         # == Iter over all samples ==
-        video_clips = []
+        all_videos = []
         for i in progress_wrap(range(0, len(prompts), batch_size)):
             # == prepare batch prompts ==
             batch_prompts = prompts[i: i + batch_size]
@@ -116,7 +116,7 @@ class TextToAudioPipeline():
                 ]
 
                 # == Iter over loop generation ==
-
+                video_clips = []
                 for loop_i in range(loop):
                     z = torch.randn(len(batch_prompts), self.vae.out_channels, *latent_size, device=device, dtype=dtype)
                     samples = self.scheduler.sample_no_text_encoder(
@@ -130,7 +130,9 @@ class TextToAudioPipeline():
 
                     samples = self.vae.decode(samples.to(dtype), num_frames=num_frames)
                     video_clips.append(samples)
-        return video_clips
+                start_idx += len(batch_prompts)
+            all_videos.append(video_clips)
+        return all_videos
 
 
 class EncodePrompt():
