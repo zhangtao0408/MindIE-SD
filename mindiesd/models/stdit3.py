@@ -486,12 +486,12 @@ class STDiT3(PreTrainedModel):
 
         # === if dsp parallel, split x across T ===
         if self.enable_sequence_parallelism:
-            set_temporal_pad(T)
-            set_spatial_pad(S)
+            set_temporal_pad(x_shape0_t)
+            set_spatial_pad(s_hw)
             x = split_sequence(
                 x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()     
             )
-            T = x.shape[1]
+            x_shape0_t = x.shape[1]
             x_mask_org = x_mask
             if x_mask is not None:
                 x_mask = split_sequence(
@@ -504,12 +504,12 @@ class STDiT3(PreTrainedModel):
 
         # === if dsp parallel, gather x across T ===
         if self.enable_sequence_parallelism:
-            x = rearrange(x, "B (T S) C -> B T S C", T =T, S=S)
+            x = rearrange(x, "B (T S) C -> B T S C", T =x_shape0_t, S=s_hw)
             x = gather_sequence(
                 x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
             )
-            T, S = x.shape[1], x.shape[2]
-            x = rearrange(x, "B T S C -> B (T S) C", T=T, S=S)
+            x_shape0_t, s_hw = x.shape[1], x.shape[2]
+            x = rearrange(x, "B T S C -> B (T S) C", T=x_shape0_t, S=s_hw)
             x_mask = x_mask_org
 
         # === final layer ===

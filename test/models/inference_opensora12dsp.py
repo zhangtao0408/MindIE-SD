@@ -26,7 +26,7 @@ from mindiesd.acceleration.parallel_mgr import (
     set_parallel_manager,
     get_sequence_parallel_size
 )
-import colossai
+import colossalai
 import torch.distributed as dist
 
 
@@ -82,7 +82,7 @@ def parse_arguments():
     )
     parser.add_argument(
         "--image_size",
-        type=tuple,
+        type=str,
         default=(720, 1280),
         help="image_size: (720, 1280) or (512, 512)",
     )
@@ -119,10 +119,11 @@ def infer(args):
         print("Not supported.")
 
     # === Initialize Distributed ===
-    colossai.launch_from_torch({})
+    colossalai.launch_from_torch({})
     sp_size = dist.get_world_size()
     set_parallel_manager(1, sp_size, dp_axis=0, sp_axis=1)
 
+    args.image_size = eval(args.image_size)
     vae = open_sora_vae_v1_2(from_pretrained=args.vae,
                              from_pretrained_vae_2d=args.vae_2d,
                              num_frames=args.num_frames,

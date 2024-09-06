@@ -7,7 +7,7 @@ PARALLEL_MANAGER = None
 
 class ParallelManager(ProcessGroupMesh):
     def __init__(self, dp_size, sp_size, dp_axis, sp_axis):
-        super().__init__(dp_size, cp_size, sp_size)
+        super().__init__(dp_size, sp_size)
         self.dp_axis = dp_axis
         self.dp_group: ProcessGroup = self.get_group_along_axis(dp_axis)
         self.dp_rank = dist.get_rank(self.dp_group)
