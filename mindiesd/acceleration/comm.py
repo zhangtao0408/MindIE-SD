@@ -90,7 +90,7 @@ def all_to_all_with_pad(
     assert (
         input_.shape[scatter_dim] % world_size == 0
     ), f"Dimension to scatter ({input_.shpae[scatter_dim]}) is not divisible by world size ({world_size})"
-    input_ = _all_to_all_func(input_, process_group, scatter_dim, gather_dimd)
+    input_ = _all_to_all_func(input_, process_group, scatter_dim, gather_dim)
 
     if gather_pad > 0:
         input_ = input_.narrow(gather_dim, 0, input_.size(gather_dim) - gather_pad)
