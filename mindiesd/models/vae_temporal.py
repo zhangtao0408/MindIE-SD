@@ -18,6 +18,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
+import torch.distributed as dist
 
 """Stripped version of https://github.com/richzhang/PerceptualSimilarity/tree/master/models"""
 logging.basicConfig(level=logging.INFO)
@@ -141,6 +142,7 @@ class ResBlock(nn.Module):
             in_channels,  # SCH: added
             filters,
             conv_fn,
+            norm_fn,
             activation_fn=nn.SiLU,
             use_conv_shortcut=False,
             num_groups=32,
@@ -152,9 +154,9 @@ class ResBlock(nn.Module):
         self.use_conv_shortcut = use_conv_shortcut
 
         # SCH: MAGVIT uses GroupNorm by default
-        self.norm1 = nn.GroupNorm(num_groups, in_channels)
+        self.norm1 = norm_fn(num_groups, in_channels)
         self.conv1 = conv_fn(in_channels, self.filters, kernel_size=(3, 3, 3), bias=False)
-        self.norm2 = nn.GroupNorm(num_groups, self.filters)
+        self.norm2 = norm_fn(num_groups, self.filters)
         self.conv2 = conv_fn(self.filters, self.filters, kernel_size=(3, 3, 3), bias=False)
         if in_channels != filters:
             if self.use_conv_shortcut:
@@ -211,8 +213,10 @@ class Encoder(nn.Module):
         self.activation_fn = get_activation_fn(activation_fn)
         self.activate = self.activation_fn()
         self.conv_fn = CausalConv3d
+        self.norm_fn = nn.GroupNorm
         self.block_args = dict(
             conv_fn=self.conv_fn,
+            norm_fn=self.norm_fn,
             activation_fn=self.activation_fn,
             use_conv_shortcut=False,
             num_groups=self.num_groups,
@@ -262,7 +266,7 @@ class Encoder(nn.Module):
             prev_filters = filters  # update in_channels
 
         # MAGVIT uses Group Normalization
-        self.norm1 = nn.GroupNorm(self.num_groups, prev_filters)
+        self.norm1 = self.norm_fn(self.num_groups, prev_filters)
 
         self.conv2 = self.conv_fn(prev_filters, self.embedding_dim, kernel_size=(1, 1, 1), padding="same")
 
@@ -310,8 +314,10 @@ class Decoder(nn.Module):
         self.activation_fn = get_activation_fn(activation_fn)
         self.activate = self.activation_fn()
         self.conv_fn = CausalConv3d
+        self.norm_fn = nn.GroupNorm
         self.block_args = dict(
             conv_fn=self.conv_fn,
+            norm_fn=self.norm_fn,
             activation_fn=self.activation_fn,
             use_conv_shortcut=False,
             num_groups=self.num_groups,
@@ -359,7 +365,7 @@ class Decoder(nn.Module):
                         nn.Identity(prev_filters),
                     )
 
-        self.norm1 = nn.GroupNorm(self.num_groups, prev_filters)
+        self.norm1 = self.norm_fn(self.num_groups, prev_filters)
 
         self.conv_out = self.conv_fn(filters, in_out_channels, 3)
 
