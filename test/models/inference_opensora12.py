@@ -113,7 +113,10 @@ def infer(args):
         print("Not supported.")
 
     vae = open_sora_vae_v1_2(from_pretrained=args.vae,
-                             from_pretrained_vae_2d=args.vae_2d).to(args.device, dtype).eval()
+                             from_pretrained_vae_2d=args.vae_2d,
+                             num_frames=args.num_frames,
+                             image_size=args.image_size
+                             ).to(args.device, dtype).eval()
 
     text_encoder = T5Encoder(from_pretrained=args.t5, device=args.device, dtype=dtype)
     model = stdit3_xl_2(args.stdit3,
