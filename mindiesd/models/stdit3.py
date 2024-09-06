@@ -210,7 +210,7 @@ class STDiT3Block(nn.Module):
             scatter_pad = get_temporal_pad()
             gather_pad = get_spatial_pad()
 
-        x = rearrange(x, "B (T S) C -> B T S C", T=t, S=s)
+        x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
 
         x = all_to_all_with_pad(
             x,
@@ -223,7 +223,7 @@ class STDiT3Block(nn.Module):
 
         new_s, new_t = x.shape[2], x.shape[1]
 
-        x = rearrange(x, "B T S C -> B (T S) C", T=new_t, S=new_s)
+        x = rearrange(x, "B T S C -> B (T S) C", t=new_t, s=new_s)
         return x, new_s, new_t
 
 class STDiT3Config(PretrainedConfig):
