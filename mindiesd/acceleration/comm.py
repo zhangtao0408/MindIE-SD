@@ -1,6 +1,32 @@
+# Copyright 2024 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+# --------------------------------------------------------
+# References:
+# DSP : https://github.com/NUS-HPC-AI-Lab/VideoSys
+# --------------------------------------------------------
+
+import logging
 import torch
 import torch.distributed as dist
 from mindiesd.acceleration.parallel_mgr import get_sequence_parallel_size
+
+"""Stripped version of https://github.com/richzhang/PerceptualSimilarity/tree/master/models"""
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 def _all_to_all_func(input_, world_size, process_group, scatter_dim=2, gather_dim=1):
     input_list = [t.contiguous() for t in torch.tensor_split(input_, world_size, scatter_dim)]
@@ -21,8 +47,9 @@ def split_sequence(input_, process_group: dist.ProcessGroup, dim: int, pad: int)
         input_ =  torch.cat([input_, torch.zeros(pad_size, dtype=input_.dtype, device=input_.device)], dim=dim)
     
     dim_size = input_.size(dim)
-    assert dim_size % world_size == 0, f"dim_size ({dim_size}) is not divisible by world_size ({world_size})"
-
+    if dim_size % world_size == 0:
+        logger.error(f"dim_size ({dim_size}) is not divisible by world_size ({world_size})")
+        raise ValueError(f"dim_size ({dim_size}) is not divisible by world_size ({world_size})")
     tensor_list = torch.split(input_, dim_size // world_size, dim=dim)
     output = tensor_list[rank].contiguous()
     return output
@@ -45,7 +72,6 @@ def gather_sequence(input_, process_group: dist.ProcessGroup, dim: int, pad: int
         output = output.narrow(dim, 0, output.size(dim) - pad)
     
     return output
-
 
 # ======
 # Pad
@@ -87,9 +113,10 @@ def all_to_all_with_pad(
         input_ = torch.cat([input_, pad_tensor], dim=scatter_dim)
 
     world_size = dist.get_world_size(process_group)
-    assert (
-        input_.shape[scatter_dim] % world_size == 0
-    ), f"Dimension to scatter ({input_.shpae[scatter_dim]}) is not divisible by world size ({world_size})"
+    if scatter_dim % world_size == 0:
+        logger.error(f"dim_size ({scatter_dim}) is not divisible by world_size ({world_size})")
+        raise ValueError(f"dim_size ({scatter_dim}) is not divisible by world_size ({world_size})")
+
     input_ = _all_to_all_func(input_, world_size, process_group, scatter_dim, gather_dim)
 
     if gather_pad > 0:

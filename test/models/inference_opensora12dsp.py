@@ -22,10 +22,7 @@ from mindiesd.models.t5 import T5Encoder, text_preprocessing
 from mindiesd.models.stdit3 import stdit3_xl_2
 from mindiesd.models.vae import open_sora_vae_v1_2
 from mindiesd.pipeline.open_sora_pipeline import TextToAudioPipeline, EncodePrompt
-from mindiesd.acceleration.parallel_mgr import (
-    set_parallel_manager,
-    get_sequence_parallel_size
-)
+from mindiesd.acceleration.parallel_mgr import set_parallel_manager
 import colossalai
 import torch.distributed as dist
 
@@ -89,7 +86,7 @@ def parse_arguments():
     parser.add_argument(
         "--enable_sequence_parallelism",
         type=bool,
-        default=True,
+        default=False,
         help="enable_sequence_parallelism",
     )
     parser.add_argument(
@@ -119,9 +116,10 @@ def infer(args):
         print("Not supported.")
 
     # === Initialize Distributed ===
-    colossalai.launch_from_torch({})
-    sp_size = dist.get_world_size()
-    set_parallel_manager(1, sp_size, dp_axis=0, sp_axis=1)
+    if args.enable_sequence_parallelism:
+        colossalai.launch_from_torch({})
+        sp_size = dist.get_world_size()
+        set_parallel_manager(sp_size, sp_axis=1)
 
     args.image_size = eval(args.image_size)
     vae = open_sora_vae_v1_2(from_pretrained=args.vae,

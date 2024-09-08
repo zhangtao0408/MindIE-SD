@@ -22,6 +22,9 @@ from mindiesd.models.t5 import T5Encoder, text_preprocessing
 from mindiesd.models.stdit3 import stdit3_xl_2
 from mindiesd.models.vae import open_sora_vae_v1_2
 from mindiesd.pipeline.open_sora_pipeline import TextToAudioPipeline, EncodePrompt
+from mindiesd.acceleration.parallel_mgr import set_parallel_manager
+import colossalai
+import torch.distributed as dist
 
 
 def parse_arguments():
@@ -76,7 +79,7 @@ def parse_arguments():
     )
     parser.add_argument(
         "--image_size",
-        type=tuple,
+        type=str,
         default=(720, 1280),
         help="image_size: (720, 1280) or (512, 512)",
     )
@@ -112,6 +115,13 @@ def infer(args):
     else:
         print("Not supported.")
 
+    # === Initialize Distributed ===
+    if args.enable_sequence_parallelism:
+        colossalai.launch_from_torch({})
+        sp_size = dist.get_world_size()
+        set_parallel_manager(sp_size, sp_axis=1)
+
+    args.image_size = eval(args.image_size)
     vae = open_sora_vae_v1_2(from_pretrained=args.vae,
                              from_pretrained_vae_2d=args.vae_2d,
                              num_frames=args.num_frames,
@@ -122,7 +132,8 @@ def infer(args):
     model = stdit3_xl_2(args.stdit3,
                         input_size=vae.latent_size,
                         in_channels=vae.out_channels,
-                        caption_channels=text_encoder.output_dim
+                        caption_channels=text_encoder.output_dim,
+                        enable_sequence_parallelism=args.enable_sequence_parallelism
                         ).to(args.device).to(dtype).eval()
     text_encoder.y_embedder = model.y_embedder
     scheduler = RFLOW()
