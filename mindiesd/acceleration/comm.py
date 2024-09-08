@@ -113,9 +113,9 @@ def all_to_all_with_pad(
         input_ = torch.cat([input_, pad_tensor], dim=scatter_dim)
 
     world_size = dist.get_world_size(process_group)
-    if scatter_dim % world_size != 0:
-        logger.error(f"dim_size ({scatter_dim}) is not divisible by world_size ({world_size})")
-        raise ValueError(f"dim_size ({scatter_dim}) is not divisible by world_size ({world_size})")
+    if input_.shape[scatter_dim] % world_size != 0:
+        logger.error(f"dim_size ({input_.shape[scatter_dim]}) is not divisible by world_size ({world_size})")
+        raise ValueError(f"dim_size ({input_.shape[scatter_dim]}) is not divisible by world_size ({world_size})")
 
     input_ = _all_to_all_func(input_, world_size, process_group, scatter_dim, gather_dim)
 
