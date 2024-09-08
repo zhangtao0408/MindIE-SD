@@ -119,7 +119,7 @@ def infer(args):
     if args.enable_sequence_parallelism:
         colossalai.launch_from_torch({})
         sp_size = dist.get_world_size()
-        set_parallel_manager(sp_size, sp_axis=1)
+        set_parallel_manager(sp_size, sp_axis=0)
 
     args.image_size = eval(args.image_size)
     vae = open_sora_vae_v1_2(from_pretrained=args.vae,

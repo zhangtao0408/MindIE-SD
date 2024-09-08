@@ -47,7 +47,7 @@ def split_sequence(input_, process_group: dist.ProcessGroup, dim: int, pad: int)
         input_ =  torch.cat([input_, torch.zeros(pad_size, dtype=input_.dtype, device=input_.device)], dim=dim)
     
     dim_size = input_.size(dim)
-    if dim_size % world_size == 0:
+    if dim_size % world_size != 0:
         logger.error(f"dim_size ({dim_size}) is not divisible by world_size ({world_size})")
         raise ValueError(f"dim_size ({dim_size}) is not divisible by world_size ({world_size})")
     tensor_list = torch.split(input_, dim_size // world_size, dim=dim)
@@ -113,7 +113,7 @@ def all_to_all_with_pad(
         input_ = torch.cat([input_, pad_tensor], dim=scatter_dim)
 
     world_size = dist.get_world_size(process_group)
-    if scatter_dim % world_size == 0:
+    if scatter_dim % world_size != 0:
         logger.error(f"dim_size ({scatter_dim}) is not divisible by world_size ({world_size})")
         raise ValueError(f"dim_size ({scatter_dim}) is not divisible by world_size ({world_size})")
 
