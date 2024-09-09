@@ -45,7 +45,7 @@ def speed_conv3d(hidden_state, rank, convs):
             custom_stream.synchronize()
             elapsed_time = start_event.elapsed_time(end_event)
             if rank == 0:
-                logger.info(f"Round:{i}, time: {elapsed_time} ms")
+                logger.info("Round:%f, time: %f ms", i, elapsed_time)
 
 
 def speed_patchconv3d(hidden_state, rank, patch_convs):
@@ -64,7 +64,7 @@ def speed_patchconv3d(hidden_state, rank, patch_convs):
             custom_stream.synchronize()
             elapsed_time = start_event.elapsed_time(end_event)
             if rank == 0:
-                logger.info(f"Round:{i}, time: {elapsed_time} ms")
+                logger.info("Round:%f, time: %f ms", i, elapsed_time)
 
 
 def performance_test(hidden_state, rank, convs, patch_convs):
