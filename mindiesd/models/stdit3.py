@@ -26,6 +26,16 @@ from mindiesd.layers.embedding import CaptionEmbedder, PatchEmbed3D, PositionEmb
 from mindiesd.layers.activation import approx_gelu
 from mindiesd.layers.norm import AdaLayerNorm
 from mindiesd.layers.mlp import Mlp
+from mindiesd.models.parallel_mgr import get_sequence_parallel_group
+from mindiesd.models.comm import (
+    all_to_all_with_pad,
+    get_spatial_pad,
+    get_temporal_pad,
+    set_spatial_pad,
+    set_temporal_pad,
+    split_sequence,
+    gather_sequence,
+)
 
 
 class T2IFinalLayer(nn.Module):
@@ -146,9 +156,16 @@ class STDiT3Block(nn.Module):
 
         # modulate: attention
         if self.temporal:
+            if self.enable_sequence_parallelism:
+                x_m, number_pixel_patches, number_frames = self.dynamic_switch(
+                    x_m, number_pixel_patches, number_frames, temporal_to_spatial=True)
             x_m = rearrange(x_m, "B (T S) C -> (B S) T C", t=number_frames, s=number_pixel_patches)
             x_m = self.attn(x_m)
             x_m = rearrange(x_m, "(B S) T C -> B (T S) C", t=number_frames, s=number_pixel_patches)
+            if self.enable_sequence_parallelism:
+                x_m, number_pixel_patches, number_frames = self.dynamic_switch(
+                    x_m, number_pixel_patches, number_frames, temporal_to_spatial=False)
+
         else:
             x_m = rearrange(x_m, "B (T S) C -> (B T) S C", t=number_frames, s=number_pixel_patches)
             x_m = self.attn(x_m)
@@ -185,6 +202,32 @@ class STDiT3Block(nn.Module):
         x = x + self.drop_path(x_m_s)
 
         return x
+    
+    def dynamic_switch(self, x, s, t, temporal_to_spatial: bool):
+        if temporal_to_spatial:
+            scatter_dim, gather_dim = 2, 1
+            scatter_pad = get_spatial_pad()
+            gather_pad = get_temporal_pad()
+        else:
+            scatter_dim, gather_dim = 1, 2
+            scatter_pad = get_temporal_pad()
+            gather_pad = get_spatial_pad()
+
+        x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
+
+        x = all_to_all_with_pad(
+            x,
+            get_sequence_parallel_group(),
+            scatter_dim=scatter_dim,
+            gather_dim=gather_dim,
+            scatter_pad=scatter_pad,
+            gather_pad=gather_pad,
+        )
+
+        new_s, new_t = x.shape[2], x.shape[1]
+
+        x = rearrange(x, "B T S C -> B (T S) C", t=new_t, s=new_s)
+        return x, new_s, new_t
 
 
 class STDiT3Config(PretrainedConfig):
@@ -445,9 +488,33 @@ class STDiT3(PreTrainedModel):
         x = rearrange(x, "B (T S) C -> B T S C", t=x_shape0_t, s=s_hw)
         x = x + pos_emb
 
+        # === if dsp parallel, split x across T ===
+        if self.enable_sequence_parallelism:
+            set_temporal_pad(x_shape0_t)
+            set_spatial_pad(s_hw)
+            x = split_sequence(
+                x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()     
+            )
+            x_shape0_t = x.shape[1]
+            x_mask_org = x_mask
+            if x_mask is not None:
+                x_mask = split_sequence(
+                    x_mask, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
+                )
+
         x = rearrange(x, "B T S C -> B (T S) C", t=x_shape0_t, s=s_hw)
 
         x = self.forward_blocks(x, y, x_mask, x_shape0_t, s_hw, y_lens, t_mlp, t0_mlp, t_idx)
+
+        # === if dsp parallel, gather x across T ===
+        if self.enable_sequence_parallelism:
+            x = rearrange(x, "B (T S) C -> B T S C", t=x_shape0_t, s=s_hw)
+            x = gather_sequence(
+                x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
+            )
+            x_shape0_t, s_hw = x.shape[1], x.shape[2]
+            x = rearrange(x, "B T S C -> B (T S) C", t=x_shape0_t, s=s_hw)
+            x_mask = x_mask_org
 
         # === final layer ===
         x = self.final_layer(x, t, x_mask, t0, x_shape0_t, s_hw)

@@ -22,6 +22,9 @@ from mindiesd.models.t5 import T5Encoder, text_preprocessing
 from mindiesd.models.stdit3 import stdit3_xl_2
 from mindiesd.models.vae import open_sora_vae_v1_2
 from mindiesd.pipeline.open_sora_pipeline import TextToAudioPipeline, EncodePrompt
+from mindiesd.models.parallel_mgr import set_parallel_manager
+import colossalai
+import torch.distributed as dist
 
 
 def parse_arguments():
@@ -76,7 +79,7 @@ def parse_arguments():
     )
     parser.add_argument(
         "--image_size",
-        type=tuple,
+        type=str,
         default=(720, 1280),
         help="image_size: (720, 1280) or (512, 512)",
     )
@@ -85,6 +88,12 @@ def parse_arguments():
         type=bool,
         default=False,
         help="enable_sequence_parallelism",
+    )
+    parser.add_argument(
+        "--set_patch_parallel",
+        type=bool,
+        default=False,
+        help="set_patch_parallel",
     )
     parser.add_argument(
         "--prompts",
@@ -112,14 +121,26 @@ def infer(args):
     else:
         print("Not supported.")
 
-    vae = open_sora_vae_v1_2(from_pretrained=args.vae,
-                             from_pretrained_vae_2d=args.vae_2d).to(args.device, dtype).eval()
+    # === Initialize Distributed ===
+    if args.enable_sequence_parallelism:
+        colossalai.launch_from_torch({})
+        sp_size = dist.get_world_size()
+        set_parallel_manager(sp_size, sp_axis=0)
 
+    args.image_size = eval(args.image_size)
+    vae = open_sora_vae_v1_2(from_pretrained=args.vae,
+                            from_pretrained_vae_2d=args.vae_2d,
+                            num_frames=args.num_frames,
+                            image_size=args.image_size,
+                            set_patch_parallel=args.set_patch_parallel
+                            ).to(args.device, dtype).eval()
+    
     text_encoder = T5Encoder(from_pretrained=args.t5, device=args.device, dtype=dtype)
     model = stdit3_xl_2(args.stdit3,
                         input_size=vae.latent_size,
                         in_channels=vae.out_channels,
-                        caption_channels=text_encoder.output_dim
+                        caption_channels=text_encoder.output_dim,
+                        enable_sequence_parallelism=args.enable_sequence_parallelism
                         ).to(args.device).to(dtype).eval()
     text_encoder.y_embedder = model.y_embedder
     scheduler = RFLOW()

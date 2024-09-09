@@ -16,3 +16,4 @@
 from .t5 import T5Encoder, text_preprocessing
 from .stdit3 import stdit3_xl_2
 from .vae import open_sora_vae_v1_2
+from .parallel_mgr import set_parallel_manager
