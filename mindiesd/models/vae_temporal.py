@@ -25,7 +25,6 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-
 class DiagonalGaussianDistribution(object):
     def __init__(
             self,
@@ -399,17 +398,10 @@ class Decoder(nn.Module):
 
 
 class VAETemporal(nn.Module):
-    def __init__(
-            self,
-            in_out_channels=4,
-            latent_embed_dim=4,
-            embed_dim=4,
-            filters=128,
-            num_res_blocks=4,
-            channel_multipliers=(1, 2, 2, 4),
-            temporal_downsample=(True, True, False),
-            num_groups=32,  # for nn.GroupNorm
-            activation_fn="swish",
+    def __init__(self, in_out_channels=4, latent_embed_dim=4, embed_dim=4, filters=128, num_res_blocks=4,
+                 channel_multipliers=(1, 2, 2, 4), temporal_downsample=(True, True, False),
+                 num_groups=32,  # for nn.GroupNorm
+                 activation_fn="swish",
     ):
         super().__init__()
 

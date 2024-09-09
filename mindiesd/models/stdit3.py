@@ -202,7 +202,7 @@ class STDiT3Block(nn.Module):
         x = x + self.drop_path(x_m_s)
 
         return x
-    
+
     def dynamic_switch(self, x, s, t, temporal_to_spatial: bool):
         if temporal_to_spatial:
             scatter_dim, gather_dim = 2, 1
@@ -320,6 +320,28 @@ class STDiT3(PreTrainedModel):
         self.rope = RotaryEmbedding(dim=self.hidden_size // self.num_heads)
 
         # embedding
+        self.init_embedding(config)
+
+        self.init_blocks(config)
+
+        # final layer
+        self.final_layer = T2IFinalLayer(config.hidden_size, np.prod(self.patch_size), self.out_channels)
+
+        self.initialize_weights()
+        if config.only_train_temporal:
+            for param in self.parameters():
+                param.requires_grad = False
+            for block in self.temporal_blocks:
+                for param in block.parameters():
+                    param.requires_grad = True
+
+        if config.freeze_y_embedder:
+            for param in self.y_embedder.parameters():
+                param.requires_grad = False
+
+        self.init_cache(config)
+
+    def init_embedding(self, config):
         self.x_embedder = PatchEmbed3D(config.patch_size, config.in_channels, config.hidden_size)
         self.t_embedder = TimestepEmbedder(config.hidden_size)
         self.fps_embedder = SizeEmbedder(self.hidden_size)
@@ -335,6 +357,7 @@ class STDiT3(PreTrainedModel):
             token_num=config.model_max_length,
         )
 
+    def init_blocks(self, config):
         # spatial blocks
         drop_path = [x.item() for x in torch.linspace(0, self.drop_path, config.depth)]
 
@@ -375,21 +398,7 @@ class STDiT3(PreTrainedModel):
             ]
         )
 
-        # final layer
-        self.final_layer = T2IFinalLayer(config.hidden_size, np.prod(self.patch_size), self.out_channels)
-
-        self.initialize_weights()
-        if config.only_train_temporal:
-            for param in self.parameters():
-                param.requires_grad = False
-            for block in self.temporal_blocks:
-                for param in block.parameters():
-                    param.requires_grad = True
-
-        if config.freeze_y_embedder:
-            for param in self.y_embedder.parameters():
-                param.requires_grad = False
-
+    def init_cache(self, config):
         self.use_cache = config.use_cache
         self.cache_interval = config.cache_interval
         self.cache_start = config.cache_start
@@ -493,7 +502,7 @@ class STDiT3(PreTrainedModel):
             set_temporal_pad(x_shape0_t)
             set_spatial_pad(s_hw)
             x = split_sequence(
-                x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()     
+                x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
             )
             x_shape0_t = x.shape[1]
             x_mask_org = x_mask

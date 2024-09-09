@@ -67,6 +67,42 @@ class Attention(nn.Module):
             self.rope = True
             self.rotary_emb = rope
 
+    def t_flash_attention(self, q, k, v):
+        x = torch_npu.npu_fusion_attention(
+            q, k, v, self.num_heads, input_layout="BNSD",
+            pse=None,
+            scale=self.scale,
+            pre_tockens=MAX_TOKENS,
+            next_tockens=MAX_TOKENS,
+            keep_prob=1.,
+            sync=False,
+            inner_precise=0,
+        )[0]
+
+        x = x.transpose(1, 2)
+        return x
+
+    def s_flash_attention(self, q, k, v):
+        x = torch_npu.npu_prompt_flash_attention(
+            q, k, v, num_heads=self.num_heads,
+            input_layout="BNSD",
+            scale_value=1.0 / math.sqrt(self.head_dim),
+            pre_tokens=MAX_TOKENS,
+            next_tokens=MAX_TOKENS,
+            sparse_mode=0)
+        x = x.transpose(1, 2)
+        return x
+
+    def no_fused_flash_attention(self, q, k, v):
+        dtype = q.dtype
+        q = q * self.scale
+        attn = q @ k.transpose(-2, -1)  # translate attn to float32
+        attn = attn.to(torch.float32)
+        attn = attn.softmax(dim=-1)
+        attn = attn.to(dtype)  # cast back attn to original dtype
+        x = attn @ v
+        return x
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         x_shape0_b, x_shape1_n, x_shape2_c = x.shape
         enable_flash_attn = self.enable_flash_attn
@@ -84,27 +120,9 @@ class Attention(nn.Module):
         if enable_flash_attn:
             if is_npu_available() and q.dtype in [torch.float16, torch.bfloat16]:
                 if self.rope:
-                    x = torch_npu.npu_fusion_attention(
-                        q, k, v, self.num_heads, input_layout="BNSD",
-                        pse=None,
-                        scale=self.scale,
-                        pre_tockens=MAX_TOKENS,
-                        next_tockens=MAX_TOKENS,
-                        keep_prob=1.,
-                        sync=False,
-                        inner_precise=0,
-                    )[0]
-
-                    x = x.transpose(1, 2)
+                    x = self.t_flash_attention(q, k, v)
                 else:
-                    x = torch_npu.npu_prompt_flash_attention(
-                        q, k, v, num_heads=self.num_heads,
-                        input_layout="BNSD",
-                        scale_value=1.0 / math.sqrt(self.head_dim),
-                        pre_tokens=MAX_TOKENS,
-                        next_tokens=MAX_TOKENS,
-                        sparse_mode=0)
-                    x = x.transpose(1, 2)
+                    x = self.s_flash_attention(q, k, v)
             else:
                 from flash_attn import flash_attn_func
 
@@ -119,13 +137,7 @@ class Attention(nn.Module):
                     softmax_scale=self.scale,
                 )
         else:
-            dtype = q.dtype
-            q = q * self.scale
-            attn = q @ k.transpose(-2, -1)  # translate attn to float32
-            attn = attn.to(torch.float32)
-            attn = attn.softmax(dim=-1)
-            attn = attn.to(dtype)  # cast back attn to original dtype
-            x = attn @ v
+            x = self.no_fused_flash_attention(q, k, v)
 
         x_output_shape = (x_shape0_b, x_shape1_n, x_shape2_c)
         if not enable_flash_attn:

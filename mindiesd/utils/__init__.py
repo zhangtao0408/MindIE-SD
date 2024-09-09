@@ -16,3 +16,5 @@
 from .utils import (
     set_random_seed, save_sample, append_score_to_prompts, dframe_to_frame, extract_prompts_loop,
     merge_prompt, prepare_multi_resolution_info, split_prompt)
+
+from .patch_utils import Pacthify, Depatchify
