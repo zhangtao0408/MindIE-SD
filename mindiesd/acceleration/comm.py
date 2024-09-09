@@ -48,11 +48,12 @@ def split_sequence(input_, process_group: dist.ProcessGroup, dim: int, pad: int)
     
     dim_size = input_.size(dim)
     if dim_size % world_size != 0:
-        logger.error(f"dim_size ({dim_size}) is not divisible by world_size ({world_size})")
+        logger.error(f"dim_size ( %d ) is not divisible by world_size ( %d )", dim_size, world_size)
         raise ValueError(f"dim_size ({dim_size}) is not divisible by world_size ({world_size})")
     tensor_list = torch.split(input_, dim_size // world_size, dim=dim)
     output = tensor_list[rank].contiguous()
     return output
+
 
 def gather_sequence(input_, process_group: dist.ProcessGroup, dim: int, pad: int):
     input_ = input_.contiguous()
@@ -80,20 +81,24 @@ def gather_sequence(input_, process_group: dist.ProcessGroup, dim: int, pad: int
 SPTIAL_PAD = 0
 TEMPORAL_PAD = 0
 
+
 def set_spatial_pad(dim_size: int):
     sp_size = get_sequence_parallel_size()
     pad = (sp_size - (dim_size % sp_size)) % sp_size
     global SPTIAL_PAD
     SPTIAL_PAD = pad
 
+
 def get_spatial_pad() -> int:
     return SPTIAL_PAD
+
 
 def set_temporal_pad(dim_size: int):
     sp_size = get_sequence_parallel_size()
     pad = (sp_size - (dim_size % sp_size)) % sp_size
     global TEMPORAL_PAD
     TEMPORAL_PAD = pad
+
 
 def get_temporal_pad() -> int:
     return TEMPORAL_PAD
@@ -104,7 +109,7 @@ def all_to_all_with_pad(
     process_group: dist.ProcessGroup,
     scatter_dim: int = 2,
     gather_dim: int = 1,
-    scatter_pad: int =0,
+    scatter_pad: int = 0,
     gather_pad: int = 0,
 ):
     if scatter_pad > 0:
@@ -115,7 +120,7 @@ def all_to_all_with_pad(
 
     world_size = dist.get_world_size(process_group)
     if input_.shape[scatter_dim] % world_size != 0:
-        logger.error(f"dim_size ({input_.shape[scatter_dim]}) is not divisible by world_size ({world_size})")
+        logger.error(f"dim_size ( %d ) is not divisible by world_size ( %d )", input_.shape[scatter_dim], world_size)
         raise ValueError(f"dim_size ({input_.shape[scatter_dim]}) is not divisible by world_size ({world_size})")
 
     input_ = _all_to_all_func(input_, world_size, process_group, scatter_dim, gather_dim)
