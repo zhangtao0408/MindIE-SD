@@ -108,11 +108,13 @@ def get_temporal_pad() -> int:
 def all_to_all_with_pad(
     input_: torch.Tensor,
     process_group: dist.ProcessGroup,
-    scatter_dim: int = 2,
-    gather_dim: int = 1,
-    scatter_pad: int = 0,
-    gather_pad: int = 0,
-):
+    **kwargs
+):  
+    scatter_dim = kwargs.get("scatter_dim", 2)
+    gather_dim = kwargs.get("gather_dim", 1)
+    scatter_pad = kwargs.get("scatter_pad", 0)
+    gather_pad = kwargs.get("gather_pad", 0)
+
     if scatter_pad > 0:
         pad_shape = list(input_.shape)
         pad_shape[scatter_dim] = scatter_pad
