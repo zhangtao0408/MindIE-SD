@@ -44,7 +44,7 @@ def split_sequence(input_, process_group: dist.ProcessGroup, dim: int, pad: int)
     if pad > 0:
         pad_size = list(input_.shape)
         pad_size[dim] = pad
-        input_ =  torch.cat([input_, torch.zeros(pad_size, dtype=input_.dtype, device=input_.device)], dim=dim)
+        input_ = torch.cat([input_, torch.zeros(pad_size, dtype=input_.dtype, device=input_.device)], dim=dim)
     
     dim_size = input_.size(dim)
     if dim_size % world_size != 0:
@@ -97,6 +97,7 @@ def set_temporal_pad(dim_size: int):
 
 def get_temporal_pad() -> int:
     return TEMPORAL_PAD
+
 
 def all_to_all_with_pad(
     input_: torch.Tensor,

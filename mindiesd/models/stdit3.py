@@ -37,6 +37,7 @@ from mindiesd.acceleration.comm import (
     gather_sequence,
 )
 
+
 class T2IFinalLayer(nn.Module):
     """
     The final layer of PixArt.
@@ -156,12 +157,14 @@ class STDiT3Block(nn.Module):
         # modulate: attention
         if self.temporal:
             if self.enable_sequence_parallelism:
-                x_m, number_pixel_patches, number_frames = self.dynamic_switch(x_m, number_pixel_patches, number_frames, temporal_to_spatial=True)
+                x_m, number_pixel_patches, number_frames = self.dynamic_switch(
+                    x_m, number_pixel_patches, number_frames, temporal_to_spatial=True)
             x_m = rearrange(x_m, "B (T S) C -> (B S) T C", t=number_frames, s=number_pixel_patches)
             x_m = self.attn(x_m)
             x_m = rearrange(x_m, "(B S) T C -> B (T S) C", t=number_frames, s=number_pixel_patches)
             if self.enable_sequence_parallelism:
-                x_m, number_pixel_patches, number_frames = self.dynamic_switch(x_m, number_pixel_patches, number_frames, temporal_to_spatial=False)
+                x_m, number_pixel_patches, number_frames = self.dynamic_switch(
+                    x_m, number_pixel_patches, number_frames, temporal_to_spatial=False)
 
         else:
             x_m = rearrange(x_m, "B (T S) C -> (B T) S C", t=number_frames, s=number_pixel_patches)
@@ -225,6 +228,7 @@ class STDiT3Block(nn.Module):
 
         x = rearrange(x, "B T S C -> B (T S) C", t=new_t, s=new_s)
         return x, new_s, new_t
+
 
 class STDiT3Config(PretrainedConfig):
     model_type = "STDiT3"

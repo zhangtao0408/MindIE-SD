@@ -35,21 +35,27 @@ class ParallelManager(ProcessGroupMesh):
         self.sp_rank = dist.get_rank(self.sp_group)
         self.enable_sp = sp_size > 1
 
+
 def set_parallel_manager(sp_size, sp_axis):
     global PARALLEL_MANAGER
     PARALLEL_MANAGER = ParallelManager(sp_size, sp_axis)
 
+
 def get_sequence_parallel_group():
     return PARALLEL_MANAGER.sp_group
+
 
 def get_sequence_parallel_size():
     return PARALLEL_MANAGER.sp_size
 
+
 def get_sequence_parallel_rank():
     return PARALLEL_MANAGER.sp_rank
 
+
 def use_sequence_parallel():
     return PARALLEL_MANAGER.enable_sp
+
 
 def get_parallel_manager():
     return PARALLEL_MANAGER
