@@ -90,6 +90,12 @@ def parse_arguments():
         help="enable_sequence_parallelism",
     )
     parser.add_argument(
+        "--set_patch_parallel",
+        type=bool,
+        default=False,
+        help="set_patch_parallel",
+    )
+    parser.add_argument(
         "--prompts",
         type=list,
         default=[
@@ -122,11 +128,14 @@ def infer(args):
         set_parallel_manager(sp_size, sp_axis=0)
 
     args.image_size = eval(args.image_size)
+
     vae = open_sora_vae_v1_2(from_pretrained=args.vae,
-                             from_pretrained_vae_2d=args.vae_2d,
-                             num_frames=args.num_frames,
-                             image_size=args.image_size
-                             ).to(args.device, dtype).eval()
+                            from_pretrained_vae_2d=args.vae_2d,
+                            num_frames=args.num_frames,
+                            image_size=args.image_size,
+                            set_patch_parallel=args.set_patch_parallel
+                            ).to(args.device, dtype).eval()
+    
 
     text_encoder = T5Encoder(from_pretrained=args.t5, device=args.device, dtype=dtype)
     model = stdit3_xl_2(args.stdit3,
