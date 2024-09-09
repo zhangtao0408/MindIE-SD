@@ -33,13 +33,12 @@ if __name__ == "__main__":
 
     with open(args.prompt_path, "r") as f:
         prompts = [line.strip() for line in f.readlines()]
-    print(len(prompts))
     vidio_name = sorted(os.listdir(args.input_path))
     res = {}
     for i, _ in enumerate(prompts):
         res[os.path.join(args.input_path, vidio_name[i])] = prompts[i]
-
-    with open(args.output_path, 'w',) as f:
+    fd = os.open(args.output_path, os.O_WRONLY | os.O_CREAT, 0o644)
+    with open(fd, 'w',) as f:
         json.dump(res, f)
 
 

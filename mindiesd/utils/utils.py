@@ -111,24 +111,6 @@ def prepare_multi_resolution_info(info_type, batch_size, image_size, num_frames,
         raise NotImplementedError
 
 
-def get_save_path_name(
-        save_dir,
-        sample_name=None,  # prefix
-        sample_idx=None,  # sample index
-        prompt=None,  # used prompt
-        prompt_as_path=False,  # use prompt as path
-        num_sample=1,  # number of samples to generate for one prompt
-        k=None,  # kth sample
-):
-    if sample_name is None:
-        sample_name = "" if prompt_as_path else "sample"
-    sample_name_suffix = prompt if prompt_as_path else f"_{sample_idx:04d}"
-    save_path = os.path.join(save_dir, f"{sample_name}{sample_name_suffix}")
-    if num_sample != 1:
-        save_path = f"{save_path}-{k}"
-    return save_path
-
-
 def extract_prompts_loop(prompts, num_loop):
     ret_prompts = []
     for prompt in prompts:

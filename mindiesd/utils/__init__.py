@@ -15,4 +15,4 @@
 
 from .utils import (
     set_random_seed, save_sample, append_score_to_prompts, dframe_to_frame, extract_prompts_loop,
-    get_save_path_name, merge_prompt, prepare_multi_resolution_info, split_prompt)
+    merge_prompt, prepare_multi_resolution_info, split_prompt)
