@@ -13,9 +13,13 @@
 # limitations under the License.
 
 import torch
+from torch import Tensor
 import torch.nn as nn
 import torch.nn.functional as F
+from torch.nn import init
 import torch_npu
+from torch.nn.parameter import Parameter
+import torch.distributed as dist
 from mindiesd.layers.utils import rearrange
 from mindiesd.utils.utils import is_npu_available
 
@@ -48,3 +52,76 @@ class LlamaRMSNorm(nn.Module):
             variance = hidden_states.pow(2).mean(-1, keepdim=True)
             hidden_states = hidden_states * torch.rsqrt(variance + self.variance_epsilon)
             return self.weight * hidden_states.to(input_dtype)
+
+
+class GroupNorm3dAdapter(nn.Module):
+    def __init__(self, group_norm: nn.GroupNorm):
+        super().__init__()
+        self.module = PatchGroupNorm3d(
+            num_groups=group_norm.num_groups,
+            num_channels=group_norm.num_channels,
+            eps=group_norm.eps,
+            affine=group_norm.affine
+        )
+        if group_norm.affine:
+            self.module.weight = group_norm.weight
+            self.module.bias = group_norm.bias
+    
+    def forward(self, x):
+        return self.module(x)
+
+
+class PatchGroupNorm3d(nn.Module):
+    def __init__(self, num_groups: int, num_channels: int, eps: float = 1e-5, affine: bool = True,
+                 device=None, dtype=None) -> None:
+        super().__init__()
+        factory_kwargs = {'device': device, 'dtype': dtype}
+        if num_channels % num_groups != 0:
+            raise ValueError('num_channels must be divisible by num_groups')
+        self.num_groups = num_groups
+        self.num_channels = num_channels
+        self.eps = eps
+        self.affine = affine
+        if self.affine:
+            self.weight = Parameter(torch.empty(num_channels, **factory_kwargs))
+            self.bias = Parameter(torch.empty(num_channels, **factory_kwargs))
+        else:
+            self.register_parameter('weight', None)
+            self.register_parameter('bias', None)
+        self.reset_parameters()
+
+    def reset_parameters(self) -> None:
+        if self.affine:
+            init.ones_(self.weight)
+            init.zeros_(self.bias)
+    
+    def forward(self, x: Tensor) -> Tensor:
+        rank = dist.get_rank()
+        width = torch.tensor(x.shape[-1], dtype=torch.int64, device=x.device) - 1
+        dist.all_reduce(width)
+
+        channels_per_group = x.shape[1] // self.num_groups
+        nelements_rank = channels_per_group * x.shape[-3] * x.shape[-2] * (x.shape[-1] - 1)
+        nelements = channels_per_group * x.shape[-3] * x.shape[-2] * width
+
+        x = x.view(x.shape[0], self.num_groups, -1, *x.shape[2:])
+        if rank % 2 == 0:
+            group_sum = x[..., :-1].sum(dim=(2, 3, 4, 5), dtype=torch.bfloat16, keepdim=True)
+        else:
+            group_sum = x[..., 1:].sum(dim=(2, 3, 4, 5), dtype=torch.bfloat16, keepdim=True)
+        dist.all_reduce(group_sum)
+        avg = (group_sum / nelements).to(x.dtype)
+
+        group_var_sum = torch.empty((x.shape[0], self.num_groups), dtype=torch.bfloat16, device=x.device)
+        if rank % 2 == 0:
+            torch.var(x[..., :-1], dim=(2, 3, 4, 5), out=group_var_sum, keepdim=True)
+        else:
+            torch.var(x[..., 1:], dim=(2, 3, 4, 5), out=group_var_sum, keepdim=True)
+        group_var_sum = group_var_sum * (nelements_rank - 1)
+        dist.all_reduce(group_var_sum)
+        var = (group_var_sum / (nelements - 1)).to(x.dtype)
+
+        x = (x - avg) / torch.sqrt(var + self.eps)
+        x = x.view(x.shape[0], -1, *x.shape[3:])
+        x = x * self.weight[None, :, None, None, None] + self.bias[None, :, None, None, None]
+        return x
