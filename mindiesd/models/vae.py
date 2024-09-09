@@ -87,7 +87,7 @@ class VideoAutoencoderKL(nn.Module):
                 x_bs = self.module.decode(x_bs / 0.18215).sample
                 x_out.append(x_bs)
             x = torch.cat(x_out, dim=0)
-        x = rearrange_unflatten_t(x, B=x_shape0_b)
+        x = rearrange_unflatten_t(x, b=x_shape0_b)
         return x
 
     def get_latent_size(self, input_size):
