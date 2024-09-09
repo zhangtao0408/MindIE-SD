@@ -70,9 +70,10 @@ class GroupNorm3dAdapter(nn.Module):
     def forward(self, x):
         return self.module(x)
 
+
 class PatchGroupNorm3d(nn.Module):
     def __init__(self, num_groups: int, num_channels: int, eps: float = 1e-5, affine: bool = True,
-                 device = None, dtype = None) -> None:
+                 device=None, dtype=None) -> None:
         super().__init__()
         factory_kwargs = {'device': device, 'dtype': dtype}
         if num_channels % num_groups != 0:
@@ -109,18 +110,18 @@ class PatchGroupNorm3d(nn.Module):
         else:
             group_sum = x[..., 1:].sum(dim=(2,3,4,5), dtype=torch.bfloat16, keepdim=True)
         dist.all_reduce(group_sum)
-        E = (group_sum / nelements).to(x.dtype)
+        avg = (group_sum / nelements).to(x.dtype)
 
         group_var_sum = torch.empty((x.shape[0], self.num_groups), dtype=torch.bfloat16, device=x.device)
         if rank % 2 == 0:
-            torch.var(x[..., :-1], dim=(2,3,4,5), out=group_var_sum, keepdim=True)
+            torch.var(x[..., :-1], dim=(2, 3, 4, 5), out=group_var_sum, keepdim=True)
         else:
-            torch.var(x[..., 1:], dim=(2,3,4,5), out=group_var_sum, keepdim=True)
+            torch.var(x[..., 1:], dim=(2, 3, 4, 5), out=group_var_sum, keepdim=True)
         group_var_sum = group_var_sum * (nelements_rank - 1)
         dist.all_reduce(group_var_sum)
         var = (group_var_sum / (nelements - 1)).to(x.dtype)
 
-        x = (x - E) / torch.sqrt(var + self.eps)
+        x = (x - avg) / torch.sqrt(var + self.eps)
         x = x.view(x.shape[0], -1, *x.shape[3:])
         x = x * self.weight[None, :, None, None, None] + self.bias[None, :, None, None, None]
         return x

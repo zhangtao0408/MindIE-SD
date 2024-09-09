@@ -73,7 +73,7 @@ class VideoAutoencoderKL(nn.Module):
 
     def decode(self, x, **kwargs):
         # x shape is : (B, C, T, H, W)
-        B = x.shape[0]
+        x_shape0_b = x.shape[0]
         x = rearrange_flatten_t(x)
 
         if self.micro_batch_size is None:
@@ -87,7 +87,7 @@ class VideoAutoencoderKL(nn.Module):
                 x_bs = self.module.decode(x_bs / 0.18215).sample
                 x_out.append(x_bs)
             x = torch.cat(x_out, dim=0)
-        x = rearrange_unflatten_t(x, B=B)
+        x = rearrange_unflatten_t(x, B=x_shape0_b)
         return x
 
     def get_latent_size(self, input_size):
@@ -254,7 +254,7 @@ class VideoAutoencoderPipeline(PreTrainedModel):
 
     def decode(self, z, num_frames=None):
         if self.set_patch_parallel:
-            for name, module in self.temporal_vae.named_modules():
+            for _, module in self.temporal_vae.named_modules():
                 if isinstance(module, PatchConv3d) or isinstance(module, PatchGroupNorm3d):
                     continue
                 for subname, submodule in module.named_children():

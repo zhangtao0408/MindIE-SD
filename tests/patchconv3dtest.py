@@ -12,19 +12,25 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from mindiesd.utils.patch_utils import Patchify, Depatchify
-from mindiesd.layers.patch_conv3d import PatchConv3d
 import os
+import logging
 import torch
 import torch_npu
 import random
 import torch.distributed as dist
 from torch import nn
 import colossalai
+from mindiesd.utils.patch_utils import Patchify, Depatchify
+from mindiesd.layers.patch_conv3d import PatchConv3d
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 
 def set_seed(seed: int = 42):
     random.seed(seed)
     torch.manual_seed(seed)
+
 
 def speed_conv3d(hidden_state, rank, convs):
     # speed test for nn.Conv3d
@@ -40,6 +46,7 @@ def speed_conv3d(hidden_state, rank, convs):
             elapsed_time = start_event.elapsed_time(end_event)
             if rank == 0:
                 print(f"Round:{_}, time: {elapsed_time} ms")
+
 
 def speed_patchconv3d(hidden_state, rank, patch_convs):
     # speed test for PatchConv3d
@@ -59,6 +66,7 @@ def speed_patchconv3d(hidden_state, rank, patch_convs):
             if rank == 0:
                 print(f"Round:{_}, time: {elapsed_time} ms")
 
+
 def performance_test(hidden_state, rank, convs, patch_convs):
     # performance test
     result = convs(hidden_state)
@@ -69,9 +77,7 @@ def performance_test(hidden_state, rank, convs, patch_convs):
     patch_result = depatch(patch_hidden_state)
     if rank == 0:
         if not torch.allclose(result, patch_result, atol=1e-10):
-            print("two results are not equal\n", flush=True)
-        else:
-            print("two results are equal\n", flush=True)
+            raise ValueError("This method is only available when cal_loss is True")
 
 
 def main():

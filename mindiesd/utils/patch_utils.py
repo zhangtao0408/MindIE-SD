@@ -17,13 +17,14 @@ import torch.nn as nn
 from torch.nn import functional as F
 import torch.distributed as dist
 
+
 class Pacthify(nn.Module):
     def __init__(self):
         super().__init__()
         self.rank = dist.get_rank()
         self.world_size = dist.get_world_size()
 
-    def forward(self, input, dim=-1, is_overlap=True):
+    def forward(self, input, dim, is_overlap):
         length = input.shape[dim]
         if is_overlap:
             overlap = self.rank % 2
@@ -42,7 +43,7 @@ class Depatchify(nn.Module):
         self.rank = dist.get_rank()
         self.world_size = dist.get_world_size()
 
-    def forward(self, patch_hidden_state, dim=-1, is_overlap=True):
+    def forward(self, patch_hidden_state, dim, is_overlap):
         patch_shape = list(patch_hidden_state.shape)
         if is_overlap:
             overlap = self.rank % 2
@@ -51,7 +52,8 @@ class Depatchify(nn.Module):
             idx = torch.arange(start_idx, end_idx, device=f"npu:{self.rank}")
             patch_hidden_state = patch_hidden_state.index_select(dim, idx)
         
-        patch_length_list = [torch.empty([1], dtype=torch.init64, device=f"npu:{self.rank}") for _ in range(self.world_size)]
+        patch_length_list = [torch.empty([1], dtype=torch.init64, device=f"npu:{self.rank}") 
+                             for _ in range(self.world_size)]
         dist.all_gather(
             patch_length_list,
             torch.tensor(
