@@ -38,19 +38,9 @@ DISK_CONSTANT = "disk"
 class T5Embedder:
     available_models = ["DeepFloyd/t5-v1_1-xxl"]
 
-    def __init__(
-            self,
-            device,
-            from_pretrained=None,
-            *,
-            cache_dir=None,
-            hf_token=None,
-            use_text_preprocessing=True,
-            t5_model_kwargs=None,
-            torch_dtype=None,
-            use_offload_folder=None,
-            model_max_length=120,
-            local_files_only=False,
+    def __init__(self, device, from_pretrained=None, *,
+            cache_dir=None, hf_token=None, use_text_preprocessing=True, t5_model_kwargs=None,
+            torch_dtype=None, use_offload_folder=None, model_max_length=120, local_files_only=False,
     ):
         self.device = torch.device(device)
         self.torch_dtype = torch_dtype or torch.bfloat16
@@ -62,43 +52,7 @@ class T5Embedder:
                 "torch_dtype": self.torch_dtype,
             }
 
-            if use_offload_folder is not None:
-                t5_model_kwargs["offload_folder"] = use_offload_folder
-                t5_model_kwargs["device_map"] = {
-                    "shared": self.device,
-                    "encoder.embed_tokens": self.device,
-                    "encoder.block.0": self.device,
-                    "encoder.block.1": self.device,
-                    "encoder.block.2": self.device,
-                    "encoder.block.3": self.device,
-                    "encoder.block.4": self.device,
-                    "encoder.block.5": self.device,
-                    "encoder.block.6": self.device,
-                    "encoder.block.7": self.device,
-                    "encoder.block.8": self.device,
-                    "encoder.block.9": self.device,
-                    "encoder.block.10": self.device,
-                    "encoder.block.11": self.device,
-                    "encoder.block.12": DISK_CONSTANT,
-                    "encoder.block.13": DISK_CONSTANT,
-                    "encoder.block.14": DISK_CONSTANT,
-                    "encoder.block.15": DISK_CONSTANT,
-                    "encoder.block.16": DISK_CONSTANT,
-                    "encoder.block.17": DISK_CONSTANT,
-                    "encoder.block.18": DISK_CONSTANT,
-                    "encoder.block.19": DISK_CONSTANT,
-                    "encoder.block.20": DISK_CONSTANT,
-                    "encoder.block.21": DISK_CONSTANT,
-                    "encoder.block.22": DISK_CONSTANT,
-                    "encoder.block.23": DISK_CONSTANT,
-                    "encoder.final_layer_norm": DISK_CONSTANT,
-                    "encoder.dropout": DISK_CONSTANT,
-                }
-            else:
-                t5_model_kwargs["device_map"] = {
-                    "shared": self.device,
-                    "encoder": self.device,
-                }
+            self.init_offload_folder_device_map(use_offload_folder, t5_model_kwargs)
 
         self.use_text_preprocessing = use_text_preprocessing
         self.hf_token = hf_token
@@ -115,6 +69,45 @@ class T5Embedder:
             **t5_model_kwargs,
         ).eval()
         self.model_max_length = model_max_length
+
+    def init_offload_folder_device_map(self, use_offload_folder, t5_model_kwargs):
+        if use_offload_folder is not None:
+            t5_model_kwargs["offload_folder"] = use_offload_folder
+            t5_model_kwargs["device_map"] = {
+                "shared": self.device,
+                "encoder.embed_tokens": self.device,
+                "encoder.block.0": self.device,
+                "encoder.block.1": self.device,
+                "encoder.block.2": self.device,
+                "encoder.block.3": self.device,
+                "encoder.block.4": self.device,
+                "encoder.block.5": self.device,
+                "encoder.block.6": self.device,
+                "encoder.block.7": self.device,
+                "encoder.block.8": self.device,
+                "encoder.block.9": self.device,
+                "encoder.block.10": self.device,
+                "encoder.block.11": self.device,
+                "encoder.block.12": DISK_CONSTANT,
+                "encoder.block.13": DISK_CONSTANT,
+                "encoder.block.14": DISK_CONSTANT,
+                "encoder.block.15": DISK_CONSTANT,
+                "encoder.block.16": DISK_CONSTANT,
+                "encoder.block.17": DISK_CONSTANT,
+                "encoder.block.18": DISK_CONSTANT,
+                "encoder.block.19": DISK_CONSTANT,
+                "encoder.block.20": DISK_CONSTANT,
+                "encoder.block.21": DISK_CONSTANT,
+                "encoder.block.22": DISK_CONSTANT,
+                "encoder.block.23": DISK_CONSTANT,
+                "encoder.final_layer_norm": DISK_CONSTANT,
+                "encoder.dropout": DISK_CONSTANT,
+            }
+        else:
+            t5_model_kwargs["device_map"] = {
+                "shared": self.device,
+                "encoder": self.device,
+            }
 
     def get_text_embeddings(self, texts):
         text_tokens_and_mask = self.tokenizer(

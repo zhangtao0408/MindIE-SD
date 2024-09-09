@@ -80,7 +80,7 @@ def parse_arguments():
     parser.add_argument(
         "--image_size",
         type=str,
-        default=(720, 1280),
+        default="(720, 1280)",
         help="image_size: (720, 1280) or (512, 512)",
     )
     parser.add_argument(
