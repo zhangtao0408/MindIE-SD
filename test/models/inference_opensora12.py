@@ -22,7 +22,7 @@ from mindiesd.models.t5 import T5Encoder, text_preprocessing
 from mindiesd.models.stdit3 import stdit3_xl_2
 from mindiesd.models.vae import open_sora_vae_v1_2
 from mindiesd.pipeline.open_sora_pipeline import TextToAudioPipeline, EncodePrompt
-from mindiesd.acceleration.parallel_mgr import set_parallel_manager
+from mindiesd.models.parallel_mgr import set_parallel_manager
 import colossalai
 import torch.distributed as dist
 

@@ -22,7 +22,7 @@
 import logging
 import torch
 import torch.distributed as dist
-from mindiesd.acceleration.parallel_mgr import get_sequence_parallel_size
+from mindiesd.models.parallel_mgr import get_sequence_parallel_size
 
 """Stripped version of https://github.com/richzhang/PerceptualSimilarity/tree/master/models"""
 logging.basicConfig(level=logging.INFO)

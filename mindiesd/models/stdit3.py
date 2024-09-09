@@ -26,8 +26,8 @@ from mindiesd.layers.embedding import CaptionEmbedder, PatchEmbed3D, PositionEmb
 from mindiesd.layers.activation import approx_gelu
 from mindiesd.layers.norm import AdaLayerNorm
 from mindiesd.layers.mlp import Mlp
-from mindiesd.acceleration.parallel_mgr import get_sequence_parallel_group
-from mindiesd.acceleration.comm import (
+from mindiesd.models.parallel_mgr import get_sequence_parallel_group
+from mindiesd.models.comm import (
     all_to_all_with_pad,
     get_spatial_pad,
     get_temporal_pad,
