@@ -22,7 +22,7 @@ from tqdm import tqdm
 
 from mindiesd.utils import (
     set_random_seed, save_sample, append_score_to_prompts, dframe_to_frame, extract_prompts_loop,
-    get_save_path_name, merge_prompt, prepare_multi_resolution_info, split_prompt)
+    merge_prompt, prepare_multi_resolution_info, split_prompt)
 from mindiesd.models import text_preprocessing
 
 torch.npu.config.allow_internal_format = False
@@ -100,21 +100,7 @@ class TextToAudioPipeline():
             )
 
             # == Iter over number of sampling for one prompt ==
-            for k in range(num_sample):
-                # == prepare save paths ==
-                save_paths = [
-                    get_save_path_name(
-                        save_dir,
-                        sample_name=None,
-                        sample_idx=start_idx + idx,
-                        prompt=original_batch_prompts[idx],
-                        prompt_as_path=prompt_as_path,
-                        num_sample=num_sample,
-                        k=k,
-                    )
-                    for idx in range(len(batch_prompts))
-                ]
-
+            for _ in range(num_sample):
                 # == Iter over loop generation ==
                 video_clips = []
                 for loop_i in range(loop):
