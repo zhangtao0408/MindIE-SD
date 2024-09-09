@@ -106,9 +106,9 @@ class PatchGroupNorm3d(nn.Module):
 
         x = x.view(x.shape[0], self.num_groups, -1, *x.shape[2:])
         if rank % 2 == 0:
-            group_sum = x[..., :-1].sum(dim=(2,3,4,5), dtype=torch.bfloat16, keepdim=True)
+            group_sum = x[..., :-1].sum(dim=(2, 3, 4, 5), dtype=torch.bfloat16, keepdim=True)
         else:
-            group_sum = x[..., 1:].sum(dim=(2,3,4,5), dtype=torch.bfloat16, keepdim=True)
+            group_sum = x[..., 1:].sum(dim=(2, 3, 4, 5), dtype=torch.bfloat16, keepdim=True)
         dist.all_reduce(group_sum)
         avg = (group_sum / nelements).to(x.dtype)
 

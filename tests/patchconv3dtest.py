@@ -14,9 +14,9 @@
 
 import os
 import logging
+import random
 import torch
 import torch_npu
-import random
 import torch.distributed as dist
 from torch import nn
 import colossalai
@@ -45,7 +45,7 @@ def speed_conv3d(hidden_state, rank, convs):
             custom_stream.synchronize()
             elapsed_time = start_event.elapsed_time(end_event)
             if rank == 0:
-                print(f"Round:{_}, time: {elapsed_time} ms")
+                logger.info(f"Round:{_}, time: {elapsed_time} ms")
 
 
 def speed_patchconv3d(hidden_state, rank, patch_convs):
@@ -64,7 +64,7 @@ def speed_patchconv3d(hidden_state, rank, patch_convs):
             custom_stream.synchronize()
             elapsed_time = start_event.elapsed_time(end_event)
             if rank == 0:
-                print(f"Round:{_}, time: {elapsed_time} ms")
+                logger.info(f"Round:{_}, time: {elapsed_time} ms")
 
 
 def performance_test(hidden_state, rank, convs, patch_convs):

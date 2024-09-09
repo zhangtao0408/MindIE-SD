@@ -13,6 +13,7 @@
 # limitations under the License.
 
 import math
+from typing import Optional, Tuple, Union, List
 import torch
 import torch.nn as nn
 import torch.distributed as dist
@@ -22,7 +23,6 @@ from torch.nn import init
 from torch.nn.modules.utils import _pair, _triple, _reverse_repeat_tuple
 from torch.nn.parameter import Parameter
 from torch.nn.common_types import _size_3_t
-from typing import Optional, Tuple, Union, List
 
 
 class Conv3dAdapter(nn.Module):
@@ -119,7 +119,6 @@ class PatchConv3d(nn.Module):
         init.kaiming_uniform_(self.weight, a=math.sqrt(5))
         if self.bias is not None:
             fan_in = math.prod([item for item in self.kernel_size]) * ch_out
-            fan_in, _ = init._calculate_fan_in_and_fan_out(self.weight)
             if fan_in != 0:
                 bound = 1 / math.sqrt(fan_in)
                 init.uniform_(self.bias, -bound, bound)
@@ -136,9 +135,9 @@ class PatchConv3d(nn.Module):
 
         if (world_size == 1):
             if self.padding_mode != 'zeros':
-                return F.conv3d(F.pad(patch_hidden_state, self._reversed_padding_repeated_twice, mode=self.padding_mode),
-                                weight, bias, self.stride,
-                                _triple(0), self.dilation, self.groups)
+                return F.conv3d(F.pad(patch_hidden_state, self._reversed_padding_repeated_twice, 
+                                      mode=self.padding_mode), weight, bias, self.stride, 
+                                      _triple(0), self.dilation, self.groups)
             return F.conv3d(patch_hidden_state, weight, bias, self.stride, 
                             self.padding, self.dilation, self.groups)
         else:
@@ -151,7 +150,10 @@ class PatchConv3d(nn.Module):
             for step in range(self.block_size):
                 start_idx = step * stride + 1 - overlap
                 end_idx = min((step + 1) * stride + 1 + overlap, w)
-                input_patch = patch_hidden_state[..., w - end_idx:w - start_idx] if rank % 2 == 0 else patch_hidden_state[..., start_idx:end_idx]
+                if rank % 2 == 0:
+                    input_patch = patch_hidden_state[..., w - end_idx:w - start_idx]
+                else:
+                    input_patch = patch_hidden_state[..., start_idx:end_idx]
                 if step == 0:
                     if rank % 2 == 0:
                         if rank != 0:

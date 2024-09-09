@@ -24,8 +24,8 @@ class Pacthify(nn.Module):
         self.rank = dist.get_rank()
         self.world_size = dist.get_world_size()
 
-    def forward(self, input, dim, is_overlap):
-        length = input.shape[dim]
+    def forward(self, hidden_state, dim, is_overlap):
+        length = hidden_state.shape[dim]
         if is_overlap:
             overlap = self.rank % 2
             start_idx = (length + self.world_size - 1) // self.world_size * self.rank - overlap
@@ -33,8 +33,8 @@ class Pacthify(nn.Module):
         else:
             start_idx = (length + self.world_size - 1) // self.world_size * self.rank
             end_idx = min((length + self.world_size - 1) // self.world_size * (self.rank + 1), length)
-            idx = torch.arange(start_idx, end_idx, device=f"npu:{self.rank}")
-            return input.index_select(dim, idx).clone()
+        idx = torch.arange(start_idx, end_idx, device=f"npu:{self.rank}")
+        return hidden_state.index_select(dim, idx).clone()
         
 
 class Depatchify(nn.Module):
