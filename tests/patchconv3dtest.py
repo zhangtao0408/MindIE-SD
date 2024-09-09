@@ -35,7 +35,7 @@ def set_seed(seed: int = 42):
 def speed_conv3d(hidden_state, rank, convs):
     # speed test for nn.Conv3d
     custom_stream = torch_npu.npu.Stream()
-    for _ in range(20):
+    for i in range(20):
         with torch_npu.npu.stream(custom_stream):
             start_event = torch_npu.npu.Event(enable_timing=True)
             end_event = torch_npu.npu.Event(enable_timing=True)
@@ -45,7 +45,7 @@ def speed_conv3d(hidden_state, rank, convs):
             custom_stream.synchronize()
             elapsed_time = start_event.elapsed_time(end_event)
             if rank == 0:
-                logger.info(f"Round:{_}, time: {elapsed_time} ms")
+                logger.info(f"Round:{i}, time: {elapsed_time} ms")
 
 
 def speed_patchconv3d(hidden_state, rank, patch_convs):
@@ -53,7 +53,7 @@ def speed_patchconv3d(hidden_state, rank, patch_convs):
     patch = Patchify()
     depatch = Depatchify()
     custom_stream = torch_npu.npu.Stream()
-    for _ in range(20):
+    for i in range(20):
         with torch_npu.npu.stream(custom_stream):
             start_event = torch_npu.npu.Event(enable_timing=True)
             end_event = torch_npu.npu.Event(enable_timing=True)
@@ -64,7 +64,7 @@ def speed_patchconv3d(hidden_state, rank, patch_convs):
             custom_stream.synchronize()
             elapsed_time = start_event.elapsed_time(end_event)
             if rank == 0:
-                logger.info(f"Round:{_}, time: {elapsed_time} ms")
+                logger.info(f"Round:{i}, time: {elapsed_time} ms")
 
 
 def performance_test(hidden_state, rank, convs, patch_convs):
