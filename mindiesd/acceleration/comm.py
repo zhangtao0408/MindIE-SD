@@ -28,6 +28,7 @@ from mindiesd.acceleration.parallel_mgr import get_sequence_parallel_size
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
 def _all_to_all_func(input_, world_size, process_group, scatter_dim=2, gather_dim=1):
     input_list = [t.contiguous() for t in torch.tensor_split(input_, world_size, scatter_dim)]
     output_list = [torch.empty_like(input_list[0]) for _ in range(world_size)]
