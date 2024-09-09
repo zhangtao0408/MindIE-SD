@@ -21,7 +21,7 @@ import torch.distributed as dist
 from torch import nn
 import colossalai
 from mindiesd.utils.patch_utils import Patchify, Depatchify
-from mindiesd.layers.patch_conv3d import PatchConv3d
+from mindiesd.layers.conv import PatchConv3d
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
