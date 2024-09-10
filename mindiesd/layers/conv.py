@@ -129,7 +129,7 @@ class PatchConv3d(nn.Module):
         else:
             return self._conv_forward(patch_hidden_state, weight, bias)
     
-    def one_worldsize_conv(self, padding_mode, patch_hidden_state, weight, bias):
+    def _one_worldsize_conv(self, padding_mode, patch_hidden_state, weight, bias):
         if padding_mode != 'zeros':
             return F.conv3d(F.pad(patch_hidden_state, self._reversed_padding_repeated_twice, 
                                     mode=padding_mode), weight, bias, self.stride, 
