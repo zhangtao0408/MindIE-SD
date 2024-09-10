@@ -20,7 +20,6 @@ import torch.nn as nn
 import torch.nn.functional as F
 import torch.distributed as dist
 
-"""Stripped version of https://github.com/richzhang/PerceptualSimilarity/tree/master/models"""
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 

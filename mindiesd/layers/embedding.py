@@ -375,8 +375,8 @@ class RotaryEmbedding(nn.Module):
     def get_seq_pos(self, seq_len, device, dtype, offset=0):
         return (torch.arange(seq_len, device=device, dtype=dtype) + offset) / self.interpolate_factor
 
-    def rearrange_nd_2_n1d(self, x, type='n d -> n 1 d'):
-        if type == 'n d -> n 1 d':
+    def rearrange_nd_2_n1d(self, x, transform_type='n d -> n 1 d'):
+        if transform_type == 'n d -> n 1 d':
             shape = x.shape
             x = x.view(shape[0], shape[1])
             return x.view(shape[0], 1, shape[1])

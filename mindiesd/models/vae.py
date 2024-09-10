@@ -145,7 +145,6 @@ class VideoAutoencoderPipelineConfig(PretrainedConfig):
             vae_2d=None,
             from_pretrained=None,
             freeze_vae_2d=False,
-            cal_loss=False,
             micro_frame_size=None,
             shift=0.0,
             scale=1.0,
@@ -158,7 +157,6 @@ class VideoAutoencoderPipelineConfig(PretrainedConfig):
         self.vae_2d = vae_2d
         self.from_pretrained = from_pretrained
         self.freeze_vae_2d = freeze_vae_2d
-        self.cal_loss = cal_loss
         self.micro_frame_size = micro_frame_size
         self.shift = shift
         self.scale = scale
@@ -184,7 +182,6 @@ class VideoAutoencoderPipeline(PreTrainedModel):
         self.spatial_vae = VideoAutoencoderKL(**config.vae_2d)
         self.temporal_vae = vae_temporal_sd()
 
-        self.cal_loss = config.cal_loss
         self.micro_frame_size = config.micro_frame_size
         self.micro_z_frame_size = self.temporal_vae.get_latent_size([config.micro_frame_size, None, None])[0]
 
@@ -247,10 +244,7 @@ class VideoAutoencoderPipeline(PreTrainedModel):
                 z_list.append(posterior.sample())
             z = torch.cat(z_list, dim=2)
 
-        if self.cal_loss:
-            return z, posterior, x_z
-        else:
-            return (z - self.shift) / self.scale
+        return (z - self.shift) / self.scale
 
     def decode(self, z, num_frames=None):
         if self.set_patch_parallel:
@@ -265,8 +259,7 @@ class VideoAutoencoderPipeline(PreTrainedModel):
                         wrapped_submodule = GroupNorm3dAdapter(submodule)
                         setattr(module, subname, wrapped_submodule)
 
-        if not self.cal_loss:
-            z = z * self.scale.to(z.dtype) + self.shift.to(z.dtype)
+        z = z * self.scale.to(z.dtype) + self.shift.to(z.dtype)
 
         if self.set_patch_parallel:
             z_patch = self.patchify(z, dim=-1, is_overlap=True)
@@ -288,16 +281,9 @@ class VideoAutoencoderPipeline(PreTrainedModel):
             x_z = torch.cat(x_z_list, dim=2)
             x = self.spatial_vae.decode(x_z)
 
-        if self.cal_loss:
-            return x, x_z
-        else:
-            return x
+        return x
 
     def forward(self, x):
-        if not self.cal_loss:
-            logger.error("This method is only available when cal_loss is True")
-            raise ValueError("This method is only available when cal_loss is True")
-
         z, posterior, x_z = self.encode(x)
         x_rec, x_z_rec = self.decode(z, num_frames=x_z.shape[2])
         return x_rec, x_z_rec, z, posterior, x_z
@@ -316,7 +302,6 @@ def open_sora_vae_v1_2(
         from_pretrained_vae_2d=None,
         local_files_only=False,
         freeze_vae_2d=False,
-        cal_loss=False,
         set_patch_parallel=False,
 ):
     vae_2d = dict(
@@ -331,7 +316,6 @@ def open_sora_vae_v1_2(
     kwargs = dict(
         vae_2d=vae_2d,
         freeze_vae_2d=freeze_vae_2d,
-        cal_loss=cal_loss,
         micro_frame_size=micro_frame_size,
         shift=shift,
         scale=scale,

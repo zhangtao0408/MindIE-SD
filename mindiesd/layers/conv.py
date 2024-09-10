@@ -128,18 +128,21 @@ class PatchConv3d(nn.Module):
             return self._conv_forward(patch_hidden_state, self.weight, self.bias)
         else:
             return self._conv_forward(patch_hidden_state, weight, bias)
-        
+    
+    def _one_worldsize_conv(self, padding_mode, patch_hidden_state, weight, bias):
+        if padding_mode != 'zeros':
+            return F.conv3d(F.pad(patch_hidden_state, self._reversed_padding_repeated_twice, 
+                                    mode=padding_mode), weight, bias, self.stride, 
+                                    _triple(0), self.dilation, self.groups)
+        return F.conv3d(patch_hidden_state, weight, bias, self.stride, 
+                        self.padding, self.dilation, self.groups)
+            
     def _conv_forward(self, patch_hidden_state: Tensor, weight: Tensor, bias: Optional[Tensor]):
         bs, channels, t, h, w = patch_hidden_state.shape
         world_size, rank = self._get_world_size_and_rank()
 
         if (world_size == 1):
-            if self.padding_mode != 'zeros':
-                return F.conv3d(F.pad(patch_hidden_state, self._reversed_padding_repeated_twice, 
-                                      mode=self.padding_mode), weight, bias, self.stride, 
-                                      _triple(0), self.dilation, self.groups)
-            return F.conv3d(patch_hidden_state, weight, bias, self.stride, 
-                            self.padding, self.dilation, self.groups)
+            return self._one_worldsize_conv(self.padding_mode, patch_hidden_state, weight, bias)
         else:
             patch_hidden_state, padding = self._adjust_padding_for_patch(patch_hidden_state, self.padding)
             stride = w // self.block_size

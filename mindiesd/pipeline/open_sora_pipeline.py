@@ -21,7 +21,7 @@ import torch_npu
 from tqdm import tqdm
 
 from mindiesd.utils import (
-    set_random_seed, save_sample, append_score_to_prompts, dframe_to_frame, extract_prompts_loop,
+    set_random_seed, append_score_to_prompts, dframe_to_frame, extract_prompts_loop,
     merge_prompt, prepare_multi_resolution_info, split_prompt)
 from mindiesd.models import text_preprocessing
 
@@ -40,7 +40,6 @@ class TextToAudioPipeline():
 
     @torch.no_grad()
     def __call__(self,
-                 enable_sequence_parallelism=False,
                  device='npu',
                  dtype='bf16',
                  seed=42,
@@ -96,8 +95,9 @@ class TextToAudioPipeline():
 
             # == multi-resolution info ==
             model_args = prepare_multi_resolution_info(
-                multi_resolution, len(batch_prompts), image_size, num_frames, fps, device, dtype
+                multi_resolution, (len(batch_prompts), image_size, num_frames, fps), device, dtype
             )
+
 
             # == Iter over number of sampling for one prompt ==
             for _ in range(num_sample):
@@ -134,7 +134,11 @@ class EncodePrompt():
         return text_encoder_res
 
     @staticmethod
-    def encode_prompt(prompts, text_encoder, loop=1, cfg_aes=6.5, cfg_flow=None, cfg_camera_motion=None):
+    def encode_prompt(prompts, text_encoder):
+        loop = 1
+        cfg_aes = 6.5
+        cfg_flow = None
+        cfg_camera_motion = None
         text_encoder_res_list = []
         for i in tqdm(range(len(prompts))):
             # == prepare batch prompts ==
