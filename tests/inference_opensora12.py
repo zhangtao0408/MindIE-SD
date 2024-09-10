@@ -15,7 +15,10 @@
 import argparse
 import time
 import sys
+import logging
+import colossalai
 import torch
+import torch.distributed as dist
 
 from mindiesd.schedulers.rf import RFLOW
 from mindiesd.models.t5 import T5Encoder, text_preprocessing
@@ -23,9 +26,9 @@ from mindiesd.models.stdit3 import stdit3_xl_2
 from mindiesd.models.vae import open_sora_vae_v1_2
 from mindiesd.pipeline.open_sora_pipeline import TextToAudioPipeline, EncodePrompt
 from mindiesd.models.parallel_mgr import set_parallel_manager
-import colossalai
-import torch.distributed as dist
 
+logging.basicConfig(filename="./opensora.log", level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 def parse_arguments():
     parser = argparse.ArgumentParser()
@@ -111,6 +114,7 @@ def parse_arguments():
 
 
 def infer(args):
+
     use_time = 0
     torch.npu.set_device(args.device_id)
     dtype = torch.bfloat16
@@ -119,8 +123,8 @@ def infer(args):
     elif args.type == 'fp16':
         dtype = torch.float16
     else:
-        print("Not supported.")
-
+        logger.error("Not supported.")
+    
     # === Initialize Distributed ===
     if args.enable_sequence_parallelism:
         colossalai.launch_from_torch({})
@@ -163,9 +167,9 @@ def infer(args):
 
         if i >= 2:
             use_time += time.time() - start_time
-            print(f"current_time is {(time.time() - start_time):.3f})")
+            logger.info("current_time is %.3f )", time.time()-start_time)
 
-    print(f"use_time is {(use_time / 3):.3f})")
+    logger.info("use_time is %.3f)", use_time / 3)
 
 
 if __name__ == "__main__":
