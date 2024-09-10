@@ -142,7 +142,7 @@ class PatchConv3d(nn.Module):
         world_size, rank = self._get_world_size_and_rank()
 
         if (world_size == 1):
-            return self.one_worldsize_conv(self.padding_mode, patch_hidden_state, weight, bias)
+            return self._one_worldsize_conv(self.padding_mode, patch_hidden_state, weight, bias)
         else:
             patch_hidden_state, padding = self._adjust_padding_for_patch(patch_hidden_state, self.padding)
             stride = w // self.block_size
