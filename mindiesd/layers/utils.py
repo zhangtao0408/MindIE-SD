@@ -17,7 +17,7 @@ import torch
 import torch.nn as nn
 
 
-def rearrange(x: torch.Tensor, type, t, s):
+def rearrange(x: torch.Tensor, datatype, t, s):
     rearrange_function = {
         'B (T S) C -> (B S) T C': rearrange_b_ts_c_2_bs_t_c,
         '(B S) T C -> B (T S) C': rearrange_bs_t_c_2_b_ts_c,
@@ -26,9 +26,9 @@ def rearrange(x: torch.Tensor, type, t, s):
         'B (T S) C -> B T S C': rearrange_b_ts_c_2_b_t_s_c,
         'B T S C -> B (T S) C': rearrange_b_t_s_c_2_b_ts_c,
     }
-    rearrange_func = rearrange_function.get(type, None)
+    rearrange_func = rearrange_function.get(datatype, None)
     if rearrange_func is None:
-        raise ValueError(f"Unsupported rearrange type: {type}")
+        raise ValueError(f"Unsupported rearrange type: {datatype}")
     return rearrange_func(x, t, s)
 
 
