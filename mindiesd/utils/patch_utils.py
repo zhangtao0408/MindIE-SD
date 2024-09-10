@@ -52,7 +52,7 @@ class Depatchify(nn.Module):
             idx = torch.arange(start_idx, end_idx, device=f"npu:{self.rank}")
             patch_hidden_state = patch_hidden_state.index_select(dim, idx)
         
-        patch_length_list = [torch.empty([1], dtype=torch.int64, device=f"npu:{self.rank}") 
+        patch_length_list = [torch.empty([1], dtype=torch.init64, device=f"npu:{self.rank}") 
                              for _ in range(self.world_size)]
         dist.all_gather(
             patch_length_list,
