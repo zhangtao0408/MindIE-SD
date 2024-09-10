@@ -27,7 +27,7 @@ from mindiesd.models.vae import open_sora_vae_v1_2
 from mindiesd.pipeline.open_sora_pipeline import TextToAudioPipeline, EncodePrompt
 from mindiesd.models.parallel_mgr import set_parallel_manager
 
-logging.basicConfig(filename="./opensora.log", level=logging.INFO)
+logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 def parse_arguments():
