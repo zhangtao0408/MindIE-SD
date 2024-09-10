@@ -19,7 +19,7 @@ import torch.nn as nn
 from diffusers.models import AutoencoderKL, AutoencoderKLTemporalDecoder
 from transformers import PretrainedConfig, PreTrainedModel
 
-from mindiesd.utils.patch_utils import Patchify, Depatchify
+from mindiesd.utils.patch_utils import Pacthify, Depatchify
 from mindiesd.models.vae_temporal import vae_temporal_sd, CausalConv3d
 from mindiesd.layers.conv import PatchConv3d, Conv3dAdapter
 from mindiesd.layers.norm import PatchGroupNorm3d, GroupNorm3dAdapter
