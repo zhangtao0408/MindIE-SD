@@ -30,6 +30,7 @@ from mindiesd.models.parallel_mgr import set_parallel_manager
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
+
 def parse_arguments():
     parser = argparse.ArgumentParser()
     parser.add_argument(
@@ -167,7 +168,7 @@ def infer(args):
 
         if i >= 2:
             use_time += time.time() - start_time
-            logger.info("current_time is %.3f )", time.time()-start_time)
+            logger.info("current_time is %.3f )", time.time() - start_time)
 
     logger.info("use_time is %.3f)", use_time / 3)
 
