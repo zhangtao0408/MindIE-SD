@@ -159,20 +159,20 @@ class SizeEmbedder(TimestepEmbedder):
     def dtype(self):
         return next(self.parameters()).dtype
 
-    def forward(self, t, dtype):
-        if t.ndim == 1:
-            t = t[:, None]
-        if t.ndim != 2:
+    def forward(self, s, bs):
+        if s.ndim == 1:
+            s = s[:, None]
+        if s.ndim != 2:
             logger.error("The input array must have exactly 2 dimensions.")
             raise ValueError("The input array must have exactly 2 dimensions.")
-        if t.shape[0] != dtype:
-            t = t.repeat(dtype // t.shape[0], 1)
-            if t.shape[0] != dtype:
-                logger.error("The first dimension of the input array must be equal to %s.", dtype)
-                raise ValueError("The first dimension of the input array must be equal to %s.", dtype)
-        b, dims = t.shape[0], t.shape[1]
-        t = t.reshape(b * dims)
-        s_freq = self.timestep_embedding(t, self.frequency_embedding_size).to(self.dtype)
+        if s.shape[0] != bs:
+            s = s.repeat(bs // s.shape[0], 1)
+            if s.shape[0] != bs:
+                logger.error("The first dimension of the input array must be equal to %s.", bs)
+                raise ValueError("The first dimension of the input array must be equal to %s.", bs)
+        b, dims = s.shape[0], s.shape[1]
+        s = s.reshape(b * dims)
+        s_freq = self.timestep_embedding(s, self.frequency_embedding_size).to(self.dtype)
         s_emb = self.mlp(s_freq)
         s_emb = s_emb.view(b, dims, self.outdim)
         s_emb = s_emb.view(b, dims * self.outdim)
