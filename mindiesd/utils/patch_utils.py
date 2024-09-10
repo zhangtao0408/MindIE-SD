@@ -18,7 +18,7 @@ from torch.nn import functional as F
 import torch.distributed as dist
 
 
-class Patchify(nn.Module):
+class Pacthify(nn.Module):
     def __init__(self):
         super().__init__()
         self.rank = dist.get_rank()

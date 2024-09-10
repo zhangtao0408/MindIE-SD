@@ -57,7 +57,7 @@ def speed_patchconv3d(hidden_state, rank, patch_convs):
         with torch_npu.npu.stream(custom_stream):
             start_event = torch_npu.npu.Event(enable_timing=True)
             end_event = torch_npu.npu.Event(enable_timing=True)
-            patch_hidden_state = patch(hidden_state, dim=-1, is_overlap=True)
+            patch_hidden_state = patch(hidden_state)
             start_event.record()
             patch_result = patch_convs(patch_hidden_state)
             end_event.record()
@@ -72,9 +72,9 @@ def performance_test(hidden_state, rank, convs, patch_convs):
     result = convs(hidden_state)
     patch = Patchify()
     depatch = Depatchify()
-    patch_hidden_state = patch(hidden_state, dim=-1, is_overlap=True)
+    patch_hidden_state = patch(hidden_state)
     patch_hidden_state = patch_convs(patch_hidden_state, convs.weight, convs.bias)
-    patch_result = depatch(patch_hidden_state, dim=-1, is_overlap=True)
+    patch_result = depatch(patch_hidden_state)
     if rank == 0:
         if not torch.allclose(result, patch_result, atol=1e-10):
             raise ValueError("This method is only available when cal_loss is True")
