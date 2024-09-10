@@ -61,7 +61,9 @@ class T2IFinalLayer(nn.Module):
         x = rearrange(x, "B T S C -> B (T S) C")
         return x
 
-    def forward(self, x, t, x_mask=None, t0=None, d_t=None, d_s=None):
+    def forward(self, x, t, x_mask=None, t0=None, t_s=(None, None)):
+        d_t = t_s[0]
+        d_s = t_s[1]
         if d_t is None:
             d_t = self.d_t
         if d_s is None:
@@ -125,18 +127,12 @@ class STDiT3Block(nn.Module):
         x = torch.where(x_mask[:, :, None, None], x, masked_x)
         x = rearrange(x, "B T S C -> B (T S) C")
         return x
-
+    
+    # (mask) text mask  (x_mask) temporal mask (t0) t with timestamp=0 
+    # (number_pixel_patches) number of pixel patches
     def forward(
-            self,
-            x,
-            y,
-            t,
-            mask=None,  # text mask
-            x_mask=None,  # temporal mask
-            t0=None,  # t with timestamp=0
-            number_frames=None,  # number of frames
-            number_pixel_patches=None,  # number of pixel patches
-    ):
+            self, x, y, t, mask=None, x_mask=None, t0=None, number_frames=None, number_pixel_patches=None
+        ):
         # prepare modulate parameters
         x_shape0_b, x_shape1_n, x_shape2_c = x.shape
 
@@ -148,13 +144,13 @@ class STDiT3Block(nn.Module):
                     self.scale_shift_table[None] + t0.reshape(x_shape0_b, 6, -1)
             ).chunk(6, dim=1)
 
-        # modulate: attention
+        # modulate attention
         x_m = self.norm1(x, shift_msa, 1 + scale_msa[0])
         if x_mask is not None:
             x_m_zero = self.norm1(x, shift_msa_zero, scale_msa_zero)
             x_m = self.t_mask_select(x_mask, x_m, x_m_zero, number_frames, number_pixel_patches)
 
-        # modulate: attention
+        # modulate attention
         if self.temporal:
             if self.enable_sequence_parallelism:
                 x_m, number_pixel_patches, number_frames = self.dynamic_switch(
@@ -171,7 +167,7 @@ class STDiT3Block(nn.Module):
             x_m = self.attn(x_m)
             x_m = rearrange(x_m, "(B T) S C -> B (T S) C", t=number_frames, s=number_pixel_patches)
 
-        # modulate: attention
+        # modulate attention
         x_m_s = gate_msa * x_m
         if x_mask is not None:
             x_m_s_zero = gate_msa_zero * x_m
@@ -183,7 +179,7 @@ class STDiT3Block(nn.Module):
         # cross attention
         x = x + self.cross_attn(x, y, mask)
 
-        # modulate: MLP
+        # modulate MLP
         x_m = self.norm2(x, shift_mlp, 1 + scale_mlp[0])
         if x_mask is not None:
             x_m_zero = self.norm2(x, shift_mlp_zero, scale_mlp_zero)
@@ -192,7 +188,7 @@ class STDiT3Block(nn.Module):
         # MLP
         x_m = self.mlp(x_m)
 
-        # modulate: MLP
+        # modulate MLP
         x_m_s = gate_mlp * x_m
         if x_mask is not None:
             x_m_s_zero = gate_mlp_zero * x_m
@@ -238,6 +234,7 @@ class STDiT3Config(PretrainedConfig):
             input_size=(None, None, None),
             input_sq_size=512,
             in_channels=4,
+            caption_channels=4096,
             patch_size=(1, 2, 2),
             hidden_size=1152,
             depth=28,
@@ -246,16 +243,15 @@ class STDiT3Config(PretrainedConfig):
             class_dropout_prob=0.1,
             pred_sigma=True,
             drop_path=0.0,
-            caption_channels=4096,
             model_max_length=300,
             qk_norm=True,
-            enable_flash_attn=False,
+            enable_flash_attn=True,
             enable_layernorm_kernel=False,
             enable_sequence_parallelism=False,
             only_train_temporal=False,
             freeze_y_embedder=False,
             skip_y_embedder=False,
-            use_cache=False,
+            use_cache=True,
             cache_interval=2,
             cache_start=3,
             num_cache_layer=13,
@@ -526,8 +522,8 @@ class STDiT3(PreTrainedModel):
             x_mask = x_mask_org
 
         # === final layer ===
-        x = self.final_layer(x, t, x_mask, t0, x_shape0_t, s_hw)
-        x = self.unpatchify(x, x_shape0_t, x_shape1_h, x_shape2_w, tx, hx, wx)
+        x = self.final_layer(x, t, x_mask, t0, (x_shape0_t, s_hw))
+        x = self.unpatchify(x, x_shape0_t, x_shape1_h, x_shape2_w, (tx, hx, wx))
 
         # cast to float32 for better accuracy
         x = x.to(torch.float32)
@@ -570,7 +566,7 @@ class STDiT3(PreTrainedModel):
                                           cache_end, num_blocks)
         return x
 
-    def unpatchify(self, x, n_t, n_h, n_w, r_t, r_h, r_w):
+    def unpatchify(self, x, n_t, n_h, n_w, shape_org):
         """
         Args:
             x (torch.Tensor): of shape [B, N, C]
@@ -578,7 +574,7 @@ class STDiT3(PreTrainedModel):
         Return:
             x (torch.Tensor): of shape [B, C_out, T, H, W]
         """
-
+        r_t, r_h, r_w = shape_org
         t_p, h_p, w_p = self.patch_size
 
         x_shape0_b = x.shape[0]
@@ -591,35 +587,6 @@ class STDiT3(PreTrainedModel):
         return x
 
 
-def stdit3_xl_2(from_pretrained=None,
-                qk_norm=True,
-                enable_flash_attn=True,
-                use_cache=True,
-                cache_interval=2,
-                cache_start=3,
-                num_cache_layer=13,
-                cache_start_steps=5,
-                input_size=(None, None, None),
-                in_channels=4,
-                caption_channels=4096,
-                enable_sequence_parallelism=False,
-                depth=28,
-                ):
-    kwargs = dict(
-        qk_norm=qk_norm,
-        enable_flash_attn=enable_flash_attn,
-        use_cache=use_cache,
-        cache_interval=cache_interval,
-        cache_start=cache_start,
-        num_cache_layer=num_cache_layer,
-        cache_start_steps=cache_start_steps,
-        input_size=(None, None, None),
-        in_channels=4,
-        caption_channels=4096,
-        enable_sequence_parallelism=enable_sequence_parallelism,
-        depth=depth,
-    )
-
+def stdit3_xl_2(from_pretrained=None, **kwargs):  
     model = STDiT3.from_pretrained(from_pretrained, use_safetensors=True, **kwargs)
-
     return model
