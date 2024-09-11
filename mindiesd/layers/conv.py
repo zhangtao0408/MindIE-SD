@@ -82,6 +82,7 @@ class PatchConv3d(nn.Module):
         self.stride = _triple(stride)
         self.dilation = _triple(dilation)
         self.groups = groups
+        self.padding_mode = padding_mode
         self.block_size = block_size
         self.is_casual = is_casual
         self.is_overlap = is_overlap
@@ -110,7 +111,7 @@ class PatchConv3d(nn.Module):
         if bias:
             self.bias = Parameter(torch.empty(out_channels, **factory_kwargs))
         else:
-            self.register('bias', None)
+            self.register_parameter('bias', None)
         
         self.reset_parameters()
 

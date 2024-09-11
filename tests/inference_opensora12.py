@@ -125,9 +125,9 @@ def infer(args):
         dtype = torch.float16
     else:
         logger.error("Not supported.")
-    
+
     # === Initialize Distributed ===
-    if args.enable_sequence_parallelism:
+    if args.enable_sequence_parallelism or args.set_patch_parallel:
         colossalai.launch_from_torch({})
         sp_size = dist.get_world_size()
         set_parallel_manager(sp_size, sp_axis=0)
