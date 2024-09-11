@@ -12,6 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+# --------------------------------------------------------
+# References:
+# Open-Sora : https://github.com/hpcaitech/Open-Sora/blob/main/opensora/models/vae/vae.py
+# --------------------------------------------------------
+
 import logging
 import os
 import torch
@@ -19,7 +26,7 @@ import torch.nn as nn
 from diffusers.models import AutoencoderKL, AutoencoderKLTemporalDecoder
 from transformers import PretrainedConfig, PreTrainedModel
 
-from mindiesd.utils.patch_utils import Pacthify, Depatchify
+from mindiesd.utils.patch_utils import Patchify, Depatchify
 from mindiesd.models.vae_temporal import vae_temporal_sd, CausalConv3d
 from mindiesd.layers.conv import PatchConv3d, Conv3dAdapter
 from mindiesd.layers.norm import PatchGroupNorm3d, GroupNorm3dAdapter
