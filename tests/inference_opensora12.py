@@ -168,9 +168,9 @@ def infer(args):
 
         if i >= 2:
             use_time += time.time() - start_time
-            logger.info(f"current_time is {(time.time() - start_time):.3f})")
+            logger.info("current_time is %.3f )", time.time() - start_time)
 
-    logger.info(f"use_time is {(use_time / 3):.3f})")
+    logger.info("use_time is %.3f)", use_time / 3)
 
 
 if __name__ == "__main__":
