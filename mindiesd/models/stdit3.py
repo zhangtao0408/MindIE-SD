@@ -587,6 +587,7 @@ class STDiT3(PreTrainedModel):
         return x
 
 
-def stdit3_xl_2(from_pretrained=None, **kwargs):  
-    model = STDiT3.from_pretrained(from_pretrained, use_safetensors=True, **kwargs)
+def stdit3_xl_2(from_pretrained=None, **kwargs): 
+    config = STDiT3Config(**kwargs)
+    model = STDiT3.from_pretrained(from_pretrained, use_safetensors=True, config=config)
     return model
