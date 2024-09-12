@@ -1,3 +1,5 @@
+#!/usr/bin/env python
+# coding=utf-8
 # Adapted from PixArt
 #
 # Copyright (C) 2023  PixArt-alpha/PixArt-alpha
