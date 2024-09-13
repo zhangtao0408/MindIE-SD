@@ -49,8 +49,20 @@ class TextToAudioPipeline():
                  text_encoder_res_list=None,
                  ):
 
-        if text_encoder_res_list is None:
-            text_encoder_res_list = []
+        stream = torch_npu.npu.Stream(device)
+
+        with torch_npu.npu.stream(stream):
+            if self.text_encoder.t5.model.device == torch.device("cpu"):
+                self.text_encoder.t5.model.to(device)
+
+        encode_prompt = EncodePrompt()
+        text_encoder_res_list = encode_prompt.encode_prompt(prompts, self.text_encoder)
+
+        with torch_npu.npu.stream(stream):
+            if self.text_encoder.t5.model.device != torch.device("cpu"):
+                self.text_encoder.t5.model.to('cpu')
+        torch.npu.empty_cache()
+
         num_frames = self.vae.num_frames
         image_size = self.vae.image_size
         latent_size = self.vae.latent_size
@@ -120,6 +132,7 @@ class TextToAudioPipeline():
                     video_clips.append(samples)
                 start_idx += len(batch_prompts)
             all_videos.append(video_clips)
+        stream.synchronize()
         return all_videos
 
 
