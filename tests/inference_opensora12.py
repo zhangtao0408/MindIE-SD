@@ -161,7 +161,7 @@ def infer(args):
         prompts = args.prompts
     else:
         lines_list = []
-        with open('./tests/t2v_sora.txt', 'r') as file:
+        with open('./tests/t2v_soze.txt', 'r') as file:
             for line in file:
                 line = line.strip()
                 lines_list.append(line)
@@ -190,9 +190,9 @@ def infer(args):
             value_range = (-1, 1)
 
             if i < 10:
-                save_file_name = "sample_0{i}.mp4".format(i)
+                save_file_name = "sample_0{}.mp4".format(i)
             else:
-                save_file_name = "sample_0{i}.mp4".format(i)
+                save_file_name = "sample_0{}.mp4".format(i)
             save_path = os.path.join(os.getcwd(), save_file_name)
 
             low, high = value_range
