@@ -11,6 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
 import logging
 import torch
 import torch.nn as nn
@@ -21,8 +22,8 @@ def compile(module: nn.Module, cfg=None):
     """
     功能描述: 模型优化接口
     输入: module, torch.nn类型
-          cfg, dict类型，默认为None
-    输出：编译完成的module
+          cfg, dict类型, 默认为None
+    输出: 编译完成的module
     """
     for key, compile_func in registry.get_all():
         if key in cfg and cfg.get(key):
