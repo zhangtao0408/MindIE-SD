@@ -2,6 +2,7 @@ import os
 import json
 import inspect
 import logging
+from typing import Dict, Tuple
 
 logger = logging.getLogger(__name__) # init python log
 
@@ -9,15 +10,21 @@ class ConfigMixin:
     config_name = None
     
     @classmethod
-    def load_config(cls, model_path, **kwargs):
+    def load_config(cls, model_path, **kwargs) -> Tuple[Dict, Dict]:
         if cls.config_name is None:
-            raise ValueError("config_name is not defined.")
+            logger.error("config_name is not defined.")
+            return None, None
         
         config_path = os.path.join(model_path, cls.config_name)
         if not (os.path.exists(config_path) and os.path.isfile(config_path)):
-            raise ValueError(f"'{cls.config_name}' is not found in '{model_path}'!")
-
-        config_dict = _load_json_dict(config_path)
+            logger.error("'%s' is not found in '%s'!", cls.config_name, model_path)
+            return None, None
+            
+        try:
+            config_dict = _load_json_dict(config_path)
+        except:
+            logger.error("Load json file failed. Json file is invalid!")
+            return None, None
 
         # get all required parameters
         all_parameters = inspect.signature(cls.__init__).parameters
