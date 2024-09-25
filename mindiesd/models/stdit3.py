@@ -38,7 +38,8 @@ from mindiesd.models.comm import (
     split_sequence,
     gather_sequence,
 )
-
+from ..config_utils import ConfigMixin
+from .model_utils import DiffusionModel
 
 class T2IFinalLayer(nn.Module):
     """
@@ -228,8 +229,8 @@ class STDiT3Block(nn.Module):
         return x, new_s, new_t
 
 
-class STDiT3Config(PretrainedConfig):
-    model_type = "STDiT3"
+class STDiT3Config(ConfigMixin):
+    config_name = 'config.json'
 
     def __init__(
             self,
@@ -260,6 +261,7 @@ class STDiT3Config(PretrainedConfig):
             cache_start_steps=5,
             **kwargs,
     ):
+        super().__init__()
         self.input_size = input_size
         self.input_sq_size = input_sq_size
         self.in_channels = in_channels
@@ -287,12 +289,11 @@ class STDiT3Config(PretrainedConfig):
         self.num_cache_layer = num_cache_layer
         self.cache_start_steps = cache_start_steps
 
-        super().__init__(**kwargs)
 
-
-class STDiT3(PreTrainedModel):
+class STDiT3(DiffusionModel):
     config_class = STDiT3Config
-
+    weigths_name = 'model.pth'
+    
     def __init__(self, config):
         super().__init__(config)
         self.pred_sigma = config.pred_sigma
@@ -441,7 +442,7 @@ class STDiT3(PreTrainedModel):
         return (x_shape2_t, x_shape3_h, x_shape4_w)
 
     def encode_text(self, y, mask=None):
-        y = self.y_embedder(y, self.training)  # [B, 1, N_token, C]
+        y = self.y_embedder(y, False)  # [B, 1, N_token, C]
         if mask is not None:
             if mask.shape[0] != y.shape[0]:
                 mask = mask.repeat(y.shape[0] // mask.shape[0], 1)
