@@ -41,7 +41,7 @@ class ConfigMixin:
         all_parameters = inspect.signature(cls.__init__).parameters
 
         init_keys = set(dict(all_parameters))
-        init_keys.remove("self") # __init__(self, a, b, c, **kwargs)
+        init_keys.remove("self")
         if 'kwargs' in init_keys:
             init_keys.remove('kwargs')
 
