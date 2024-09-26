@@ -21,6 +21,7 @@ import logging
 logging.basicConfig(level=logging.ERROR)
 logger = logging.getLogger(__name__)
 
+
 # Function to parse the failures summary details
 def parse_fail_summary(details, failure_error_count):
     details_list = details.split(', ')

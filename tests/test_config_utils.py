@@ -50,14 +50,14 @@ class TestConfigMixin(unittest.TestCase):
     def test_load_config(self):
         init_dict, config_dict = ModelConfig.load_config(CONFIG_NAME)
         # used_key will in init_dict
-        self.assertTrue(USED_KEY in init_dict)
-        self.assertEqual(init_dict[USED_KEY], USED_KEY)
-        self.assertTrue(USED_KEY not in config_dict)
+        self.assertIn(USED_KEY, init_dict)
+        self.assertEqual(init_dict.get(USED_KEY), USED_KEY)
+        self.assertNotIn(USED_KEY, config_dict)
 
         # noused_key will in config_dict
-        self.assertTrue(NOUSED_KEY in config_dict)
-        self.assertEqual(config_dict[NOUSED_KEY], NOUSED_KEY)
-        self.assertTrue(NOUSED_KEY not in init_dict)
+        self.assertIn(NOUSED_KEY, config_dict)
+        self.assertEqual(config_dict.get(NOUSED_KEY), NOUSED_KEY)
+        self.assertNotIn(NOUSED_KEY, init_dict)
 
     def test_config_path_invalid(self):
         try:

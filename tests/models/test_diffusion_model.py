@@ -140,24 +140,26 @@ class TestDiffusionModel(unittest.TestCase):
         inputs = torch.randn([1, 64, 1280], dtype=torch.float16)
         import torch_npu
         torch_npu.npu.set_device(0)
-        test_model.to("npu")
-        self.model.to("npu")
-        inputs = inputs.to("npu")
+        device = "npu"
+        test_model.to(device)
+        self.model.to(device)
+        inputs = inputs.to(device)
         test_result = test_model.forward(inputs).reshape(1, -1)
         result = self.model.forward(inputs).reshape(1, -1)
-        self.assertTrue(torch.cosine_similarity(test_result, result)[0] > 0.999)
+        self.assertGreater(torch.cosine_similarity(test_result, result)[0], 0.999)
     
     def test_from_pretrained_safetensors(self):
         test_model = TestModelSafetensors.from_pretrained("./test_models", dtype=torch.float16)
         inputs = torch.randn([1, 64, 1280], dtype=torch.float16)
         import torch_npu
         torch_npu.npu.set_device(0)
-        test_model.to("npu")
-        self.model.to("npu")
-        inputs = inputs.to("npu")
+        device = "npu"
+        test_model.to(device)
+        self.model.to(device)
+        inputs = inputs.to(device)
         test_result = test_model.forward(inputs).reshape(1, -1)
         result = self.model.forward(inputs).reshape(1, -1)
-        self.assertTrue(torch.cosine_similarity(test_result, result)[0] > 0.999)
+        self.assertGreater(torch.cosine_similarity(test_result, result)[0], 0.999)
 
     def test_from_pretrained_invalid_config(self):
         try:
