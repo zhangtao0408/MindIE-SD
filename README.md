@@ -74,6 +74,10 @@ pip install torch-${version}-cp310-cp310-linux_${arch}.whl
 
 ## 三、安装MindIE-SD
 1. 安装依赖库，进入MindIE-SD路径，执行安装```pip install -r requirements.txt```，安装MindIE-SD的依赖库。
+2. 安装colossalai
+```
+pip install colossalai==0.4.4 --no-deps
+```
 2. 进入MindIE-SD/build目录下，执行```bash build.sh```，在MindIE-SD下生成dist文件夹。
 3. 进入dist文件夹，执行安装```pip install mindiesd-xxx-none-any.whl```包
 
