@@ -12,13 +12,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import logging
 import torch
 import torch.nn as nn
 from .registry import registry
+from ..utils.log import logger
 
 
-def compile(module: nn.Module, cfg=None):
+def compile_model(module: nn.Module, cfg=None):
     """
     功能描述: 模型优化接口
     输入: module, torch.nn类型

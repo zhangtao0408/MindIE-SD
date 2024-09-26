@@ -16,7 +16,10 @@
 
 import re
 import argparse
+import logging
 
+logging.basicConfig(level=logging.ERROR)
+logger = logging.getLogger(__name__)
 
 # Function to parse the failures summary details
 def parse_fail_summary(details, failure_error_count):
@@ -71,7 +74,7 @@ def file_summary(log_file):
         "\nDetailed error and fail information:\n"
     )
     summary += "\n".join(error_fail_details)
-    print(summary)
+    logger.info(summary)
 
 
 if __name__ == "__main__":

@@ -41,6 +41,7 @@ from mindiesd.models.comm import (
 from ..config_utils import ConfigMixin
 from .model_utils import DiffusionModel
 
+
 class T2IFinalLayer(nn.Module):
     """
     The final layer of PixArt.

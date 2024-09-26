@@ -17,10 +17,9 @@
 import os
 import json
 import inspect
-import logging
 from typing import Dict, Tuple
+from .utils.log import logger
 
-logger = logging.getLogger(__name__) # init python log
 
 class ConfigMixin:
     config_name = None
@@ -29,18 +28,14 @@ class ConfigMixin:
     def load_config(cls, model_path, **kwargs) -> Tuple[Dict, Dict]:
         if cls.config_name is None:
             logger.error("config_name is not defined.")
-            return None, None
+            raise ValueError("config_name is not defined.")
         
         config_path = os.path.join(model_path, cls.config_name)
         if not (os.path.exists(config_path) and os.path.isfile(config_path)):
-            logger.error("'%s' is not found in '%s'!", cls.config_name, model_path)
-            return None, None
+            logger.error("%s is not found in %s!", cls.config_name, model_path)
+            raise ValueError("%s is not found in %s!" % (cls.config_name, model_path))
 
-        try:
-            config_dict = _load_json_dict(config_path)
-        except:
-            logger.error("Load json file failed. Json file is invalid!")
-            return None, None
+        config_dict = _load_json_dict(config_path)
 
         # get all required parameters
         all_parameters = inspect.signature(cls.__init__).parameters
@@ -60,11 +55,11 @@ class ConfigMixin:
                 init_dict[key] = kwargs.pop(key)
         in_keys = set(init_dict.keys())
         if len(init_keys - in_keys) > 0:
-            logger.warning(f"{init_keys - in_keys} was not found in config and kwargs! Use default values.")
+            logger.warning("%s was not found in config and kwargs! Use default values.", init_keys - in_keys)
         return init_dict, config_dict
 
 
 def _load_json_dict(config_path):
     with open(config_path, "r", encoding="utf-8") as reader:
         data = reader.read()
-    return json.loads(data)
+    return json.loads(data, strict=False)

@@ -16,18 +16,18 @@
 
 import os
 import importlib
-import logging
 
 import torch
 import torch.nn as nn
 import safetensors.torch
 from .model_load_utils import load_state_dict
 from ..config_utils import ConfigMixin
+from ..utils.log import logger
 
-logger = logging.getLogger(__name__) # init python log
 
 DIFFUSER_SAFETENSORS_WEIGHTS_NAME = "diffusion_pytorch_model.safetensors"
 WEIGHTS_NAME = "diffusion_pytorch_model.bin"
+
 
 class DiffusionModel(nn.Module):
     config_class = ConfigMixin
@@ -66,4 +66,4 @@ class DiffusionModel(nn.Module):
     
     def _load_weights(self, state_dict):
         with torch.no_grad():
-           self.load_state_dict(state_dict)
+            self.load_state_dict(state_dict)

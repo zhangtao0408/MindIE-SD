@@ -165,7 +165,7 @@ class TestDiffusionModel(unittest.TestCase):
         except Exception as e:
             logger.error(e)
             test_model = None
-        self.assertTrue(test_model is None)
+        self.assertIsNone(test_model)
 
     def test_from_pretrained_invalid_pth(self):
         try:
@@ -173,7 +173,7 @@ class TestDiffusionModel(unittest.TestCase):
         except Exception as e:
             logger.error(e)
             test_model = None
-        self.assertTrue(test_model is None)
+        self.assertIsNone(test_model)
 
     def test_from_pretrained_invalid_safetensors(self):
         try:
@@ -181,7 +181,7 @@ class TestDiffusionModel(unittest.TestCase):
         except Exception as e:
             logger.error(e)
             test_model = None
-        self.assertTrue(test_model is None)
+        self.assertIsNone(test_model)
 
 
 if __name__ == '__main__':
