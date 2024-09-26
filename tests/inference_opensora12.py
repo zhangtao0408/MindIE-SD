@@ -13,7 +13,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
+import os
 import argparse
 import time
 import sys
@@ -21,6 +21,7 @@ import logging
 import colossalai
 import torch
 import torch.distributed as dist
+from torchvision.io import write_video
 
 from mindiesd.schedulers.rf import RFLOW
 from mindiesd.models.t5 import T5Encoder, text_preprocessing
@@ -112,12 +113,16 @@ def parse_arguments():
              Many pedestrians walk about.'],
         help="prompts",
     )
-
+    parser.add_argument(
+        "--test_acc",
+        action="store_true",
+        help="Run or not.",
+    )
     return parser.parse_args()
 
 
 def infer(args):
-
+    test_acc = args.test_acc
     use_time = 0
     torch.npu.set_device(args.device_id)
     dtype = torch.bfloat16
@@ -152,27 +157,58 @@ def infer(args):
     text_encoder.y_embedder = model.y_embedder
     scheduler = RFLOW()
 
-    prompts = args.prompts
-    for i in range(5):
+    if not test_acc:
+        prompts = args.prompts
+    else:
+        lines_list = []
+        with open('./tests/t2v_soze.txt', 'r') as file:
+            for line in file:
+                line = line.strip()
+                lines_list.append(line)
+        prompts = lines_list
+    
+    if not test_acc:
+        loops = 5
+    else:
+        loops = len(prompts)
+
+    for i in range(loops):
         if not text_encoder:
             text_encoder = T5Encoder(from_pretrained=args.t5, device=args.device, dtype=dtype)
             text_encoder.y_embedder = model.y_embedder
 
         start_time = time.time()
-        encode_prompt = EncodePrompt()
-        text_encoder_res_list = encode_prompt.encode_prompt(prompts, text_encoder)
-        text_encoder = None
-        torch.npu.empty_cache()
-
         opensora = TextToAudioPipeline(text_encoder, model, vae, scheduler)
-        video_clips = opensora(
-            prompts=prompts, dtype=args.type, text_encoder_res_list=text_encoder_res_list)
+        if test_acc:
+            all_videos = opensora(prompts=[prompts[i]], dtype=args.type)
+        else:
+            all_videos = opensora(prompts=prompts, dtype=args.type)
+        
+        if test_acc:
+            x = [all_videos[0][0][0]]
+            x = torch.cat(x, dim=1)
+            value_range = (-1, 1)
 
-        if i >= 2:
-            use_time += time.time() - start_time
-            logger.info("current_time is %.3f )", time.time() - start_time)
+            if i < 10:
+                save_file_name = "sample_0{}.mp4".format(i)
+            else:
+                save_file_name = "sample_0{}.mp4".format(i)
+            save_path = os.path.join(os.getcwd(), save_file_name)
 
-    logger.info("use_time is %.3f)", use_time / 3)
+            low, high = value_range
+            x.clamp_(min=low, max=high)
+            x.sub_(low).div_(max(high - low, 1e-5))
+
+            x = x.mul(255).add_(0.5).clamp_(0, 255).permute(1, 2, 3, 0).to("cpu", torch.uint8)
+            write_video(save_path, x, fps=8, video_codec="h264")
+            torch.npu.empty_cache()
+        else:
+            if i >= 2:
+                use_time += time.time() - start_time
+                logger.info("current_time is %.3f )", time.time() - start_time)
+
+    if not test_acc:
+        logger.info("use_time is %.3f)", use_time / 3)
 
 
 if __name__ == "__main__":
