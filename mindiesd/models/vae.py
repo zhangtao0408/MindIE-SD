@@ -21,18 +21,22 @@
 # Open-Sora : https://github.com/hpcaitech/Open-Sora/blob/main/opensora/models/vae/vae.py
 # --------------------------------------------------------
 
+
 import logging
 import os
+import inspect
 import torch
 import torch.nn as nn
 from diffusers.models import AutoencoderKL, AutoencoderKLTemporalDecoder
-from transformers import PretrainedConfig, PreTrainedModel
 
 from mindiesd.utils.patch_utils import Patchify, Depatchify
 from mindiesd.models.vae_temporal import vae_temporal_sd, CausalConv3d
 from mindiesd.layers.conv import PatchConv3d, Conv3dAdapter
 from mindiesd.layers.norm import PatchGroupNorm3d, GroupNorm3dAdapter
 from mindiesd.layers.utils import rearrange_flatten_t, rearrange_unflatten_t
+
+from mindiesd.models.model_utils import DiffusionModel
+from mindiesd.config_utils import ConfigMixin
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -43,6 +47,7 @@ class VideoAutoencoderKL(nn.Module):
             self, from_pretrained=None, micro_batch_size=None, cache_dir=None, local_files_only=False, subfolder=None
     ):
         super().__init__()
+
         self.module = AutoencoderKL.from_pretrained(
             from_pretrained,
             cache_dir=cache_dir,
@@ -146,50 +151,42 @@ class VideoAutoencoderKLTemporalDecoder(nn.Module):
         return latent_size
 
 
-class VideoAutoencoderPipelineConfig(PretrainedConfig):
-    model_type = "VideoAutoencoderPipeline"
+class VideoAutoencoderConfig(ConfigMixin):
+    config_name = 'config.json'
 
     def __init__(
             self,
-            vae_2d=None,
             from_pretrained=None,
-            freeze_vae_2d=False,
-            micro_frame_size=None,
-            shift=0.0,
-            scale=1.0,
-            num_frames=32,
-            image_size=(720, 1280),
-            fps=8,
             set_patch_parallel=False,
             **kwargs,
     ):
+        vae_2d = dict(from_pretrained=os.path.join(from_pretrained, "vae_2d"),
+                      subfolder="vae", micro_batch_size=4, local_files_only=False)
         self.vae_2d = vae_2d
-        self.from_pretrained = from_pretrained
-        self.freeze_vae_2d = freeze_vae_2d
-        self.micro_frame_size = micro_frame_size
-        self.shift = shift
-        self.scale = scale
+        self.freeze_vae_2d = False
+        self.micro_frame_size = 17
 
-        self.num_frames = num_frames
-        self.image_size = image_size
-        self.fps = fps
+        self.shift = (-0.10, 0.34, 0.27, 0.98)
+        self.scale = (3.85, 2.32, 2.33, 3.06)
+
         self.set_patch_parallel = set_patch_parallel
 
         super().__init__(**kwargs)
 
 
-class VideoAutoencoderPipeline(PreTrainedModel):
-    config_class = VideoAutoencoderPipelineConfig
+class VideoAutoencoder(DiffusionModel):
+    config_class = VideoAutoencoderConfig
 
-    def __init__(self, config: VideoAutoencoderPipelineConfig):
+    weigths_name = 'model.pth'
+
+    def __init__(self, config: VideoAutoencoderConfig):
         super().__init__(config=config)
-        self.num_frames = config.num_frames
-        self.image_size = config.image_size
-        self.fps = config.fps
-        
+
         self.set_patch_parallel = config.set_patch_parallel
         self.spatial_vae = VideoAutoencoderKL(**config.vae_2d)
+        self.spatial_vae.to("npu")
         self.temporal_vae = vae_temporal_sd()
+        self.temporal_vae.to("npu")
 
         self.micro_frame_size = config.micro_frame_size
         self.micro_z_frame_size = self.temporal_vae.get_latent_size([config.micro_frame_size, None, None])[0]
@@ -209,9 +206,6 @@ class VideoAutoencoderPipeline(PreTrainedModel):
             shift = shift[None, :, None, None, None]
         self.register_buffer("scale", scale)
         self.register_buffer("shift", shift)
-
-        input_size = (self.num_frames, *self.image_size)
-        self.latent_size = self.get_latent_size(input_size)
 
         # Patchify and DePatchify
         if self.set_patch_parallel:
@@ -296,44 +290,3 @@ class VideoAutoencoderPipeline(PreTrainedModel):
         z, posterior, x_z = self.encode(x)
         x_rec, x_z_rec = self.decode(z, num_frames=x_z.shape[2])
         return x_rec, x_z_rec, z, posterior, x_z
-
-    def get_temporal_last_layer(self):
-        return self.temporal_vae.decoder.conv_out.conv.weight
-
-
-def open_sora_vae_v1_2(
-        num_frames=32,
-        image_size=(720, 1280),
-        fps=8,
-        micro_batch_size=4,
-        micro_frame_size=17,
-        from_pretrained=None,
-        from_pretrained_vae_2d=None,
-        local_files_only=False,
-        freeze_vae_2d=False,
-        set_patch_parallel=False,
-):
-    vae_2d = dict(
-        from_pretrained=from_pretrained_vae_2d,
-        subfolder="vae",
-        micro_batch_size=micro_batch_size,
-        local_files_only=local_files_only,
-    )
-
-    shift = (-0.10, 0.34, 0.27, 0.98)
-    scale = (3.85, 2.32, 2.33, 3.06)
-    kwargs = dict(
-        vae_2d=vae_2d,
-        freeze_vae_2d=freeze_vae_2d,
-        micro_frame_size=micro_frame_size,
-        shift=shift,
-        scale=scale,
-        num_frames=num_frames,
-        image_size=image_size,
-        fps=fps,
-        set_patch_parallel=set_patch_parallel,
-    )
-
-    model = VideoAutoencoderPipeline.from_pretrained(from_pretrained, **kwargs)
-
-    return model

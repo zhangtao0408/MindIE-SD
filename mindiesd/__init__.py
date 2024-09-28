@@ -15,8 +15,8 @@
 # limitations under the License.
 
 
-from .schedulers.rf import RFLOW
-from .models.t5 import T5Encoder, text_preprocessing
-from .models.stdit3 import stdit3_xl_2
-from .models.vae import open_sora_vae_v1_2
-from .pipeline.open_sora_pipeline import TextToAudioPipeline, EncodePrompt
+from .schedulers.rectified_flow import RFlowScheduler
+from .models.stdit3 import STDiT3
+from .models.vae import VideoAutoencoder
+from .pipeline.open_sora_pipeline import OpenSoraPipeline12
+from .pipeline.compile_pipe import compile_pipe

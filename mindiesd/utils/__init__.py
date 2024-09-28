@@ -16,7 +16,7 @@
 
 
 from .utils import (
-    set_random_seed, append_score_to_prompts, dframe_to_frame, extract_prompts_loop,
-    merge_prompt, prepare_multi_resolution_info, split_prompt)
+    set_random_seed, append_score_to_prompts, extract_prompts_loop,
+    merge_prompt, prepare_multi_resolution_info, split_prompt, is_npu_available)
 
 from .patch_utils import Patchify, Depatchify

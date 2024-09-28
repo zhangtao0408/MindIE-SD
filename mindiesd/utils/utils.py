@@ -87,7 +87,7 @@ def prepare_multi_resolution_info(info_type, video_property, device, dtype):
         raise NotImplementedError
 
 
-def extract_prompts_loop(prompts, num_loop):
+def extract_prompts_loop(prompts, num_loop=0):
     ret_prompts = []
     for prompt in prompts:
         if prompt.startswith("|0|"):
@@ -132,13 +132,6 @@ def merge_prompt(text_list, loop_idx_list=None):
         return prompt
 
 
-def dframe_to_frame(num):
-    if num % 5 != 0:
-        logger.error("Invalid num.")
-        raise ValueError("Invalid num.")
-    return num // 5 * 17
-
-
 def append_score_to_prompts(prompts, aes=None, flow=None, camera_motion=None):
     new_prompts = []
     for prompt in prompts:
@@ -151,5 +144,4 @@ def append_score_to_prompts(prompts, aes=None, flow=None, camera_motion=None):
             new_prompt = f"{new_prompt} camera motion: {camera_motion}."
         new_prompts.append(new_prompt)
     return new_prompts
-
 

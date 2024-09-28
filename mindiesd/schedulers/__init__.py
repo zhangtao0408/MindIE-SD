@@ -15,4 +15,4 @@
 # limitations under the License.
 
 
-from .rf import RFLOW
+from .rectified_flow import RFlowScheduler
