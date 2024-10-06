@@ -88,7 +88,6 @@ class STDiT3Block(nn.Module):
             hidden_size,
             num_heads,
             mlp_ratio=4.0,
-            drop_path=0.0,
             rope=None,
             qk_norm=False,
             temporal=False,
@@ -120,7 +119,6 @@ class STDiT3Block(nn.Module):
 
         self.mlp = Mlp(
             features_in=hidden_size, features_hidden=int(hidden_size * mlp_ratio), act_layer=approx_gelu)
-        self.drop_path = nn.Identity()
         self.scale_shift_table = nn.Parameter(torch.randn(6, hidden_size) / hidden_size ** 0.5)
 
     def t_mask_select(self, x_mask, x, masked_x, t, s):
@@ -177,7 +175,7 @@ class STDiT3Block(nn.Module):
             x_m_s = self.t_mask_select(x_mask, x_m_s, x_m_s_zero, number_frames, number_pixel_patches)
 
         # residual
-        x = x + self.drop_path(x_m_s)
+        x = x + x_m_s
 
         # cross attention
         x = x + self.cross_attn(x, y, mask)
@@ -198,7 +196,7 @@ class STDiT3Block(nn.Module):
             x_m_s = self.t_mask_select(x_mask, x_m_s, x_m_s_zero, number_frames, number_pixel_patches)
 
         # residual
-        x = x + self.drop_path(x_m_s)
+        x = x + x_m_s
 
         return x
 
@@ -259,9 +257,7 @@ class STDiT3Config(ConfigMixin):
         self.depth = 28
         self.num_heads = 16
         self.mlp_ratio = 4.0
-        self.class_dropout_prob = 0.1
         self.pred_sigma = True
-        self.drop_path = 0.0
         self.model_max_length = 300
         self.qk_norm = True
         self.enable_layernorm_kernel = False
@@ -295,7 +291,6 @@ class STDiT3(DiffusionModel):
         self.num_heads = config.num_heads
 
         # computation related
-        self.drop_path = config.drop_path
         self.enable_flash_attn = config.enable_flash_attn
         self.enable_layernorm_kernel = config.enable_layernorm_kernel
         self.enable_sequence_parallelism = config.enable_sequence_parallelism
@@ -417,22 +412,18 @@ class STDiT3(DiffusionModel):
         self.y_embedder = CaptionEmbedder(
             in_channels=config.caption_channels,
             hidden_size=config.hidden_size,
-            uncond_prob=config.class_dropout_prob,
             act_layer=approx_gelu,
             token_num=config.model_max_length,
         )
 
     def _init_blocks(self, config):
         # spatial blocks
-        drop_path = [x.item() for x in torch.linspace(0, self.drop_path, config.depth)]
-
         self.spatial_blocks = nn.ModuleList(
             [
                 STDiT3Block(
                     hidden_size=config.hidden_size,
                     num_heads=config.num_heads,
                     mlp_ratio=config.mlp_ratio,
-                    drop_path=drop_path[i],
                     qk_norm=config.qk_norm,
                     enable_flash_attn=config.enable_flash_attn,
                     enable_layernorm_kernel=config.enable_layernorm_kernel,
@@ -443,14 +434,12 @@ class STDiT3(DiffusionModel):
         )
 
         # temporal blocks
-        drop_path = [x.item() for x in torch.linspace(0, self.drop_path, config.depth)]
         self.temporal_blocks = nn.ModuleList(
             [
                 STDiT3Block(
                     hidden_size=config.hidden_size,
                     num_heads=config.num_heads,
                     mlp_ratio=config.mlp_ratio,
-                    drop_path=drop_path[i],
                     qk_norm=config.qk_norm,
                     enable_flash_attn=config.enable_flash_attn,
                     enable_layernorm_kernel=config.enable_layernorm_kernel,
@@ -507,7 +496,7 @@ class STDiT3(DiffusionModel):
         return (x_shape2_t, x_shape3_h, x_shape4_w)
 
     def _encode_text(self, y, mask=None):
-        y = self.y_embedder(y, False)  # [B, 1, N_token, C]
+        y = self.y_embedder(y)  # [B, 1, N_token, C]
         if mask is not None:
             if mask.shape[0] != y.shape[0]:
                 mask = mask.repeat(y.shape[0] // mask.shape[0], 1)
