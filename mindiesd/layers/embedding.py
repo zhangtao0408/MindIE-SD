@@ -224,14 +224,9 @@ class PositionEmbedding2D(nn.Module):
         inv_freq = 1.0 / (10000 ** (torch.arange(0, half_dim, 2).float() / half_dim))
         self.register_buffer("inv_freq", inv_freq, persistent=False)
 
-    def forward(
-            self,
-            x: torch.Tensor,
-            h: int,
-            w: int,
-            scale: Optional[float] = 1.0,
-            base_size: Optional[int] = None,
-    ) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, h: int, w: int, scale: Optional[float] = 1.0) -> torch.Tensor:
+        s_hw = h * w
+        base_size = round(s_hw ** 0.5)
         return self._get_cached_emb(x, h, w, scale, base_size)
 
     @functools.lru_cache(maxsize=512)

@@ -41,6 +41,53 @@ from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
 
 
+class STDiT3Config(ConfigMixin):
+    config_name = 'config.json'
+
+    def __init__(
+            self,
+            input_size=(None, None, None),
+            in_channels=4,
+            caption_channels=4096,
+            enable_flash_attn=True,
+            enable_sequence_parallelism=False,
+            use_cache=True,
+            cache_interval=2,
+            cache_start=3,
+            num_cache_layer=13,
+            cache_start_steps=5,
+    ):
+        super().__init__()
+
+        self.input_size = input_size
+        self.in_channels = in_channels
+        self.caption_channels = caption_channels
+        self.enable_flash_attn = enable_flash_attn
+        self.enable_sequence_parallelism = enable_sequence_parallelism
+
+        self.input_sq_size = 512
+        self.patch_size = (1, 2, 2)
+        self.hidden_size = 1152
+        self.depth = 28
+        self.num_heads = 16
+        self.mlp_ratio = 4.0
+        self.pred_sigma = True
+        self.model_max_length = 300
+        self.qk_norm = True
+        self.enable_layernorm_kernel = False
+        self.only_train_temporal = False
+        self.freeze_y_embedder = False
+        self.skip_y_embedder = False
+
+        self.use_cache = use_cache
+        self.cache_interval = cache_interval
+        self.cache_start = cache_start
+        self.num_cache_layer = num_cache_layer
+        self.cache_start_steps = cache_start_steps
+
+        super().__init__()
+
+
 class T2IFinalLayer(nn.Module):
     """
     The final layer of PixArt.
@@ -119,7 +166,7 @@ class STDiT3Block(nn.Module):
 
         self.mlp = Mlp(
             features_in=hidden_size, features_hidden=int(hidden_size * mlp_ratio), act_layer=approx_gelu)
-        self.scale_shift_table = nn.Parameter(torch.randn(6, hidden_size) / hidden_size ** 0.5)
+        self.scale_shift_table = nn.Parameter(torch.zeros(6, hidden_size) / hidden_size ** 0.5)
 
     def t_mask_select(self, x_mask, x, masked_x, t, s):
         # x: [B, (T, S), C], mased_x: [B, (T, S), C], x_mask: [B, T]
@@ -140,6 +187,7 @@ class STDiT3Block(nn.Module):
         shift_msa, scale_msa, gate_msa, shift_mlp, scale_mlp, gate_mlp = (
                 self.scale_shift_table[None] + t.reshape(x_shape0_b, 6, -1)
         ).chunk(6, dim=1)
+
         if x_mask is not None:
             shift_msa_zero, scale_msa_zero, gate_msa_zero, shift_mlp_zero, scale_mlp_zero, gate_mlp_zero = (
                     self.scale_shift_table[None] + t0.reshape(x_shape0_b, 6, -1)
@@ -227,53 +275,6 @@ class STDiT3Block(nn.Module):
         return x, new_s, new_t
 
 
-class STDiT3Config(ConfigMixin):
-    config_name = 'config.json'
-
-    def __init__(
-            self,
-            input_size=(None, None, None),
-            in_channels=4,
-            caption_channels=4096,
-            enable_flash_attn=True,
-            enable_sequence_parallelism=False,
-            use_cache=True,
-            cache_interval=2,
-            cache_start=3,
-            num_cache_layer=13,
-            cache_start_steps=5,
-    ):
-        super().__init__()
-
-        self.input_size = input_size
-        self.in_channels = in_channels
-        self.caption_channels = caption_channels
-        self.enable_flash_attn = enable_flash_attn
-        self.enable_sequence_parallelism = enable_sequence_parallelism
-
-        self.input_sq_size = 512
-        self.patch_size = (1, 2, 2)
-        self.hidden_size = 1152
-        self.depth = 28
-        self.num_heads = 16
-        self.mlp_ratio = 4.0
-        self.pred_sigma = True
-        self.model_max_length = 300
-        self.qk_norm = True
-        self.enable_layernorm_kernel = False
-        self.only_train_temporal = False
-        self.freeze_y_embedder = False
-        self.skip_y_embedder = False
-
-        self.use_cache = use_cache
-        self.cache_interval = cache_interval
-        self.cache_start = cache_start
-        self.num_cache_layer = num_cache_layer
-        self.cache_start_steps = cache_start_steps
-
-        super().__init__()
-
-
 class STDiT3(DiffusionModel):
     config_class = STDiT3Config
     weigths_name = 'model.pth'
@@ -331,39 +332,24 @@ class STDiT3(DiffusionModel):
         timestep = timestep.to(dtype)
         y = y.to(dtype)
 
-        # === get pos embed ===
+        # get shape
         _, _, tx, hx, wx = x.size()
         x_shape0_t, x_shape1_h, x_shape2_w = self._get_dynamic_size(x)
         s_hw = x_shape1_h * x_shape2_w
-        base_size = round(s_hw ** 0.5)
         resolution_sq = (height[0].item() * width[0].item()) ** 0.5
         scale = resolution_sq / self.input_sq_size
-        pos_emb = self.pos_embed(x, x_shape1_h, x_shape2_w, scale=scale, base_size=base_size)
+
+        # === get pos embed ===
+        pos_emb = self.pos_embed(x, x_shape1_h, x_shape2_w, scale)
 
         # === get timestep embed ===
-        t = self.t_embedder(timestep, dtype=x.dtype)  # [B, C]
-        fps = self.fps_embedder(fps.unsqueeze(1), x_shape0_b)
-        t = t + fps
-        t_mlp = self.t_block(t)
-        t0 = t0_mlp = None
-        if x_mask is not None:
-            t0_timestep = torch.zeros_like(timestep)
-            t0 = self.t_embedder(t0_timestep, dtype=x.dtype)
-            t0 = t0 + fps
-            t0_mlp = self.t_block(t0)
+        t, t_mlp, t0, t0_mlp = self._get_t_embed(x, timestep, fps, x_mask)
 
         # === get y embed ===
-        if self.config.skip_y_embedder:
-            y_lens = mask
-            if isinstance(y_lens, torch.Tensor):
-                y_lens = y_lens.long().tolist()
-        else:
-            y, y_lens = self._encode_text(y, mask)
+        y, y_lens = self._get_y_embed(y, mask)
 
         # === get x embed ===
-        x = self.x_embedder(x)  # [B, N, C]
-        x = rearrange(x, "B (T S) C -> B T S C", t=x_shape0_t, s=s_hw)
-        x = x + pos_emb
+        x = self._get_x_embed(x, pos_emb, x_shape0_t, s_hw)
 
         # === if dsp parallel, split x across T ===
         if self.enable_sequence_parallelism:
@@ -494,6 +480,35 @@ class STDiT3(DiffusionModel):
         x_shape3_h = x_shape3_h // self.patch_size[1]
         x_shape4_w = x_shape4_w // self.patch_size[2]
         return (x_shape2_t, x_shape3_h, x_shape4_w)
+
+    def _get_t_embed(self, x, timestep, fps, x_mask):
+        x_shape0_b = x.size(0)
+        t = self.t_embedder(timestep, dtype=x.dtype)  # [B, C]
+        fps = self.fps_embedder(fps.unsqueeze(1), x_shape0_b)
+        t = t + fps
+        t_mlp = self.t_block(t)
+        t0 = t0_mlp = None
+        if x_mask is not None:
+            t0_timestep = torch.zeros_like(timestep)
+            t0 = self.t_embedder(t0_timestep, dtype=x.dtype)
+            t0 = t0 + fps
+            t0_mlp = self.t_block(t0)
+        return t, t_mlp, t0, t0_mlp
+
+    def _get_x_embed(self, x, pos_emb, t, s):
+        x = self.x_embedder(x)  # [B, N, C]
+        x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
+        x = x + pos_emb
+        return x
+
+    def _get_y_embed(self, y, mask):
+        if self.config.skip_y_embedder:
+            y_lens = mask
+            if isinstance(y_lens, torch.Tensor):
+                y_lens = y_lens.long().tolist()
+        else:
+            y, y_lens = self._encode_text(y, mask)
+        return y, y_lens
 
     def _encode_text(self, y, mask=None):
         y = self.y_embedder(y)  # [B, 1, N_token, C]

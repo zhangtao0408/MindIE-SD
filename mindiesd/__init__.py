@@ -15,8 +15,25 @@
 # limitations under the License.
 
 
+__all__ = [
+    'ConfigMixin',
+    'DiffusionModel',
+    'OpenSoraPipeline',
+    'DiffusionScheduler',
+    'RFlowScheduler',
+    'STDiT3', 'STDiT3Config',
+    'VideoAutoencoder', 'VideoAutoencoderConfig',
+    'OpenSoraPipeline12',
+    'compile_pipe',
+]
+
+from .config_utils import ConfigMixin
+from .models.model_utils import DiffusionModel
+from .pipeline.pipeline_utils import OpenSoraPipeline
+from .schedulers.scheduler_utils import DiffusionScheduler
+
 from .schedulers.rectified_flow import RFlowScheduler
-from .models.stdit3 import STDiT3
-from .models.vae import VideoAutoencoder
+from .models.stdit3 import STDiT3, STDiT3Config
+from .models.vae import VideoAutoencoder, VideoAutoencoderConfig
 from .pipeline.open_sora_pipeline import OpenSoraPipeline12
 from .pipeline.compile_pipe import compile_pipe
