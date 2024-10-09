@@ -33,7 +33,11 @@ class AdaLayerNorm(nn.Module):
         self.eps = eps
 
     def forward(self, x, shift, scale):
-        return F.layer_norm(x, normalized_shape=[self.hidden_size], weight=scale, bias=shift, eps=self.eps)
+        if is_npu_available():
+            return torch_npu.npu_layer_norm_eval(
+                x, normalized_shape=[self.hidden_size], weight=scale, bias=shift, eps=self.eps)
+        else:
+            return F.layer_norm(x, normalized_shape=[self.hidden_size], weight=scale, bias=shift, eps=self.eps)
 
 
 class LlamaRMSNorm(nn.Module):
@@ -68,7 +72,7 @@ class GroupNorm3dAdapter(nn.Module):
         if group_norm.affine:
             self.module.weight = group_norm.weight
             self.module.bias = group_norm.bias
-    
+
     def forward(self, x):
         return self.module(x)
 
@@ -77,26 +81,36 @@ class PatchGroupNorm3d(nn.Module):
     def __init__(self, num_groups: int, num_channels: int, eps: float = 1e-5, affine: bool = True,
                  device=None, dtype=None) -> None:
         super().__init__()
-        factory_kwargs = {'device': device, 'dtype': dtype}
+        self.factory_kwargs = {'device': device, 'dtype': dtype}
         if num_channels % num_groups != 0:
             raise ValueError('num_channels must be divisible by num_groups')
+        self.init_paramsters(num_groups, num_channels, eps, affine)
+        if self.affine:
+            self.init_weight_bias()
+        else:
+            self.register_parameter()
+
+        self.reset_parameters()
+
+    def init_paramsters(self, num_groups, num_channels, eps, affine):
         self.num_groups = num_groups
         self.num_channels = num_channels
         self.eps = eps
         self.affine = affine
-        if self.affine:
-            self.weight = Parameter(torch.empty(num_channels, **factory_kwargs))
-            self.bias = Parameter(torch.empty(num_channels, **factory_kwargs))
-        else:
-            self.register_parameter('weight', None)
-            self.register_parameter('bias', None)
-        self.reset_parameters()
+
+    def init_weight_bias(self):
+        self.weight = Parameter(torch.empty(self.num_channels, self.factory_kwargs))
+        self.bias = Parameter(torch.empty(self.num_channels, self.factory_kwargs))
+
+    def register_parameter(self):
+        self.register_parameter('weight', None)
+        self.register_parameter('bias', None)
 
     def reset_parameters(self) -> None:
         if self.affine:
             init.ones_(self.weight)
             init.zeros_(self.bias)
-    
+
     def forward(self, x: Tensor) -> Tensor:
         rank = dist.get_rank()
         width = torch.tensor(x.shape[-1], dtype=torch.int64, device=x.device) - 1

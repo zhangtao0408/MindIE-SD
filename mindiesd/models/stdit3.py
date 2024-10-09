@@ -19,7 +19,6 @@ import numpy as np
 import torch
 import torch.nn as nn
 
-from transformers import PretrainedConfig, PreTrainedModel
 from mindiesd.layers.utils import rearrange
 
 from mindiesd.layers.attention import Attention, MultiHeadCrossAttention
@@ -38,8 +37,55 @@ from mindiesd.models.comm import (
     split_sequence,
     gather_sequence,
 )
-from ..config_utils import ConfigMixin
-from .model_utils import DiffusionModel
+from mindiesd.models.model_utils import DiffusionModel
+from mindiesd.config_utils import ConfigMixin
+
+
+class STDiT3Config(ConfigMixin):
+    config_name = 'config.json'
+
+    def __init__(
+            self,
+            input_size=(None, None, None),
+            in_channels=4,
+            caption_channels=4096,
+            enable_flash_attn=True,
+            enable_sequence_parallelism=False,
+            use_cache=True,
+            cache_interval=2,
+            cache_start=3,
+            num_cache_layer=13,
+            cache_start_steps=5,
+    ):
+        super().__init__()
+
+        self.input_size = input_size
+        self.in_channels = in_channels
+        self.caption_channels = caption_channels
+        self.enable_flash_attn = enable_flash_attn
+        self.enable_sequence_parallelism = enable_sequence_parallelism
+
+        self.input_sq_size = 512
+        self.patch_size = (1, 2, 2)
+        self.hidden_size = 1152
+        self.depth = 28
+        self.num_heads = 16
+        self.mlp_ratio = 4.0
+        self.pred_sigma = True
+        self.model_max_length = 300
+        self.qk_norm = True
+        self.enable_layernorm_kernel = False
+        self.only_train_temporal = False
+        self.freeze_y_embedder = False
+        self.skip_y_embedder = False
+
+        self.use_cache = use_cache
+        self.cache_interval = cache_interval
+        self.cache_start = cache_start
+        self.num_cache_layer = num_cache_layer
+        self.cache_start_steps = cache_start_steps
+
+        super().__init__()
 
 
 class T2IFinalLayer(nn.Module):
@@ -89,7 +135,6 @@ class STDiT3Block(nn.Module):
             hidden_size,
             num_heads,
             mlp_ratio=4.0,
-            drop_path=0.0,
             rope=None,
             qk_norm=False,
             temporal=False,
@@ -121,8 +166,7 @@ class STDiT3Block(nn.Module):
 
         self.mlp = Mlp(
             features_in=hidden_size, features_hidden=int(hidden_size * mlp_ratio), act_layer=approx_gelu)
-        self.drop_path = nn.Identity()
-        self.scale_shift_table = nn.Parameter(torch.randn(6, hidden_size) / hidden_size ** 0.5)
+        self.scale_shift_table = nn.Parameter(torch.zeros(6, hidden_size) / hidden_size ** 0.5)
 
     def t_mask_select(self, x_mask, x, masked_x, t, s):
         # x: [B, (T, S), C], mased_x: [B, (T, S), C], x_mask: [B, T]
@@ -131,18 +175,19 @@ class STDiT3Block(nn.Module):
         x = torch.where(x_mask[:, :, None, None], x, masked_x)
         x = rearrange(x, "B T S C -> B (T S) C")
         return x
-    
-    # (mask) text mask  (x_mask) temporal mask (t0) t with timestamp=0 
+
+    # (mask) text mask  (x_mask) temporal mask (t0) t with timestep=0
     # (number_pixel_patches) number of pixel patches
     def forward(
             self, x, y, t, mask=None, x_mask=None, t0=None, number_frames=None, number_pixel_patches=None
-        ):
+    ):
         # prepare modulate parameters
         x_shape0_b, x_shape1_n, x_shape2_c = x.shape
 
         shift_msa, scale_msa, gate_msa, shift_mlp, scale_mlp, gate_mlp = (
                 self.scale_shift_table[None] + t.reshape(x_shape0_b, 6, -1)
         ).chunk(6, dim=1)
+
         if x_mask is not None:
             shift_msa_zero, scale_msa_zero, gate_msa_zero, shift_mlp_zero, scale_mlp_zero, gate_mlp_zero = (
                     self.scale_shift_table[None] + t0.reshape(x_shape0_b, 6, -1)
@@ -178,7 +223,7 @@ class STDiT3Block(nn.Module):
             x_m_s = self.t_mask_select(x_mask, x_m_s, x_m_s_zero, number_frames, number_pixel_patches)
 
         # residual
-        x = x + self.drop_path(x_m_s)
+        x = x + x_m_s
 
         # cross attention
         x = x + self.cross_attn(x, y, mask)
@@ -199,7 +244,7 @@ class STDiT3Block(nn.Module):
             x_m_s = self.t_mask_select(x_mask, x_m_s, x_m_s_zero, number_frames, number_pixel_patches)
 
         # residual
-        x = x + self.drop_path(x_m_s)
+        x = x + x_m_s
 
         return x
 
@@ -230,71 +275,10 @@ class STDiT3Block(nn.Module):
         return x, new_s, new_t
 
 
-class STDiT3Config(ConfigMixin):
-    config_name = 'config.json'
-
-    def __init__(
-            self,
-            input_size=(None, None, None),
-            input_sq_size=512,
-            in_channels=4,
-            caption_channels=4096,
-            patch_size=(1, 2, 2),
-            hidden_size=1152,
-            depth=28,
-            num_heads=16,
-            mlp_ratio=4.0,
-            class_dropout_prob=0.1,
-            pred_sigma=True,
-            drop_path=0.0,
-            model_max_length=300,
-            qk_norm=True,
-            enable_flash_attn=True,
-            enable_layernorm_kernel=False,
-            enable_sequence_parallelism=False,
-            only_train_temporal=False,
-            freeze_y_embedder=False,
-            skip_y_embedder=False,
-            use_cache=True,
-            cache_interval=2,
-            cache_start=3,
-            num_cache_layer=13,
-            cache_start_steps=5,
-            **kwargs,
-    ):
-        super().__init__()
-        self.input_size = input_size
-        self.input_sq_size = input_sq_size
-        self.in_channels = in_channels
-        self.patch_size = patch_size
-        self.hidden_size = hidden_size
-        self.depth = depth
-        self.num_heads = num_heads
-        self.mlp_ratio = mlp_ratio
-        self.class_dropout_prob = class_dropout_prob
-        self.pred_sigma = pred_sigma
-        self.drop_path = drop_path
-        self.caption_channels = caption_channels
-        self.model_max_length = model_max_length
-        self.qk_norm = qk_norm
-        self.enable_flash_attn = enable_flash_attn
-        self.enable_layernorm_kernel = enable_layernorm_kernel
-        self.enable_sequence_parallelism = enable_sequence_parallelism
-        self.only_train_temporal = only_train_temporal
-        self.freeze_y_embedder = freeze_y_embedder
-        self.skip_y_embedder = skip_y_embedder
-
-        self.use_cache = use_cache
-        self.cache_interval = cache_interval
-        self.cache_start = cache_start
-        self.num_cache_layer = num_cache_layer
-        self.cache_start_steps = cache_start_steps
-
-
 class STDiT3(DiffusionModel):
     config_class = STDiT3Config
     weigths_name = 'model.pth'
-    
+
     def __init__(self, config):
         super().__init__(config)
         self.pred_sigma = config.pred_sigma
@@ -308,7 +292,6 @@ class STDiT3(DiffusionModel):
         self.num_heads = config.num_heads
 
         # computation related
-        self.drop_path = config.drop_path
         self.enable_flash_attn = config.enable_flash_attn
         self.enable_layernorm_kernel = config.enable_layernorm_kernel
         self.enable_sequence_parallelism = config.enable_sequence_parallelism
@@ -320,14 +303,14 @@ class STDiT3(DiffusionModel):
         self.rope = RotaryEmbedding(dim=self.hidden_size // self.num_heads)
 
         # embedding
-        self.init_embedding(config)
+        self._init_embedding(config)
 
-        self.init_blocks(config)
+        self._init_blocks(config)
 
         # final layer
         self.final_layer = T2IFinalLayer(config.hidden_size, np.prod(self.patch_size), self.out_channels)
 
-        self.initialize_weights()
+        self._initialize_weights()
         if config.only_train_temporal:
             for param in self.parameters():
                 param.requires_grad = False
@@ -339,9 +322,72 @@ class STDiT3(DiffusionModel):
             for param in self.y_embedder.parameters():
                 param.requires_grad = False
 
-        self.init_cache(config)
+        self._init_cache(config)
 
-    def init_embedding(self, config):
+    def forward(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0, **kwargs):
+
+        dtype = self.x_embedder.proj.weight.dtype
+        x_shape0_b = x.size(0)
+        x = x.to(dtype)
+        timestep = timestep.to(dtype)
+        y = y.to(dtype)
+
+        # get shape
+        _, _, tx, hx, wx = x.size()
+        x_shape0_t, x_shape1_h, x_shape2_w = self._get_dynamic_size(x)
+        s_hw = x_shape1_h * x_shape2_w
+        resolution_sq = (height[0].item() * width[0].item()) ** 0.5
+        scale = resolution_sq / self.input_sq_size
+
+        # === get pos embed ===
+        pos_emb = self.pos_embed(x, x_shape1_h, x_shape2_w, scale)
+
+        # === get timestep embed ===
+        t, t_mlp, t0, t0_mlp = self._get_t_embed(x, timestep, fps, x_mask)
+
+        # === get y embed ===
+        y, y_lens = self._get_y_embed(y, mask)
+
+        # === get x embed ===
+        x = self._get_x_embed(x, pos_emb, x_shape0_t, s_hw)
+
+        # === if dsp parallel, split x across T ===
+        if self.enable_sequence_parallelism:
+            set_temporal_pad(x_shape0_t)
+            set_spatial_pad(s_hw)
+            x = split_sequence(
+                x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
+            )
+            x_shape0_t = x.shape[1]
+            x_mask_org = x_mask
+            if x_mask is not None:
+                x_mask = split_sequence(
+                    x_mask, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
+                )
+
+        x = rearrange(x, "B T S C -> B (T S) C", t=x_shape0_t, s=s_hw)
+
+        x = self._forward_blocks(x, y, x_mask, x_shape0_t, s_hw, y_lens, t_mlp, t0_mlp, t_idx)
+
+        # === if dsp parallel, gather x across T ===
+        if self.enable_sequence_parallelism:
+            x = rearrange(x, "B (T S) C -> B T S C", t=x_shape0_t, s=s_hw)
+            x = gather_sequence(
+                x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
+            )
+            x_shape0_t, s_hw = x.shape[1], x.shape[2]
+            x = rearrange(x, "B T S C -> B (T S) C", t=x_shape0_t, s=s_hw)
+            x_mask = x_mask_org
+
+        # === final layer ===
+        x = self.final_layer(x, t, x_mask, t0, (x_shape0_t, s_hw))
+        x = self._unpatchify(x, x_shape0_t, x_shape1_h, x_shape2_w, (tx, hx, wx))
+
+        # cast to float32 for better accuracy
+        x = x.to(torch.float32)
+        return x
+
+    def _init_embedding(self, config):
         self.x_embedder = PatchEmbed3D(config.patch_size, config.in_channels, config.hidden_size)
         self.t_embedder = TimestepEmbedder(config.hidden_size)
         self.fps_embedder = SizeEmbedder(self.hidden_size)
@@ -352,22 +398,18 @@ class STDiT3(DiffusionModel):
         self.y_embedder = CaptionEmbedder(
             in_channels=config.caption_channels,
             hidden_size=config.hidden_size,
-            uncond_prob=config.class_dropout_prob,
             act_layer=approx_gelu,
             token_num=config.model_max_length,
         )
 
-    def init_blocks(self, config):
+    def _init_blocks(self, config):
         # spatial blocks
-        drop_path = [x.item() for x in torch.linspace(0, self.drop_path, config.depth)]
-
         self.spatial_blocks = nn.ModuleList(
             [
                 STDiT3Block(
                     hidden_size=config.hidden_size,
                     num_heads=config.num_heads,
                     mlp_ratio=config.mlp_ratio,
-                    drop_path=drop_path[i],
                     qk_norm=config.qk_norm,
                     enable_flash_attn=config.enable_flash_attn,
                     enable_layernorm_kernel=config.enable_layernorm_kernel,
@@ -378,19 +420,16 @@ class STDiT3(DiffusionModel):
         )
 
         # temporal blocks
-        drop_path = [x.item() for x in torch.linspace(0, self.drop_path, config.depth)]
         self.temporal_blocks = nn.ModuleList(
             [
                 STDiT3Block(
                     hidden_size=config.hidden_size,
                     num_heads=config.num_heads,
                     mlp_ratio=config.mlp_ratio,
-                    drop_path=drop_path[i],
                     qk_norm=config.qk_norm,
                     enable_flash_attn=config.enable_flash_attn,
                     enable_layernorm_kernel=config.enable_layernorm_kernel,
                     enable_sequence_parallelism=config.enable_sequence_parallelism,
-                    # temporal
                     temporal=True,
                     rope=self.rope.rotate_queries_or_keys,
                 )
@@ -398,7 +437,7 @@ class STDiT3(DiffusionModel):
             ]
         )
 
-    def init_cache(self, config):
+    def _init_cache(self, config):
         self.use_cache = config.use_cache
         self.cache_interval = config.cache_interval
         self.cache_start = config.cache_start
@@ -407,7 +446,7 @@ class STDiT3(DiffusionModel):
 
         self.delta_cache = None
 
-    def initialize_weights(self):
+    def _initialize_weights(self):
         # Initialize transformer layers:
         def _basic_init(module):
             if isinstance(module, nn.Linear):
@@ -429,7 +468,7 @@ class STDiT3(DiffusionModel):
             nn.init.constant_(block.cross_attn.proj.weight, 0)
             nn.init.constant_(block.mlp.fc2.weight, 0)
 
-    def get_dynamic_size(self, x):
+    def _get_dynamic_size(self, x):
         _, _, x_shape2_t, x_shape3_h, x_shape4_w = x.size()
         if x_shape2_t % self.patch_size[0] != 0:
             x_shape2_t += self.patch_size[0] - x_shape2_t % self.patch_size[0]
@@ -442,8 +481,37 @@ class STDiT3(DiffusionModel):
         x_shape4_w = x_shape4_w // self.patch_size[2]
         return (x_shape2_t, x_shape3_h, x_shape4_w)
 
-    def encode_text(self, y, mask=None):
-        y = self.y_embedder(y, False)  # [B, 1, N_token, C]
+    def _get_t_embed(self, x, timestep, fps, x_mask):
+        x_shape0_b = x.size(0)
+        t = self.t_embedder(timestep, dtype=x.dtype)  # [B, C]
+        fps = self.fps_embedder(fps.unsqueeze(1), x_shape0_b)
+        t = t + fps
+        t_mlp = self.t_block(t)
+        t0 = t0_mlp = None
+        if x_mask is not None:
+            t0_timestep = torch.zeros_like(timestep)
+            t0 = self.t_embedder(t0_timestep, dtype=x.dtype)
+            t0 = t0 + fps
+            t0_mlp = self.t_block(t0)
+        return t, t_mlp, t0, t0_mlp
+
+    def _get_x_embed(self, x, pos_emb, t, s):
+        x = self.x_embedder(x)  # [B, N, C]
+        x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
+        x = x + pos_emb
+        return x
+
+    def _get_y_embed(self, y, mask):
+        if self.config.skip_y_embedder:
+            y_lens = mask
+            if isinstance(y_lens, torch.Tensor):
+                y_lens = y_lens.long().tolist()
+        else:
+            y, y_lens = self._encode_text(y, mask)
+        return y, y_lens
+
+    def _encode_text(self, y, mask=None):
+        y = self.y_embedder(y)  # [B, 1, N_token, C]
         if mask is not None:
             if mask.shape[0] != y.shape[0]:
                 mask = mask.repeat(y.shape[0] // mask.shape[0], 1)
@@ -455,86 +523,8 @@ class STDiT3(DiffusionModel):
             y = y.squeeze(1).view(1, -1, self.hidden_size)
         return y, y_lens
 
-    def forward(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0, **kwargs):
-
-        dtype = self.x_embedder.proj.weight.dtype
-        x_shape0_b = x.size(0)
-        x = x.to(dtype)
-        timestep = timestep.to(dtype)
-        y = y.to(dtype)
-
-        # === get pos embed ===
-        _, _, tx, hx, wx = x.size()
-        x_shape0_t, x_shape1_h, x_shape2_w = self.get_dynamic_size(x)
-        s_hw = x_shape1_h * x_shape2_w
-        base_size = round(s_hw ** 0.5)
-        resolution_sq = (height[0].item() * width[0].item()) ** 0.5
-        scale = resolution_sq / self.input_sq_size
-        pos_emb = self.pos_embed(x, x_shape1_h, x_shape2_w, scale=scale, base_size=base_size)
-
-        # === get timestep embed ===
-        t = self.t_embedder(timestep, dtype=x.dtype)  # [B, C]
-        fps = self.fps_embedder(fps.unsqueeze(1), x_shape0_b)
-        t = t + fps
-        t_mlp = self.t_block(t)
-        t0 = t0_mlp = None
-        if x_mask is not None:
-            t0_timestep = torch.zeros_like(timestep)
-            t0 = self.t_embedder(t0_timestep, dtype=x.dtype)
-            t0 = t0 + fps
-            t0_mlp = self.t_block(t0)
-
-        # === get y embed ===
-        if self.config.skip_y_embedder:
-            y_lens = mask
-            if isinstance(y_lens, torch.Tensor):
-                y_lens = y_lens.long().tolist()
-        else:
-            y, y_lens = self.encode_text(y, mask)
-
-        # === get x embed ===
-        x = self.x_embedder(x)  # [B, N, C]
-        x = rearrange(x, "B (T S) C -> B T S C", t=x_shape0_t, s=s_hw)
-        x = x + pos_emb
-
-        # === if dsp parallel, split x across T ===
-        if self.enable_sequence_parallelism:
-            set_temporal_pad(x_shape0_t)
-            set_spatial_pad(s_hw)
-            x = split_sequence(
-                x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
-            )
-            x_shape0_t = x.shape[1]
-            x_mask_org = x_mask
-            if x_mask is not None:
-                x_mask = split_sequence(
-                    x_mask, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
-                )
-
-        x = rearrange(x, "B T S C -> B (T S) C", t=x_shape0_t, s=s_hw)
-
-        x = self.forward_blocks(x, y, x_mask, x_shape0_t, s_hw, y_lens, t_mlp, t0_mlp, t_idx)
-
-        # === if dsp parallel, gather x across T ===
-        if self.enable_sequence_parallelism:
-            x = rearrange(x, "B (T S) C -> B T S C", t=x_shape0_t, s=s_hw)
-            x = gather_sequence(
-                x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
-            )
-            x_shape0_t, s_hw = x.shape[1], x.shape[2]
-            x = rearrange(x, "B T S C -> B (T S) C", t=x_shape0_t, s=s_hw)
-            x_mask = x_mask_org
-
-        # === final layer ===
-        x = self.final_layer(x, t, x_mask, t0, (x_shape0_t, s_hw))
-        x = self.unpatchify(x, x_shape0_t, x_shape1_h, x_shape2_w, (tx, hx, wx))
-
-        # cast to float32 for better accuracy
-        x = x.to(torch.float32)
-        return x
-
     # forward blocks in range [start_idx, end_idx), then return input and output
-    def forward_blocks_range(self, x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp, start_idx, end_idx):
+    def _forward_blocks_range(self, x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp, start_idx, end_idx):
         for spatial_block, temporal_block in zip(self.spatial_blocks[start_idx: end_idx],
                                                  self.temporal_blocks[start_idx: end_idx]):
             x = spatial_block(x, y, t_mlp, y_lens, x_mask, t0_mlp, t, s)
@@ -542,7 +532,7 @@ class STDiT3(DiffusionModel):
 
         return x
 
-    def forward_blocks(self, x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp, t_idx):
+    def _forward_blocks(self, x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp, t_idx):
         if t_idx < self.cache_start_steps:
             self.use_cache = False
         else:
@@ -550,27 +540,27 @@ class STDiT3(DiffusionModel):
 
         num_blocks = len(self.spatial_blocks)
         if not self.use_cache:
-            x = self.forward_blocks_range(x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp,
-                                          0, num_blocks)
+            x = self._forward_blocks_range(x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp,
+                                           0, num_blocks)
         else:
             # infer [0, cache_start)
-            x = self.forward_blocks_range(x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp,
-                                          0, self.cache_start)
+            x = self._forward_blocks_range(x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp,
+                                           0, self.cache_start)
             # infer [cache_start, cache_end)
             cache_end = np.minimum(self.cache_start + self.num_cache_layer, num_blocks)
             x_before_cache = x.clone()
             if t_idx % self.cache_interval == (self.cache_start_steps % 2):
-                x = self.forward_blocks_range(x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp,
-                                              self.cache_start, cache_end)
+                x = self._forward_blocks_range(x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp,
+                                               self.cache_start, cache_end)
                 self.delta_cache = x - x_before_cache
             else:
                 x = x_before_cache + self.delta_cache
             # infer [cache_end, num_blocks)
-            x = self.forward_blocks_range(x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp,
-                                          cache_end, num_blocks)
+            x = self._forward_blocks_range(x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp,
+                                           cache_end, num_blocks)
         return x
 
-    def unpatchify(self, x, n_t, n_h, n_w, shape_org):
+    def _unpatchify(self, x, n_t, n_h, n_w, shape_org):
         """
         Args:
             x (torch.Tensor): of shape [B, N, C]
@@ -589,9 +579,3 @@ class STDiT3(DiffusionModel):
         # unpad
         x = x[:, :, :r_t, :r_h, :r_w]
         return x
-
-
-def stdit3_xl_2(from_pretrained=None, **kwargs): 
-    config = STDiT3Config(**kwargs)
-    model = STDiT3.from_pretrained(from_pretrained, use_safetensors=True, config=config)
-    return model

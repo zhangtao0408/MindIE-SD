@@ -1,0 +1,139 @@
+#!/usr/bin/env python
+# coding=utf-8
+# Copyright 2024 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+
+import os
+import inspect
+import logging
+import importlib
+import torch
+from tqdm import tqdm
+
+from ..config_utils import ConfigMixin
+
+PIPELINE_CONFIG_NAME = "model_index.json"
+OPEN_SORA_DEFAULT_VIDEO_FRAME = 32
+OPEN_SORA_DEFAULT_IMAGE_SIZE = (720, 1280)
+OPEN_SORA_DEFAULT_FPS = 8
+ENABLE_SEQUENCE_PARALLELISM_DEFAULT_VALUE = False
+
+VAE = 'vae'
+TEXT_ENCODER = 'text_encoder'
+TOKENIZER = 'tokenizer'
+TRANSFORMER = 'transformer'
+SCHEDULER = 'scheduler'
+NUM_FRAMES = 'num_frames'
+IMAGE_SIZE = 'image_size'
+ENABLE_SEQUENCE_PARALLELISM = 'enable_sequence_parallelism'
+FPS = 'fps'
+DTYPE = 'dtype'
+logger = logging.getLogger(__name__)  # init python log
+
+
+class OpenSoraPipeline(ConfigMixin):
+    config_name = PIPELINE_CONFIG_NAME
+
+    def __init__(self):
+        super().__init__()
+
+    @classmethod
+    def from_pretrained(cls, model_path, **kwargs):
+
+        initializers = {
+            TEXT_ENCODER: init_text_encoder,
+            SCHEDULER: init_scheduler,
+            VAE: init_vae,
+            TOKENIZER: init_default
+        }
+
+        num_frames = kwargs.pop(NUM_FRAMES, OPEN_SORA_DEFAULT_VIDEO_FRAME)
+        image_size = kwargs.pop(IMAGE_SIZE, OPEN_SORA_DEFAULT_IMAGE_SIZE)
+        fps = kwargs.pop(FPS, OPEN_SORA_DEFAULT_FPS)
+        enable_sequence_parallelism = kwargs.pop(ENABLE_SEQUENCE_PARALLELISM,
+                                                 ENABLE_SEQUENCE_PARALLELISM_DEFAULT_VALUE)
+
+        real_path = os.path.abspath(model_path)
+        if not (os.path.exists(real_path) and os.path.isdir(real_path)):
+            raise ValueError("model path is invalid!")
+
+        init_dict, config_dict = cls.load_config(real_path, **kwargs)
+
+        init_list = [VAE, TEXT_ENCODER, TOKENIZER, TRANSFORMER, SCHEDULER]
+        pipe_init_dict = {}
+
+        all_parameters = inspect.signature(cls.__init__).parameters
+
+        required_param = {k: v for k, v in all_parameters.items() if v.default == inspect.Parameter.empty}
+        expected_modules = set(required_param.keys()) - {"self"}
+        # init the module from kwargs
+        passed_module = {k: kwargs.pop(k) for k in expected_modules if k in kwargs}
+
+        for key in tqdm(init_list, desc="Loading open-sora-pipeline compenents"):
+            if key not in init_dict:
+                raise ValueError(f"Get {key} from init config failed!")
+            if key in passed_module:
+                pipe_init_dict[key] = passed_module.pop(key)
+            else:
+                modules, cls_name = init_dict[key]
+                library = importlib.import_module(modules)
+                class_obj = getattr(library, cls_name)
+                sub_folder = os.path.join(real_path, key)
+
+                if key == TRANSFORMER:
+                    if pipe_init_dict.get(VAE) is None:
+                        raise ValueError("Cannot get module 'vae' in init list!")
+                    if not hasattr(pipe_init_dict.get(VAE), 'get_latent_size'):
+                        raise ValueError("Vae has no attribute 'get_latent_size'!")
+                    latent_size = pipe_init_dict.get(VAE).get_latent_size((num_frames, *image_size))
+
+                    in_channels = pipe_init_dict.get(VAE).out_channels
+
+                    if pipe_init_dict.get(TEXT_ENCODER) is None:
+                        raise ValueError("Cannot get module 'text_encoder' in init list!")
+                    caption_channels = pipe_init_dict.get(TEXT_ENCODER).config.d_model
+                    pipe_init_dict[key] = class_obj.from_pretrained(sub_folder,
+                        input_size=latent_size, in_channels=in_channels,
+                        caption_channels=caption_channels,
+                        enable_sequence_parallelism=enable_sequence_parallelism,
+                        **kwargs)
+                else:
+                    initializer = initializers.get(key, init_default)
+                    pipe_init_dict[key] = initializer(class_obj, sub_folder, pipe_init_dict, kwargs)
+
+            pipe_init_dict[NUM_FRAMES] = num_frames
+            pipe_init_dict[IMAGE_SIZE] = image_size
+            pipe_init_dict[FPS] = fps
+            pipe_init_dict[DTYPE] = kwargs.get(DTYPE, torch.bfloat16)  # dtype: 类型
+
+        return cls(**pipe_init_dict)
+
+
+def init_text_encoder(class_obj, sub_folder, pipe_init_dict, kwargs):
+    return class_obj.from_pretrained(sub_folder)
+
+
+def init_scheduler(class_obj, sub_folder, pipe_init_dict, kwargs):
+    return class_obj.from_config(sub_folder)
+
+
+def init_vae(class_obj, sub_folder, pipe_init_dict, kwargs):
+    vae = class_obj.from_pretrained(sub_folder, from_pretrained=sub_folder, set_patch_parallel=False, **kwargs)
+    vae.to(kwargs.get(DTYPE))
+    return vae
+
+
+def init_default(class_obj, sub_folder, pipe_init_dict, kwargs):
+    return class_obj.from_pretrained(sub_folder, **kwargs)

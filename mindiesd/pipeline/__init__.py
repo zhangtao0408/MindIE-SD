@@ -15,4 +15,5 @@
 # limitations under the License.
 
 
-from .open_sora_pipeline import TextToAudioPipeline, EncodePrompt
+from .open_sora_pipeline import OpenSoraPipeline12
+from .compile_pipe import compile_pipe

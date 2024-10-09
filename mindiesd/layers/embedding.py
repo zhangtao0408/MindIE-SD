@@ -190,7 +190,6 @@ class CaptionEmbedder(nn.Module):
             self,
             in_channels,
             hidden_size,
-            uncond_prob,
             act_layer=nn.GELU(approximate="tanh"),
             token_num=120,
     ):
@@ -200,39 +199,14 @@ class CaptionEmbedder(nn.Module):
             features_hidden=hidden_size,
             features_out=hidden_size,
             act_layer=act_layer,
-            drop=0,
         )
 
         self.register_buffer(
             "y_embedding",
             torch.randn(token_num, in_channels) / in_channels ** 0.5,
         )
-        self.uncond_prob = uncond_prob
 
-    def token_drop(self, caption, force_drop_ids=None):
-        """
-        Drops labels to enable classifier-free guidance.
-        """
-        if force_drop_ids is None:
-            drop_ids = torch.rand(caption.shape[0]).cuda() < self.uncond_prob
-        else:
-            drop_ids = force_drop_ids == 1
-        caption = torch.where(drop_ids[:, None, None, None], self.y_embedding, caption)
-        return caption
-
-    def forward(self, caption, train, force_drop_ids=None):
-        if train:
-            if caption.shape[2:] != self.y_embedding.shape:
-                logger.error(
-                    f"The shape of caption %s does "
-                    f"not match the shape of y_embedding %s.", caption.shape, self.y_embedding.shape)
-                raise ValueError(
-                    f"The shape of caption %s does "
-                    f"not match the shape of y_embedding %s.", caption.shape, self.y_embedding.shape)
-
-        use_dropout = self.uncond_prob > 0
-        if (train and use_dropout) or (force_drop_ids is not None):
-            caption = self.token_drop(caption, force_drop_ids)
+    def forward(self, caption):
         caption = self.y_proj(caption)
         return caption
 
@@ -250,14 +224,9 @@ class PositionEmbedding2D(nn.Module):
         inv_freq = 1.0 / (10000 ** (torch.arange(0, half_dim, 2).float() / half_dim))
         self.register_buffer("inv_freq", inv_freq, persistent=False)
 
-    def forward(
-            self,
-            x: torch.Tensor,
-            h: int,
-            w: int,
-            scale: Optional[float] = 1.0,
-            base_size: Optional[int] = None,
-    ) -> torch.Tensor:
+    def forward(self, x: torch.Tensor, h: int, w: int, scale: Optional[float] = 1.0) -> torch.Tensor:
+        s_hw = h * w
+        base_size = round(s_hw ** 0.5)
         return self._get_cached_emb(x, h, w, scale, base_size)
 
     @functools.lru_cache(maxsize=512)
