@@ -16,19 +16,14 @@
 import os
 import argparse
 import time
-import sys
 import logging
 import colossalai
 import torch
 import torch.distributed as dist
 from torchvision.io import write_video
 
-from mindiesd.schedulers.rf import RFLOW
-from mindiesd.models.t5 import T5Encoder, text_preprocessing
-from mindiesd.models.stdit3 import stdit3_xl_2
-from mindiesd.models.vae import open_sora_vae_v1_2
-from mindiesd.pipeline.open_sora_pipeline import TextToAudioPipeline, EncodePrompt
 from mindiesd.models.parallel_mgr import set_parallel_manager
+from mindiesd import OpenSoraPipeline12, compile_pipe
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -37,33 +32,15 @@ logger = logging.getLogger(__name__)
 def parse_arguments():
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "--vae",
+        "--path",
         type=str,
-        default='./OpenSora-VAE-v1.2/',
-        help="Path or name of the vae model.",
-    )
-    parser.add_argument(
-        "--vae_2d",
-        type=str,
-        default="./pixart_sigma_sdxlvae_T5_diffusers/",
-        help="Path or name of the vae 2d model.",
-    )
-    parser.add_argument(
-        "--t5",
-        type=str,
-        default='./DeepFloyd--t5-v1_1-xxl',
-        help="Path or name of the t5 model.",
-    )
-    parser.add_argument(
-        "--stdit3",
-        type=str,
-        default='./OpenSora-STDiT-v3/',
-        help="Path or name of the stdit3 model.",
+        default='/open-sora',
+        help="The path of all model weights, suach as vae, transformer, text_encoder, tokenizer, scheduler",
     )
     parser.add_argument(
         "--device_id",
         type=int,
-        default=7,
+        default=0,
         help="NPU device id",
     )
     parser.add_argument(
@@ -89,6 +66,12 @@ def parse_arguments():
         type=str,
         default="(720, 1280)",
         help="image_size: (720, 1280) or (512, 512)",
+    )
+    parser.add_argument(
+        "--fps",
+        type=int,
+        default=8,
+        help="fps: 8",
     )
     parser.add_argument(
         "--enable_sequence_parallelism",
@@ -140,22 +123,6 @@ def infer(args):
         set_parallel_manager(sp_size, sp_axis=0)
 
     args.image_size = eval(args.image_size)
-    vae = open_sora_vae_v1_2(from_pretrained=args.vae,
-                            from_pretrained_vae_2d=args.vae_2d,
-                            num_frames=args.num_frames,
-                            image_size=args.image_size,
-                            set_patch_parallel=args.set_patch_parallel
-                            ).to(args.device, dtype).eval()
-    
-    text_encoder = T5Encoder(from_pretrained=args.t5, device=args.device, dtype=dtype)
-    model = stdit3_xl_2(args.stdit3,
-                        input_size=vae.latent_size,
-                        in_channels=vae.out_channels,
-                        caption_channels=text_encoder.output_dim,
-                        enable_sequence_parallelism=args.enable_sequence_parallelism
-                        ).to(args.device).to(dtype).eval()
-    text_encoder.y_embedder = model.y_embedder
-    scheduler = RFLOW()
 
     if not test_acc:
         prompts = args.prompts
@@ -166,46 +133,43 @@ def infer(args):
                 line = line.strip()
                 lines_list.append(line)
         prompts = lines_list
-    
+
     if not test_acc:
         loops = 5
     else:
         loops = len(prompts)
 
+    pipe = OpenSoraPipeline12.from_pretrained(model_path=args.path,
+                                              num_frames=args.num_frames, image_size=args.image_size, fps=args.fps,
+                                              enable_sequence_parallelism=args.enable_sequence_parallelism,
+                                              dtype=torch.bfloat16)
+    pipe = compile_pipe(pipe)
+
     for i in range(loops):
-        if not text_encoder:
-            text_encoder = T5Encoder(from_pretrained=args.t5, device=args.device, dtype=dtype)
-            text_encoder.y_embedder = model.y_embedder
 
         start_time = time.time()
-        opensora = TextToAudioPipeline(text_encoder, model, vae, scheduler)
         if test_acc:
-            all_videos = opensora(prompts=[prompts[i]], dtype=args.type)
-        else:
-            all_videos = opensora(prompts=prompts, dtype=args.type)
-        
-        if test_acc:
-            x = [all_videos[0][0][0]]
-            x = torch.cat(x, dim=1)
-            value_range = (-1, 1)
+            video = pipe(prompts=[prompts[i]], output_type="thwc")
 
+        else:
+            video = pipe(prompts=prompts)
+
+        torch.npu.empty_cache()
+
+        if test_acc:
             if i < 10:
                 save_file_name = "sample_0{}.mp4".format(i)
             else:
-                save_file_name = "sample_0{}.mp4".format(i)
+                save_file_name = "sample_{}.mp4".format(i)
             save_path = os.path.join(os.getcwd(), save_file_name)
 
-            low, high = value_range
-            x.clamp_(min=low, max=high)
-            x.sub_(low).div_(max(high - low, 1e-5))
-
-            x = x.mul(255).add_(0.5).clamp_(0, 255).permute(1, 2, 3, 0).to("cpu", torch.uint8)
-            write_video(save_path, x, fps=8, video_codec="h264")
+            write_video(save_path, video, fps=8, video_codec="h264")
             torch.npu.empty_cache()
         else:
             if i >= 2:
                 use_time += time.time() - start_time
                 logger.info("current_time is %.3f )", time.time() - start_time)
+        torch.npu.empty_cache()
 
     if not test_acc:
         logger.info("use_time is %.3f)", use_time / 3)
