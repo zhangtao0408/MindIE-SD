@@ -207,6 +207,7 @@ class STDiT3Block(nn.Module):
             x_m = rearrange(x_m, "B (T S) C -> (B S) T C", t=number_frames, s=number_pixel_patches)
             x_m = self.attn(x_m)
             x_m = rearrange(x_m, "(B S) T C -> B (T S) C", t=number_frames, s=number_pixel_patches)
+            # because x_mask split on the dim 1 
             if self.enable_sequence_parallelism:
                 x_m, number_pixel_patches, number_frames = self.dynamic_switch(
                     x_m, number_pixel_patches, number_frames, temporal_to_spatial=False)
@@ -351,33 +352,9 @@ class STDiT3(DiffusionModel):
         # === get x embed ===
         x = self._get_x_embed(x, pos_emb, x_shape0_t, s_hw)
 
-        # === if dsp parallel, split x across T ===
-        if self.enable_sequence_parallelism:
-            set_temporal_pad(x_shape0_t)
-            set_spatial_pad(s_hw)
-            x = split_sequence(
-                x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
-            )
-            x_shape0_t = x.shape[1]
-            x_mask_org = x_mask
-            if x_mask is not None:
-                x_mask = split_sequence(
-                    x_mask, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
-                )
-
         x = rearrange(x, "B T S C -> B (T S) C", t=x_shape0_t, s=s_hw)
 
         x = self._forward_blocks(x, y, x_mask, x_shape0_t, s_hw, y_lens, t_mlp, t0_mlp, t_idx)
-
-        # === if dsp parallel, gather x across T ===
-        if self.enable_sequence_parallelism:
-            x = rearrange(x, "B (T S) C -> B T S C", t=x_shape0_t, s=s_hw)
-            x = gather_sequence(
-                x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
-            )
-            x_shape0_t, s_hw = x.shape[1], x.shape[2]
-            x = rearrange(x, "B T S C -> B (T S) C", t=x_shape0_t, s=s_hw)
-            x_mask = x_mask_org
 
         # === final layer ===
         x = self.final_layer(x, t, x_mask, t0, (x_shape0_t, s_hw))
@@ -533,13 +510,23 @@ class STDiT3(DiffusionModel):
         return x
 
     def _forward_blocks(self, x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp, t_idx):
-        if t_idx < self.cache_start_steps:
-            self.use_cache = False
-        else:
-            self.use_cache = True
+        # === if dsp parallel, split x across T ===
+        if self.enable_sequence_parallelism: 
+            set_temporal_pad(t)
+            set_spatial_pad(s)
+            x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
+            x = split_sequence(
+                x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
+            )
+            t = x.shape[1]
+            x = rearrange(x, "B T S C -> B (T S) C", t=t, s=s)
+            if x_mask is not None:
+                x_mask = split_sequence(
+                    x_mask, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
+                )
 
         num_blocks = len(self.spatial_blocks)
-        if not self.use_cache:
+        if not self.use_cache or (t_idx < self.cache_start_steps):
             x = self._forward_blocks_range(x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp,
                                            0, num_blocks)
         else:
@@ -558,6 +545,16 @@ class STDiT3(DiffusionModel):
             # infer [cache_end, num_blocks)
             x = self._forward_blocks_range(x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp,
                                            cache_end, num_blocks)
+            
+        # === if dsp parallel, gather x across T ===
+        if self.enable_sequence_parallelism:
+            x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
+            x = gather_sequence(
+                x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
+            )
+            t, s = x.shape[1], x.shape[2]
+            x = rearrange(x, "B T S C -> B (T S) C", t=t, s=s)
+
         return x
 
     def _unpatchify(self, x, n_t, n_h, n_w, shape_org):
