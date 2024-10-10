@@ -212,14 +212,6 @@ class VideoAutoencoder(DiffusionModel):
             self.patchify = Patchify()
             self.depatchify = Depatchify()
 
-    @property
-    def dtype(self):
-        return next(self.parameters()).dtype
-
-    @property
-    def device(self):
-        return next(self.parameters()).device
-
     def get_latent_size(self, input_size):
         if self.micro_frame_size is None or input_size[0] is None:
             return self.temporal_vae.get_latent_size(self.spatial_vae.get_latent_size(input_size))
@@ -232,22 +224,6 @@ class VideoAutoencoder(DiffusionModel):
                 remain_size = self.temporal_vae.get_latent_size(remain_temporal_size)
                 sub_latent_size[0] += remain_size[0]
             return sub_latent_size
-
-    def encode(self, x):
-        x_z = self.spatial_vae.encode(x)
-
-        if self.micro_frame_size is None:
-            posterior = self.temporal_vae.encode(x_z)
-            z = posterior.sample()
-        else:
-            z_list = []
-            for i in range(0, x_z.shape[2], self.micro_frame_size):
-                x_z_bs = x_z[:, :, i: i + self.micro_frame_size]
-                posterior = self.temporal_vae.encode(x_z_bs)
-                z_list.append(posterior.sample())
-            z = torch.cat(z_list, dim=2)
-
-        return (z - self.shift) / self.scale
 
     def decode(self, z, num_frames=None):
         if self.set_patch_parallel:
@@ -285,8 +261,3 @@ class VideoAutoencoder(DiffusionModel):
             x = self.spatial_vae.decode(x_z)
 
         return x
-
-    def forward(self, x):
-        z, posterior, x_z = self.encode(x)
-        x_rec, x_z_rec = self.decode(z, num_frames=x_z.shape[2])
-        return x_rec, x_z_rec, z, posterior, x_z
