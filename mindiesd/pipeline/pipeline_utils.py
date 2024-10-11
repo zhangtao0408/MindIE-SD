@@ -40,6 +40,8 @@ IMAGE_SIZE = 'image_size'
 ENABLE_SEQUENCE_PARALLELISM = 'enable_sequence_parallelism'
 FPS = 'fps'
 DTYPE = 'dtype'
+SET_PATCH_PARALLEL = 'set_patch_parallel'
+FROM_PRETRAINED = 'from_pretrained'
 logger = logging.getLogger(__name__)  # init python log
 
 
@@ -64,6 +66,7 @@ class OpenSoraPipeline(ConfigMixin):
         fps = kwargs.pop(FPS, OPEN_SORA_DEFAULT_FPS)
         enable_sequence_parallelism = kwargs.pop(ENABLE_SEQUENCE_PARALLELISM,
                                                  ENABLE_SEQUENCE_PARALLELISM_DEFAULT_VALUE)
+        set_patch_parallel = kwargs.pop(SET_PATCH_PARALLEL, False)
 
         real_path = os.path.abspath(model_path)
         if not (os.path.exists(real_path) and os.path.isdir(real_path)):
@@ -91,6 +94,7 @@ class OpenSoraPipeline(ConfigMixin):
                 library = importlib.import_module(modules)
                 class_obj = getattr(library, cls_name)
                 sub_folder = os.path.join(real_path, key)
+                from_pretrained = kwargs.pop(FROM_PRETRAINED, sub_folder)
 
                 if key == TRANSFORMER:
                     if pipe_init_dict.get(VAE) is None:
@@ -111,7 +115,7 @@ class OpenSoraPipeline(ConfigMixin):
                         **kwargs)
                 else:
                     initializer = initializers.get(key, init_default)
-                    pipe_init_dict[key] = initializer(class_obj, sub_folder, pipe_init_dict, kwargs)
+                    pipe_init_dict[key] = initializer(class_obj, sub_folder, pipe_init_dict, from_pretrained, set_patch_parallel, kwargs)
 
             pipe_init_dict[NUM_FRAMES] = num_frames
             pipe_init_dict[IMAGE_SIZE] = image_size
@@ -121,19 +125,19 @@ class OpenSoraPipeline(ConfigMixin):
         return cls(**pipe_init_dict)
 
 
-def init_text_encoder(class_obj, sub_folder, pipe_init_dict, kwargs):
+def init_text_encoder(class_obj, sub_folder, pipe_init_dict, from_pretrained, set_patch_parallel, kwargs):
     return class_obj.from_pretrained(sub_folder)
 
 
-def init_scheduler(class_obj, sub_folder, pipe_init_dict, kwargs):
+def init_scheduler(class_obj, sub_folder, pipe_init_dict, from_pretrained, set_patch_parallel, kwargs):
     return class_obj.from_config(sub_folder)
 
 
-def init_vae(class_obj, sub_folder, pipe_init_dict, kwargs):
-    vae = class_obj.from_pretrained(sub_folder, from_pretrained=sub_folder, set_patch_parallel=False, **kwargs)
+def init_vae(class_obj, sub_folder, pipe_init_dict, from_pretrained, set_patch_parallel, kwargs):
+    vae = class_obj.from_pretrained(sub_folder, from_pretrained=from_pretrained, set_patch_parallel=set_patch_parallel, **kwargs)
     vae.to(kwargs.get(DTYPE))
     return vae
 
 
-def init_default(class_obj, sub_folder, pipe_init_dict, kwargs):
+def init_default(class_obj, sub_folder, pipe_init_dict, from_pretrained, set_patch_parallel, kwargs):
     return class_obj.from_pretrained(sub_folder, **kwargs)
