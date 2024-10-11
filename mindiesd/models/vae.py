@@ -160,6 +160,17 @@ class VideoAutoencoderConfig(ConfigMixin):
             set_patch_parallel=False,
             **kwargs,
     ):
+        if from_pretrained is None:
+            logger.error("from_pretrained must not be None")
+            raise ValueError("from_pretrained must not be None")
+        elif not os.path.isabs(from_pretrained):
+            logger.error("from_pretrained must be absolute path")
+            raise ValueError("from_pretrained must be absolute path")
+        
+        if not isinstance(set_patch_parallel, bool):
+            logger.error("set_patch_parallel must be boolean")
+            raise TypeError("set_patch_parallel must be boolean")
+        
         vae_2d = dict(from_pretrained=os.path.join(from_pretrained, "vae_2d"),
                       subfolder="vae", micro_batch_size=4, local_files_only=False)
         self.vae_2d = vae_2d
