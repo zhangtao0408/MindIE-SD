@@ -35,7 +35,6 @@ def rearrange(x: torch.Tensor, datatype, t, s):
 
 
 def rearrange_b_ts_c_2_bs_t_c(x, t, s):
-    # 2, 32400, 1152]
     shape = x.shape
     x = x.view(shape[0], t, s, shape[-1])
     x = x.transpose(1, 2)

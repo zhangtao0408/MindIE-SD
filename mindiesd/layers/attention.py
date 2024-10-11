@@ -52,7 +52,8 @@ class Attention(nn.Module):
     ) -> None:
         super().__init__()
         if dimension % num_heads != 0:
-            logger.warning("dimension should be divisible by num_heads")
+            logger.error("dimension should be divisible by num_heads")
+            raise ValueError('dimension should be divisible by num_heads')
         self.dimension = dimension
         self.num_heads = num_heads
         self.head_dim = dimension // num_heads
@@ -152,8 +153,15 @@ class Attention(nn.Module):
 class MultiHeadCrossAttention(nn.Module):
     def __init__(self, d_model, num_heads):
         super(MultiHeadCrossAttention, self).__init__()
+        if num_heads == 0:
+            logger.error("num_heads cannot be zero")
+            raise ValueError('num_heads cannot be zero')
         if d_model % num_heads != 0:
-            logger.warning("d_model must be divisible by num_heads")
+            logger.error("d_model must be divisible by num_heads")
+            raise ValueError('d_model must be divisible by num_heads')
+        if d_model // num_heads <= 0:
+            logger.error("head_dim must be a positive integero")
+            raise ValueError('head_dim must be a positive integero')
 
         self.d_model = d_model
         self.num_heads = num_heads
@@ -165,7 +173,7 @@ class MultiHeadCrossAttention(nn.Module):
 
     def forward(self, x, cond, mask=None):
         # query/value: img tokens; key: condition; mask: if padding tokens
-        x_shape0_b, x_shape1_n, x_shape2_c = x.shape  # 2,32400,1152
+        x_shape0_b, x_shape1_n, x_shape2_c = x.shape
 
         if is_npu_available() and x.dtype in [torch.float16, torch.bfloat16]:
             q = self.q_linear(x).view(-1, self.num_heads, self.head_dim)
