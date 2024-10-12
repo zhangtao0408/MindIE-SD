@@ -1,7 +1,7 @@
-# MindIE-SD
+# MindIE SD
 
 ## 一、介绍
-昇腾文生图、文生视频类模型推理引擎
+MindIE SD是MindIE的视图生成推理模型套件，其目标是为稳定扩散（Stable Diffusion, SD）系列大模型推理任务提供在昇腾硬件及其软件栈上的端到端解决方案，软件系统内部集成各功能模块，对外呈现统一的编程接口。
 
 ## 二、安装依赖
 
@@ -63,7 +63,17 @@ cd /usr/local/Ascend/mindie && source set_env.sh
 # 设置环境变量
 cd ${AieInstallPath}/mindie && source set_env.sh
 ```
-### 2.4 torch安装
+
+- MindIE SD不需要单独安装，安装MindIE时将会自动安装
+- torch_npu 安装:
+下载 pytorch_v{pytorchversion}_py{pythonversion}.tar.gz
+```commandline
+tar -xzvf pytorch_v{pytorchversion}_py{pythonversion}.tar.gz
+# 解压后，会有whl包
+pip install torch_npu-{pytorchversion}.xxxx.{arch}.whl
+```
+
+### 2.3 pytorch框架(支持版本为：2.1.0)
 [安装包下载](https://download.pytorch.org/whl/cpu/torch/)
 
 使用pip安装
@@ -72,134 +82,160 @@ cd ${AieInstallPath}/mindie && source set_env.sh
 pip install torch-${version}-cp310-cp310-linux_${arch}.whl
 ```
 
-## 三、安装MindIE-SD
-1. 安装依赖库，进入MindIE-SD路径，执行安装```pip install -r requirements.txt```，安装MindIE-SD的依赖库。
+## 三、OpenSora1.2使用
 
-安装colossalai。 colossalai0.4.4 版本会自动安装高版本torch, 所以要单独安装
+### 3.1 权重及配置文件说明
+1. OpenSora1.2 pipeline：
+- 配置文件:参考MindIE-SD/examples/open-sora/model_index.json
+- 权重文件: 无需权重文件
+2. text_encoder和tokenizer:
+- 配置文件和权重文件
+```shell
+   https://huggingface.co/DeepFloyd/t5-v1_1-xxl/tree/main
+```
+3. STDiT3：
+- 配置文件和权重文件
+```shell
+   https://huggingface.co/hpcai-tech/OpenSora-STDiT-v3/tree/main
+```
+4. VAE：
+- 配置文件: 参考MindIE-SD/examples/open-sora/vae/config.json。该文件是在官方文件基础上，修改architectures和model_type字段为VideoAutoencoder即可。
+- 权重文件
+```shell
+https://huggingface.co/hpcai-tech/OpenSora-VAE-v1.2/tree/main
+```
+5. VAE_2d：
+- 配置文件和权重文件, vae_2d的配置文件和权重文件放在vae/vae_2d/vae路径下。
+```shell
+https://huggingface.co/PixArt-alpha/pixart_sigma_sdxlvae_T5_diffusers/tree/main
+```
+6. scheduler:
+- 配置文件: 参考MindIE-SD/examples/open-sora/scheduler/scheduler_config.json。
+- 权重文件：无需权重文件
+
+7.配置文件路径样例，每个模型的权重文件同该模型的配置文件同层级。
+```commandline
+|----open-sora
+|    |---- model_index.json
+|    |---- scheduler
+|    |    |---- scheduler_config.json
+|    |---- text_encoder
+|    |    |---- config.json
+|    |---- tokenizer
+|    |    |---- config.json
+|    |---- transformer
+|    |    |---- config.json
+|    |---- vae
+|    |    |---- config.json
+|    |    |---- vae_2d
+|    |    |    |---- vae
+|    |    |    |    |---- config.json
+```
+
+### 3.2 安装依赖库
+进入MindIE-SD路径，安装MindIE-SD的依赖库。
+```
+pip install -r requirements.txt
+```
+安装colossalai。 colossalai0.4.4 版本会自动安装高版本torch, 所以要单独安装。
 ```
 pip install colossalai==0.4.4 --no-deps
 ```
-2. 进入MindIE-SD/build目录下，执行```bash build.sh```，在MindIE-SD下生成dist文件夹。
-3. 进入dist文件夹，执行安装```pip install mindiesd-xxx-none-any.whl```包
-
-## 四、StableDiffusion 1.5/2.1使用
-### 4.1 打patch修改代码
-1. 进入MindIE-SD/mindiesd/patch/stable_diffusion_patch文件夹，分别执行以下命令：
+### 3.3 单卡性能测试
+设置权重路径
 ```shell
-TRANSFORMERS_PATH=`python3 -c "import transformers; print(transformers.__path__[0])"`
-patch -p0 ${TRANSFORMERS_PATH}/models/clip/modeling_clip.py clip.patch
+path = './path'
 ```
+执行命令：
 ```shell
-DIFFUSERS_PATH=`python3 -c "import diffusers; print(diffusers.__path__[0])"`
-patch -p0 ${DIFFUSERS_PATH}/models/attention_processor.py attention_processor.patch
-```
-如果采用unet_cache优化策略，则需额外执行以下命令：
-```shell
-patch -p0 ${DIFFUSERS_PATH}/models/unets/unet_2d_condition.py unet_2d_condition.patch
-```
-
-### 4.2 执行文生图推理样例
-#### 4.2.1 单条prompt文生图
-1. 进入MindIE-SD/examples目录，修改sd_text2image.py，修改args.xxx参数
-参数说明：
-- model: 模型名称或本地模型目录的路径。
-- steps: 生成图片迭代次数，默认值50。
-- device: 推理设备ID；可用逗号分割传入两个设备ID，此时会使用并行方式进行推理。
-- scheduler: 【可选】Euler/DPM/SA-Solver/DDIM等采样器，推荐使用DDIM采样器。
-- soc: 硬件配置，根据硬件配置选择Duo或者A2，默认为A2。
-- output_dir: 编译好的模型路径，默认为"./models"。
-- use_cache: 【可选】推荐使用UnetCache策略，不配置则不生效。
-
-2. 运行样例代码：
-```shell
-python3 sd_text2image.py
-```
-
-3. 整个过程会进行模型trace，模型compile，模型推理，推理完成得到生成的图片。
-
-#### 4.2.2 读取文件传入多条prompt文生图并测试性能
-1. 进入MindIE-SD/examples目录，运行样例代码：
-```shell
-python3 sd_texts2images.py \
-        --model /data/StableDiffusion/stable-diffusion-2-1-base \
-        --prompt_file ./prompts.txt \
-        --device 0,1 \
-        --save_dir ./results \
-        --steps 50 \
-        --scheduler DDIM \
-        --soc A2 \
-        --output_dir ./models \
-        --use_cache \
-        --parallel
-```
-参数说明，同上，增加的参数说明如下：
-- prompt_file: 输入prompt文本文件，按行分割。
-- parallel: 【可选】是否使用双卡并行策略，不配置则不生效。
-
-2. 同上，整个过程会进行模型trace，模型compile，模型推理，推理完成得到生成的图片，并得到性能数据。
-
-性能参考下列数据。
-
-- StableDiffusion v1.5
-
-| 硬件形态 | 迭代次数 | 平均耗时(w/o UnetCache) | 平均耗时(with UnetCache) |
-| :------: |:----:|:----:|:----:|
-| Duo并行  |  50  | 2.5s | 1.54s |
-| A2     |  50  |  1.6s  |  0.95s  |
-
-- StableDiffusion v2.1
-
-| 硬件形态 | 迭代次数 | 平均耗时(w/o UnetCache) | 平均耗时(with UnetCache) |
-| :------: |:----:|:----:|:----:|
-| Duo并行  |  50  | 2.3s | 1.39s |
-| A2     |  50  |  1.4s  |  0.85s  |
-
-## 五、StableDiffusionXL使用
-### 5.1 打patch修改代码
-1. 打patch之前先确认以下python库的版本是否满足要求，且为原装版本，未经其他patch修改过：
-- diffusers==0.26.3
-- transformers==4.26.1
-2. 进入MindIE-SD/mindiesd/patch/stable_diffusion_patch文件夹，分别执行以下命令：
-```shell
-TRANSFORMERS_PATH=`python3 -c "import transformers; print(transformers.__path__[0])"`
-patch -p0 ${TRANSFORMERS_PATH}/models/clip/modeling_clip.py clip.patch
-```
-```shell
-DIFFUSERS_PATH=`python3 -c "import diffusers; print(diffusers.__path__[0])"`
-patch -p0 ${DIFFUSERS_PATH}/models/attention_processor.py attention_processor.patch
-```
-如果采用unet_cache优化策略，则需额外执行以下命令：
-```shell
-patch -p0 ${DIFFUSERS_PATH}/models/unets/unet_2d_condition.py unet_2d_condition.patch
-```
-### 5.2 执行文生图推理样例
-1. 进入MindIE-SD/examples目录，运行样例代码：
-```shell
-python3 sdxl_texts2images.py \
-        --model /data/StableDiffusion/stable-diffusion-2-1-base \
-        --prompt_file ./prompts.txt \
-        --device 0 \
-        --save_dir ./results_unetCache \
-        --steps 50 \
-        --soc A2 \
-        --output_dir ./models \
-        --use_cache \
-        --flag 0 \
-        --height 1024 \
-        --width 1024
+python tests/inference_opensora12.py \
+       --path ${path} \
+       --device_id 0 \
+       --type bf16 \
+       --num_frames 32 \
+       --image_size 720,1280 \
+       --fps 8
 ```
 参数说明：
-- model: 模型名称或本地模型目录的路径。
-- prompt_file: 输入prompt文本文件，按行分割。
-- device: 推理设备ID；可用逗号分割传入两个设备ID，此时会使用并行方式进行推理。
-- steps: 生成图片迭代次数，默认值50。
-- save_dir: 生成图片的保存路径，默认为./results。
-- scheduler: 【可选】DDIM/Euler/DPM/SA-Solver/ulerAncestral/DPM++SDEKarras等采样器，推荐使用DDIM采样器。
-- soc: 硬件配置，根据硬件配置选择Duo或者A2，默认为A2。
-- output_dir: 编译好的模型路径，默认为"./models"。
-- use_cache: 【可选】推荐使用UnetCache策略，不配置则不生效。
-- flag：默认为0。0代表静态，只支持分辨率为1024x1024；1代表动态分档，支持的分辨率为1024x1024和512x512；2代表动态shape，height的范围为[512, 1024]，width的范围是[512, 1664]。
-- height：图像的高，需满足flag对应的约束的范围。
-- width：图像的宽，需满足flag对应的约束的范围。
+- path: 权重路径，包含vae、text_encoder、Tokenizer、Transformer和Scheduler五个模型的配置文件及权重。
+- device_id: 推理设备ID。
+- type: bf16、fp16。
+- num_frames:总帧数，范围：32, 128。
+- image_size：(720, 1280)、(512, 512)。
+- fps: 每秒帧数：8。
+- test_acc: 使用--test_acc开启全量视频生成，用于精度测试。性能测试时，不开启该参数。
 
-2. 整个过程会进行模型trace，模型compile，模型推理，推理完成得到生成的图片，并得到性能数据。模型compile耗时较长，一次compile完成保存的ts文件可在下次推理时直接加载调用，减少重复compile。
+### 3.4 多卡性能测试
+设置权重路径
+```shell
+path = './path'
+```
+
+执行命令：
+```shell
+torchrun --nproc_per_node=4 tests/inference_opensora12.py \
+       --path ${path} \
+       --type bf16 \
+       --num_frames 32 \
+       --image_size (720,1280) \
+       --fps 8 \
+       --enable_sequence_parallelism True
+```
+参数说明： 
+- nproc_per_node: 并行推理的总卡数。
+- enable_sequence_parallelism 开启dsp 多卡并行
+- path: 权重路径，包含vae、text_encoder、Tokenizer、Transformer和Scheduler五个模型的配置文件及权重。
+- type: bf16、fp16。
+- num_frames:总帧数，范围：32, 128。
+- image_size：(720, 1280)、(512, 512)。
+- fps: 每秒帧数：8。
+
+### 3.5 Vbench精度测试(基于gpu)
+设置视频路径
+```shell
+input_path = './32_512_512_videos/'
+```
+
+设置prompt路径
+```shell
+prompt_path = './t2v_sora.txt'
+```
+
+设置json文件路径：
+```shell
+json_output_path = './bf16_32_512_512.json'
+```
+
+1. 生成json文件
+```shell
+python  generate_prompt.py --input_path ${input_path} --prompt_path ${prompt_path} --output_path ${json_output_path}
+```
+2. 下载vbench代码仓
+```shell
+git clone https://github.com/Vchitect/VBench.git
+git checkout bbbf5854e7c1cbada3bd321d1f2037af890fb343
+```
+3. 执行精度评估脚本，获取精度值
+
+设置deviceId：
+```shell
+device_id = 0
+```
+
+设置VBench权重路径：
+```shell
+vbench_weight_path = './weight/VBench'
+```
+
+设置Vbench精度测试结果路径：
+```shell
+output_path = './vbench_result/'
+```
+```shell
+cd VBench
+CUDA_VISIBLE_DEVICES=${device_id} python evaluate.py  --prompt_file ${json_output_path} \
+    --dimension 'subject_consistency'  'motion_smoothness' 'dynamic_degree' 'aesthetic_quality' 'imaging_quality' 'overall_consistency'  \
+    --mode custom_input --videos_path ${input_path} \
+    --load_ckpt_from_local ${vbench_weight_path} \
+    --output_path ${output_path}
+```
