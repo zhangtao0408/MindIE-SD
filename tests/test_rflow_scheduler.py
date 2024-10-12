@@ -26,8 +26,8 @@ logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
 
-class TestRFlowScheduler(unittest.TestCase)
-    def SetUp(self):
+class TestRFlowScheduler(unittest.TestCase):
+    def setUp(self):
         self.scheduler = RFlowScheduler(num_timesteps=500, num_sampling_steps=20)
 
     def test_step(self):
