@@ -115,7 +115,11 @@ class OpenSoraPipeline(ConfigMixin):
                         **kwargs)
                 else:
                     initializer = initializers.get(key, init_default)
-                    pipe_init_dict[key] = initializer(class_obj, sub_folder, pipe_init_dict, from_pretrained, set_patch_parallel, kwargs)
+                    pipe_init_dict[key] = initializer(class_obj, 
+                                                      sub_folder, 
+                                                      from_pretrained, 
+                                                      set_patch_parallel, 
+                                                      kwargs)
 
             pipe_init_dict[NUM_FRAMES] = num_frames
             pipe_init_dict[IMAGE_SIZE] = image_size
@@ -125,19 +129,22 @@ class OpenSoraPipeline(ConfigMixin):
         return cls(**pipe_init_dict)
 
 
-def init_text_encoder(class_obj, sub_folder, pipe_init_dict, from_pretrained, set_patch_parallel, kwargs):
+def init_text_encoder(class_obj, sub_folder, from_pretrained, set_patch_parallel, kwargs):
     return class_obj.from_pretrained(sub_folder)
 
 
-def init_scheduler(class_obj, sub_folder, pipe_init_dict, from_pretrained, set_patch_parallel, kwargs):
+def init_scheduler(class_obj, sub_folder, from_pretrained, set_patch_parallel, kwargs):
     return class_obj.from_config(sub_folder)
 
 
-def init_vae(class_obj, sub_folder, pipe_init_dict, from_pretrained, set_patch_parallel, kwargs):
-    vae = class_obj.from_pretrained(sub_folder, from_pretrained=from_pretrained, set_patch_parallel=set_patch_parallel, **kwargs)
+def init_vae(class_obj, sub_folder, from_pretrained, set_patch_parallel, kwargs):
+    vae = class_obj.from_pretrained(sub_folder, 
+                                    from_pretrained=from_pretrained, 
+                                    set_patch_parallel=set_patch_parallel, 
+                                    **kwargs)
     vae.to(kwargs.get(DTYPE))
     return vae
 
 
-def init_default(class_obj, sub_folder, pipe_init_dict, from_pretrained, set_patch_parallel, kwargs):
+def init_default(class_obj, sub_folder, from_pretrained, set_patch_parallel, kwargs):
     return class_obj.from_pretrained(sub_folder, **kwargs)
