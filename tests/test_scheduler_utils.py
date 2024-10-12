@@ -10,10 +10,18 @@ logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
 CONFIG_NAME = "./configs"
+<<<<<<< HEAD
 SCHEDULER_CONFIG_NAME = 'scheduler_config_test.json'
 SCHEDULER_CONFIG_INVALID_NAME = 'scheduler_config_invalid_test.json'
 
 logger = logging.getLogger(__name__)
+=======
+
+SCHEDULER_CONFIG_NAME = 'scheduler_config_test.json'
+SCHEDULER_CONFIG_INVALID_NAME = 'scheduler_config_invalid_test.json'
+
+logger = logger.getLogger(__name__)
+>>>>>>> 9b46eb9748161cc39c672340e2490971e6db28d8
 
 class Scheduler(DiffusionScheduler):
     config_name = SCHEDULER_CONFIG_NAME
