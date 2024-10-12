@@ -18,15 +18,17 @@ import unittest
 import sys
 import os
 import json
+from diffusers.models import AutoencoderKL
+from safetensors.torch import save_file
+import torch
+import torch.nn as nn
+
 sys.path.append('../')
 from mindiesd.config_utils import ConfigMixin
 from mindiesd.models import VideoAutoencoder
 from mindiesd.models.vae import VideoAutoencoderConfig
-from diffusers.models import AutoencoderKL
 from mindiesd.models.vae_temporal import vae_temporal_sd
-from safetensors.torch import save_file
-import torch
-import torch.nn as nn
+
 
 class TestSpatialVAE(nn.Module):
     def __init__(self):
@@ -60,6 +62,7 @@ class TestSpatialVAE(nn.Module):
             ],
             force_upcast=False
         )
+
 
 class TestVideoAutoencoder(unittest.TestCase):
 
@@ -106,8 +109,7 @@ class TestVideoAutoencoder(unittest.TestCase):
             vae = VideoAutoencoder.from_pretrained(sub_folder,
                                                    from_pretrained=from_pretrained, 
                                                    set_patch_parallel=set_patch_parallel).to(torch.bfloat16).to(device)
-            input = torch.ones([1, 4, 9, 90, 160], dtype=torch.bfloat16).to(device)
-            output = vae.decode(z=input, num_frames=32)
+            output = vae.decode(z=torch.ones([1, 4, 9, 90, 160], dtype=torch.bfloat16).to(device), num_frames=32)
         self.assertEqual(list(output.shape), [1, 3, 32, 720, 1280])
 
 if __name__ == '__main__':
