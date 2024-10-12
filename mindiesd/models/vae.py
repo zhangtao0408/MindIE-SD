@@ -167,7 +167,7 @@ class VideoAutoencoderConfig(ConfigMixin):
         real_path = os.path.abspath(from_pretrained)
         if not (os.path.exists(real_path) and os.path.isdir(real_path)):
             logger.error("%s is invalid!", real_path)
-            raise ValueError("%s is invalid!", real_path)
+            raise ValueError(f"{real_path} is invalid!")
         
         if not isinstance(set_patch_parallel, bool):
             logger.error("set_patch_parallel must be boolean")
