@@ -10,7 +10,6 @@ logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
 CONFIG_NAME = "./configs"
-
 SCHEDULER_CONFIG_NAME = 'scheduler_config_test.json'
 SCHEDULER_CONFIG_INVALID_NAME = 'scheduler_config_invalid_test.json'
 
