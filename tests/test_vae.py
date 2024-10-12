@@ -83,7 +83,7 @@ class TestVideoAutoencoder(unittest.TestCase):
         vae = VideoAutoencoder.from_pretrained(sub_folder,
                                                from_pretrained=from_pretrained,
                                                set_patch_parallel=set_patch_parallel)
-        self.assertIsNone(vae)
+        self.assertIsNotNone(vae)
     
     def test_get_latent_size(self):
         sub_folder = "test_models/vae"
