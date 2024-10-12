@@ -19,6 +19,8 @@ import os
 import re
 from pprint import pformat
 from typing import Tuple, List
+import logging
+from venv import logger
 
 import ftfy
 import torch
@@ -34,6 +36,9 @@ from ..utils import (
     merge_prompt, prepare_multi_resolution_info, split_prompt, is_npu_available)
 from ..models import STDiT3, VideoAutoencoder
 from ..schedulers import RFlowScheduler
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 torch.npu.config.allow_internal_format = False
 NUM_FRAMES = 'num_frames'
@@ -52,6 +57,27 @@ class OpenSoraPipeline12(OpenSoraPipeline):
                  dtype: torch.dtype = torch.bfloat16):
 
         super().__init__()
+        if text_encoder is None:
+            logger.error("text_encoder must not be None")
+            raise ValueError("text_encoder must not be None")
+        if tokenizer is None:
+            logger.error("tokenizer must not be None")
+            raise ValueError("tokenizer must not be None")
+        if transformer is None:
+            logger.error("transformer must not be None")
+            raise ValueError("transformer must not be None")
+        if vae is None:
+            logger.error("vae must not be None")
+            raise ValueError("vae must not be None")
+        if scheduler is None:
+            logger.error("scheduler must not be None")
+            raise ValueError("scheduler must not be None")
+        if num_frames == 0:
+            logger.error("num_frames must not be zero")
+            raise ValueError("num_frames must not be None")
+        if image_size == (0, 0):
+            logger.error("image_size must not be (0, 0)")
+            raise ValueError("image_size must not be (0, 0)")
         torch.set_grad_enabled(False)
 
         self.text_encoder = text_encoder
@@ -73,7 +99,9 @@ class OpenSoraPipeline12(OpenSoraPipeline):
 
     @torch.no_grad()
     def __call__(self, prompts=None, seed=42, output_type="latent"):
-
+        if not isinstance(prompts, list):
+            logger.error("prompts must be list")
+            raise ValueError("prompts must be list")
         stream = torch_npu.npu.Stream(self.device)
 
         with torch_npu.npu.stream(stream):
