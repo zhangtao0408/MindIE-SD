@@ -69,7 +69,7 @@ class TestVideoAutoencoder(unittest.TestCase):
 
         config = VideoAutoencoderConfig(from_pretrained="test_models/vae", set_patch_parallel=False)
         vae = VideoAutoencoder(config)
-        torch.save(vae.state_dict(), "test_models/vae/models.pth")
+        torch.save(vae.state_dict(), "test_models/vae/model.pth")
     
     def test_config(self):
         config = VideoAutoencoderConfig(from_pretrained="test_models/vae", set_patch_parallel=False)
