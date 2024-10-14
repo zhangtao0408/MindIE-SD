@@ -17,38 +17,40 @@
 import unittest
 import logging
 import sys
-import torch
 import types
 from typing import Dict
-
-sys.path.append('../')
-from mindiesd.layers.attention import ReconstitutionAttention
+import torch
+import torch_npu
+from rotary_embedding_torch import RotaryEmbedding as rope
 
 sys.path.append('./open_sora')
 from opensora.models.layers.blocks import Attention, MultiHeadCrossAttention
 
-from rotary_embedding_torch import RotaryEmbedding as rope
+sys.path.append('../')
+from mindiesd.layers.attention import ReconstitutionAttention
+
+
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
 
 def prefix_weights(prefix_dict: Dict, weights):
-    prefix_weights = {}
+    prefix_weight = {}
     for key in prefix_dict.keys():
         weight_key = key + '.weight'
         if weight_key in weights:
-            prefix_weights[prefix_dict[key] + '.weight'] = weights[weight_key]
+            prefix_weight[prefix_dict[key] + '.weight'] = weights[weight_key]
 
         bias_key = key + '.bias'
         if bias_key in weights:
-            prefix_weights[prefix_dict[key] + '.bias'] = weights[bias_key]
-    return prefix_weights
+            prefix_weight[prefix_dict[key] + '.bias'] = weights[bias_key]
+    return prefix_weight
 
 
 # open-sora cross attention 中forward依赖xformers，需要改写成cpu计算
 def cross_attention_forward(self, x, cond, mask=None):
     # query/value: img tokens; key: condition; mask: if padding tokens
-    B, N, C = x.shape
+    b, n, c = x.shape
 
     q = self.q_linear(x).view(1, -1, self.num_heads, self.head_dim)
     kv = self.kv_linear(cond).view(1, -1, 2, self.num_heads, self.head_dim)
@@ -60,7 +62,7 @@ def cross_attention_forward(self, x, cond, mask=None):
     x = torch.nn.functional.scaled_dot_product_attention(
             q, k, v, attn_mask=mask)
     x = x.transpose(1, 2)
-    x = x.view(B, -1, C)
+    x = x.view(b, -1, c)
     x = self.proj(x)
     x = self.proj_drop(x)
     return x
@@ -87,8 +89,7 @@ class TestAttentionLayer(unittest.TestCase):
         """
         测试Attention和OpenSora的SelfAttention的权重映射和精度
         """
-        import torch_npu
-        torch_npu.npu.set_device(0)
+        device = "npu"
         attn = ReconstitutionAttention(
             attention_dim=1152,
             cross_attention_dim=None,
@@ -106,11 +107,11 @@ class TestAttentionLayer(unittest.TestCase):
             "proj": "out_proj",
         }
         attn.load_state_dict(prefix_weights(prefix_dict, self.attn.state_dict()), strict=False)
-        attn.to(torch.float16).to("npu")
+        attn.to(torch.float16).to(device)
 
         hidden_states = torch.randn([1, 1024, 1152], dtype=torch.float16)
-        reconstitution_result = attn(hidden_states.to("npu")).reshape(1, -1)
-        attn_result = self.attn(hidden_states.to(torch.float32)).to(torch.float16).reshape(1, -1).to("npu")
+        reconstitution_result = attn(hidden_states.to(device)).reshape(1, -1)
+        attn_result = self.attn(hidden_states.to(torch.float32)).to(torch.float16).reshape(1, -1).to(device)
         csoine_sim = torch.cosine_similarity(reconstitution_result, attn_result)[0]
         self.assertGreaterEqual(csoine_sim, 0.99)
     
@@ -118,8 +119,6 @@ class TestAttentionLayer(unittest.TestCase):
         """
         测试Attention和OpenSora的CrossAttention的权重映射和精度
         """
-        import torch_npu
-        torch_npu.npu.set_device(0)
         attn = ReconstitutionAttention(
             attention_dim=1152,
             cross_attention_dim=1152,
@@ -133,16 +132,17 @@ class TestAttentionLayer(unittest.TestCase):
             "kv_linear": "kv_proj",
             "proj": "out_proj",
         }
+        device = "npu"
         attn.load_state_dict(prefix_weights(prefix_dict, self.cross_attn.state_dict()), strict=False)
-        attn.to(torch.float16).to("npu")
+        attn.to(torch.float16).to(device)
 
         hidden_states = torch.randn([1, 1024, 1152], dtype=torch.float16)
         encoder_hidden_states = torch.randn([1, 240, 1152], dtype=torch.float16)
-        reconstitution_result = attn(hidden_states.to("npu"), encoder_hidden_states.to("npu")).reshape(1, -1)
+        reconstitution_result = attn(hidden_states.to(device), encoder_hidden_states.to(device)).reshape(1, -1)
         
         attn_result = self.cross_attn(
             hidden_states.to(torch.float32), encoder_hidden_states.to(torch.float32))
-        attn_result = attn_result.to(torch.float16).reshape(1, -1).to("npu")
+        attn_result = attn_result.to(torch.float16).reshape(1, -1).to(device)
 
         csoine_sim = torch.cosine_similarity(reconstitution_result, attn_result)[0]
         self.assertGreaterEqual(csoine_sim, 0.99)
@@ -150,4 +150,5 @@ class TestAttentionLayer(unittest.TestCase):
 
 if __name__ == '__main__':
     torch.manual_seed(1234) # 1234: rand seed
+    torch_npu.npu.set_device(0)
     unittest.main()

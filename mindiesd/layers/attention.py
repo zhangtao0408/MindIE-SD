@@ -36,8 +36,7 @@ import torch_npu
 
 from .norm import get_normalization_helper, LlamaRMSNorm
 from .embedding import get_embedding_helper
-
-from mindiesd.utils.utils import is_npu_available
+from ..utils.utils import is_npu_available
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -327,7 +326,8 @@ class AttnProcessor:
             kv = attn.kv_proj(encoder_hidden_states)
             key, value = kv.reshape(batch_size, -1, 2, attn.num_heads, attn.head_dim).unbind(2) # B S 2 H
         else:
-            query, key, value = attn.qkv_proj(hidden_states).reshape(batch_size, -1, 3, attn.num_heads, attn.head_dim).unbind(2) # B S 3 H
+            qkv = attn.qkv_proj(hidden_states)
+            query, key, value = qkv.reshape(batch_size, -1, 3, attn.num_heads, attn.head_dim).unbind(2) # B S 3 H
         query = query.reshape(batch_size, -1, attn.num_heads, attn.head_dim).transpose(1, 2) # BNSD
         key = key.reshape(batch_size, -1, attn.num_heads, attn.head_dim).transpose(1, 2) # BNSD
         value = value.reshape(batch_size, -1, attn.num_heads, attn.head_dim).transpose(1, 2) # BNSD

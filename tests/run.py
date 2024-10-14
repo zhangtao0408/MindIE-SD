@@ -26,6 +26,8 @@ def load_tests_from_files(folder_path):
     test_suite = unittest.TestSuite()
     for foldername, _, filenames in os.walk(folder_path):
         for filename in filenames:
+            if 'open_sora' in foldername:
+                continue
             if re.match(r"^test_", filename) and re.search(r"py$", filename):
                 file_path = os.path.join(folder_path, foldername, filename)
                 module_name = os.path.splitext(os.path.relpath(file_path))[0].replace(os.path.sep, '.')
