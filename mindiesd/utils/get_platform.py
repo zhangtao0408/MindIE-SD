@@ -21,16 +21,16 @@ import torch_npu
 
 class NPUDevice(Enum):
     UNDEFINED = auto()
-    ASCEND310P = auto()
-    ASCEND910B = auto()
+    A2 = auto()
+    Duo = auto()
 
 
 def get_npu_device() -> NPUDevice:
     # 默认获取当前设备信息
     soc = torch_npu.npu.get_device_name()
     if "310" in soc:
-        return NPUDevice.ASCEND310P
+        return NPUDevice.Duo
     elif "910" in soc:
-        return NPUDevice.ASCEND910B
+        return NPUDevice.A2
     else:
         return NPUDevice.UNDEFINED
