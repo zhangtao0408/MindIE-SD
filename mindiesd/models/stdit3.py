@@ -276,6 +276,7 @@ class STDiT3Block(nn.Module):
         x = rearrange(x, "B T S C -> B (T S) C", t=new_t, s=new_s)
         return x, new_s, new_t
 
+
 def check_config(config):
     checklist = {
         "in_channels" : config.in_channels,
