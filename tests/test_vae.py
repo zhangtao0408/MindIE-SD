@@ -30,6 +30,10 @@ from mindiesd.models.vae import VideoAutoencoderConfig
 from mindiesd.models.vae_temporal import vae_temporal_sd
 
 
+DOWNENCODERBLOCK2D = "DownEncoderBlock2D"
+UPDECODERBLOCK2D = "UpDecoderBlock2D"
+
+
 class TestSpatialVAE(nn.Module):
     def __init__(self):
         super().__init__()
@@ -42,10 +46,10 @@ class TestSpatialVAE(nn.Module):
                 512
             ],
             down_block_types=[
-                "DownEncoderBlock2D",
-                "DownEncoderBlock2D",
-                "DownEncoderBlock2D",
-                "DownEncoderBlock2D"
+                DOWNENCODERBLOCK2D,
+                DOWNENCODERBLOCK2D,
+                DOWNENCODERBLOCK2D,
+                DOWNENCODERBLOCK2D
             ],
             in_channels=3,
             latent_channels=4,
@@ -55,10 +59,10 @@ class TestSpatialVAE(nn.Module):
             sample_size=512,
             scaling_factor=0.13025,
             up_block_types=[
-                "UpDecoderBlock2D",
-                "UpDecoderBlock2D",
-                "UpDecoderBlock2D",
-                "UpDecoderBlock2D"
+                UPDECODERBLOCK2D,
+                UPDECODERBLOCK2D,
+                UPDECODERBLOCK2D,
+                UPDECODERBLOCK2D
             ],
             force_upcast=False
         )
