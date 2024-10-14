@@ -120,7 +120,7 @@ class TestVideoAutoencoder(unittest.TestCase):
     def test_invalid_config(self):
         try:
             config = VideoAutoencoderConfig(from_pretrained="test_models/vae")
-            invalid_path = "123/123"
+            invalid_path = "invalid_path"
             config.vae_2d['from_pretrained'] = invalid_path
             vae = VideoAutoencoder(config)
         except Exception as e:
