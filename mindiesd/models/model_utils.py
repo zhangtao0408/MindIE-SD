@@ -40,8 +40,9 @@ class DiffusionModel(nn.Module):
     @classmethod
     def from_pretrained(cls, model_path, **kwargs):
         dtype = kwargs.pop('dtype', None) # get dtype from kwargs
-        if not isinstance(dtype, torch.dtype):
-            raise ValueError("dtype should be a torch dtype")
+        if not (dtype in {torch.bfloat16, torch.float16}):
+            raise ValueError("dtype should be a torch.bfloat16 or torch.float16")
+
         # 1. check model_path and weights_path
         real_path = os.path.abspath(model_path)
         if not (os.path.exists(real_path) and os.path.isdir(real_path)):

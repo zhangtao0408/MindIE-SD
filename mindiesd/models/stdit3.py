@@ -58,21 +58,6 @@ class STDiT3Config(ConfigMixin):
             cache_start_steps=5,
     ):
         super().__init__()
-        checkbool = ["enable_flash_attn", "enable_sequence_parallelism", "use_cache"]
-        for config_set_name in checkbool:
-            if not isinstance(locals().get(config_set_name), bool):
-                logger.error("%s is not bool type", config_set_name)
-                raise ValueError("%s is not bool type" % (config_set_name))
-                
-        checkint = ["in_channels", "caption_channels", "cache_interval", "cache_start", "num_cache_layer", "cache_start_steps"] 
-        for config_set_name in checkint:
-            if not isinstance(locals().get(config_set_name), int) or locals().get(config_set_name) in [False, True]:
-                logger.error("%s is not int type", config_set_name)
-                raise ValueError("%s is not int type" % (config_set_name))
-
-            elif locals().get(config_set_name) < 0:
-                logger.error("%s should be positve", config_set_name)
-                raise ValueError("%s should be positve" % (config_set_name))
 
         self.input_size = input_size
         self.in_channels = in_channels
@@ -101,6 +86,38 @@ class STDiT3Config(ConfigMixin):
         self.cache_start_steps = cache_start_steps
 
         super().__init__()
+
+        #check whether the input paramters satisfy the requirement
+        self.checkbool()
+        self.checkint()
+        
+        def checkbool(self):
+            checklist = {
+                "enable_flash_attn" : self.enable_flash_attn, 
+                "enable_sequence_parallelism" : self.enable_sequence_parallelism,
+                "use_cache" : self.use_cache
+            }
+            for k, v in checklist.items():
+                if not isinstance(v, bool):
+                    logger.error("%s is not bool type", k)
+                    raise ValueError("%s is not bool type" % (k))
+        
+        def checkint(self):
+            checklist = {
+                "in_channels" : self.in_channels,
+                "caption_channels" : self.caption_channels,
+                "cache_interval" : self.cache_interval, 
+                "cache_start" : self.cache_start,
+                "num_cache_layer" : self.num_cache_layer,
+                "cache_start_steps": self.cache_start_steps
+            }
+            for k, v in checklist.items():
+                if not isinstance(v, int) or v is False or v is True:
+                    logger.error("%s is not int type", k)
+                    raise ValueError("%s is not int type" % (k))
+                elif v < 0:
+                    logger.error("%s should be positve", k)
+                    raise ValueError("%s should be positve" % (k))
 
 
 class T2IFinalLayer(nn.Module):
