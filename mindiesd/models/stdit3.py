@@ -276,6 +276,20 @@ class STDiT3Block(nn.Module):
         x = rearrange(x, "B T S C -> B (T S) C", t=new_t, s=new_s)
         return x, new_s, new_t
 
+def check_config(config):
+    checklist = {
+        "in_channels" : config.in_channels,
+        "caption_channels" : config.caption_channels,
+        "cache_interval" : config.cache_interval, 
+        "cache_start" : config.cache_start,
+        "num_cache_layer" : config.num_cache_layer,
+        "cache_start_steps": config.cache_start_steps
+    }
+    for k, v in checklist.items():
+        if v < 0:
+            logger.error("%s should be positve", k)
+            raise ValueError("%s should be positve" % (k))
+
 
 class STDiT3(DiffusionModel):
     config_class = STDiT3Config
@@ -284,7 +298,7 @@ class STDiT3(DiffusionModel):
     def __init__(self, config):
         super().__init__(config)
         #check whether the input paramters satisfy the requirement
-        self._check_config(config) 
+        check_config(config) 
 
         self.pred_sigma = config.pred_sigma
         self.in_channels = config.in_channels
@@ -328,20 +342,6 @@ class STDiT3(DiffusionModel):
                 param.requires_grad = False
 
         self._init_cache(config)
-        
-    def _check_config(self, config):
-        checklist = {
-            "in_channels" : config.in_channels,
-            "caption_channels" : config.caption_channels,
-            "cache_interval" : config.cache_interval, 
-            "cache_start" : config.cache_start,
-            "num_cache_layer" : config.num_cache_layer,
-            "cache_start_steps": config.cache_start_steps
-        }
-        for k, v in checklist.items():
-            if v < 0:
-                logger.error("%s should be positve", k)
-                raise ValueError("%s should be positve" % (k))
 
     def forward(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0, **kwargs):
 
