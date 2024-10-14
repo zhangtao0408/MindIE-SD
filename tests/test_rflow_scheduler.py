@@ -38,7 +38,7 @@ class TestRFlowScheduler(unittest.TestCase):
         i = 9
         noise = torch.randn([1, 4, 9, 90, 160], dtype=torch.float16)
         result = self.scheduler.step(pred, timesteps, i, noise)
-        self.assertTrue(result.shape == (1, 4, 9, 90, 160))
+        self.assertEqual(result.shape, (1, 4, 9, 90, 160))
 
 
 if __name__ == '__main__':
