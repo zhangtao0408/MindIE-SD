@@ -24,6 +24,21 @@ from torch.nn.parameter import Parameter
 import torch.distributed as dist
 from mindiesd.layers.utils import rearrange
 from mindiesd.utils.utils import is_npu_available
+from ..utils.log import logger
+
+
+def get_normalization_helper(norm_type: str, norm_dim: int, eps: float = 1e-5):
+    match norm_type:
+        case None:
+            return nn.Identity()
+        case 'layer_norm':
+            return nn.LayerNorm(norm_dim, eps=eps)
+        case 'llama_rms_norm':
+            return LlamaRMSNorm(norm_dim, eps=eps)
+        case _:
+            error_msg = "`norm_type` is not supported!"
+            logger.error(error_msg)
+            raise ValueError(error_msg)
 
 
 class AdaLayerNorm(nn.Module):
