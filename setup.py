@@ -18,7 +18,7 @@ import os
 import sys
 import argparse
 from setuptools import setup, find_packages
-sd
+
 
 os.environ["SOURCE_DATE_EPOCH"] = "0"
 # 创建一个参数解析实例
