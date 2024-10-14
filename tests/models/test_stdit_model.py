@@ -159,7 +159,7 @@ class TestDiffusionModel(unittest.TestCase):
         x = x.to(device)
         y = y.to(device)
         timestep = timestep.to(device)
-        fps = torch.tensor([8], device=, dtype=torch.bfloat16)
+        fps = torch.tensor([8], device=NPU, dtype=torch.bfloat16)
         height = torch.tensor([720], device=NPU, dtype=torch.bfloat16)
         width = torch.tensor([1280], device=NPU, dtype=torch.bfloat16)
         test_result = test_model.forward(x, timestep, y, fps=fps, width=width, height=height).reshape(1, -1)

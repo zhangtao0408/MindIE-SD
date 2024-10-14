@@ -88,23 +88,6 @@ class STDiT3Config(ConfigMixin):
 
         super().__init__()
 
-        #check whether the input paramters satisfy the requirement
-        self.checkint()   
-        
-        def checkint(self):
-            checklist = {
-                "in_channels" : self.in_channels,
-                "caption_channels" : self.caption_channels,
-                "cache_interval" : self.cache_interval, 
-                "cache_start" : self.cache_start,
-                "num_cache_layer" : self.num_cache_layer,
-                "cache_start_steps": self.cache_start_steps
-            }
-            for k, v in checklist.items():
-                if v < 0:
-                    logger.error("%s should be positve", k)
-                    raise ValueError("%s should be positve" % (k))
-
 
 class T2IFinalLayer(nn.Module):
     """
@@ -300,6 +283,9 @@ class STDiT3(DiffusionModel):
 
     def __init__(self, config):
         super().__init__(config)
+        #check whether the input paramters satisfy the requirement
+        self._check_config(config) 
+
         self.pred_sigma = config.pred_sigma
         self.in_channels = config.in_channels
         self.out_channels = config.in_channels * 2 if config.pred_sigma else config.in_channels
@@ -342,6 +328,20 @@ class STDiT3(DiffusionModel):
                 param.requires_grad = False
 
         self._init_cache(config)
+        
+    def _check_config(self, config):
+        checklist = {
+            "in_channels" : config.in_channels,
+            "caption_channels" : config.caption_channels,
+            "cache_interval" : config.cache_interval, 
+            "cache_start" : config.cache_start,
+            "num_cache_layer" : config.num_cache_layer,
+            "cache_start_steps": config.cache_start_steps
+        }
+        for k, v in checklist.items():
+            if v < 0:
+                logger.error("%s should be positve", k)
+                raise ValueError("%s should be positve" % (k))
 
     def forward(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0, **kwargs):
 
