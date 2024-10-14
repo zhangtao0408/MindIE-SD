@@ -44,12 +44,17 @@ logger = logging.getLogger(__name__)
 
 class VideoAutoencoderKL(nn.Module):
     def __init__(
-            self, from_pretrained=None, micro_batch_size=None, cache_dir=None, local_files_only=False, subfolder=None
+            self, from_pretrained, micro_batch_size=None, cache_dir=None, local_files_only=False, subfolder=None
     ):
         super().__init__()
 
+        real_path = os.path.abspath(from_pretrained)
+        if not (os.path.exists(real_path) and os.path.isdir(real_path)):
+            logger.error("from_pretrained is invalid!")
+            raise ValueError("from_pretrained is invalid!")
+
         self.module = AutoencoderKL.from_pretrained(
-            from_pretrained,
+            real_path,
             cache_dir=cache_dir,
             local_files_only=local_files_only,
             subfolder=subfolder,
@@ -156,7 +161,7 @@ class VideoAutoencoderConfig(ConfigMixin):
 
     def __init__(
             self,
-            from_pretrained=None,
+            from_pretrained,
             set_patch_parallel=False,
             **kwargs,
     ):
@@ -182,6 +187,9 @@ class VideoAutoencoder(DiffusionModel):
     def __init__(self, config: VideoAutoencoderConfig):
         super().__init__(config=config)
 
+        if not isinstance(config.set_patch_parallel, bool):
+            logger.error("set_patch_parallel must be boolean")
+            raise TypeError("set_patch_parallel must be boolean")
         self.set_patch_parallel = config.set_patch_parallel
         self.spatial_vae = VideoAutoencoderKL(**config.vae_2d)
         self.spatial_vae.to("npu")
