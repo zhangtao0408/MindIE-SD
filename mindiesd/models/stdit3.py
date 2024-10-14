@@ -41,6 +41,7 @@ from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
 from mindiesd.utils.log import logger
 
+
 class STDiT3Config(ConfigMixin):
     config_name = 'config.json'
 

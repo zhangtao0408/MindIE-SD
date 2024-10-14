@@ -28,10 +28,10 @@ from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
 from mindiesd.models import STDiT3, STDiT3Config
 
-
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 torch.npu.set_device(7)
+
 
 class TestModel(nn.Module):
     def __init__(self):
@@ -39,7 +39,7 @@ class TestModel(nn.Module):
         self.dit = STDiT3(STDiT3Config())
     
     def forward(self, x, timestep, y, fps, width, height):
-        return self.dit(x,timestep, y, fps=fps, width = width, height=height)
+        return self.dit(x, timestep, y, fps=fps, width=width, height=height)
 
 
 class ModelConfig(STDiT3Config):
@@ -58,7 +58,7 @@ class TestModelPth(DiffusionModel):
         self.dit = STDiT3(config)
     
     def forward(self, x, timestep, y, fps, width, height):
-        return self.dit(x,timestep, y, fps=fps, width = width, height=height)
+        return self.dit(x, timestep, y, fps=fps, width=width, height=height)
 
 
 class TestModelSafetensors(DiffusionModel):
@@ -69,8 +69,8 @@ class TestModelSafetensors(DiffusionModel):
         super().__init__(config)
         self.dit = STDiT3(config)
     
-    def forward(self, x,timestep, y, fps, width, height):
-        return self.dit(x,timestep, y, fps=fps, width = width, height=height)
+    def forward(self, x, timestep, y, fps, width, height):
+        return self.dit(x, timestep, y, fps=fps, width=width, height=height)
 
 
 class TestModelInvalidPth(DiffusionModel):
@@ -81,8 +81,8 @@ class TestModelInvalidPth(DiffusionModel):
         super().__init__(config)
         self.dit = STDiT3(config)
     
-    def forward(self, x,timestep, y, fps, width, height):
-        return self.dit(x,timestep, y, fps=fps, width = width, height=height)
+    def forward(self, x, timestep, y, fps, width, height):
+        return self.dit(x, timestep, y, fps=fps, width=width, height=height)
 
 
 class TestModelInvalidSafetensors(DiffusionModel):
@@ -93,8 +93,8 @@ class TestModelInvalidSafetensors(DiffusionModel):
         super().__init__(config)
         self.dit = STDiT3(config)
     
-    def forward(self, x,timestep, y, fps, width, height):
-        return self.dit(x,timestep, y, fps=fps, width = width, height=height)
+    def forward(self, x, timestep, y, fps, width, height):
+        return self.dit(x, timestep, y, fps=fps, width=width, height=height)
 
 
 class ModelConfigInvalid(ConfigMixin):
@@ -112,8 +112,8 @@ class TestModelConfigInvalid(DiffusionModel):
         super().__init__(config)
         self.dit = STDiT3(config)
     
-    def forward(self, x,timestep, y, fps, width, height):
-        return self.dit(x,timestep, y, fps=fps, width = width, height=height)
+    def forward(self, x, timestep, y, fps, width, height):
+        return self.dit(x, timestep, y, fps=fps, width=width, height=height)
 
 
 class TestDiffusionModel(unittest.TestCase):
@@ -129,7 +129,7 @@ class TestDiffusionModel(unittest.TestCase):
     def test_from_pretrained_pth(self):
         test_model = TestModelPth.from_pretrained("./test_models", dtype=torch.bfloat16)
         x = torch.randn([2, 4, 9, 90, 160], dtype=torch.bfloat16)
-        timestep = torch.randint(0,1000,[2],dtype= torch.float32)
+        timestep = torch.randint(0, 1000, [2], dtype=torch.float32)
         y = torch.randn([2, 1, 300, 4096], dtype=torch.bfloat16)
         device = "npu"
         test_model.to(device).eval()
@@ -139,18 +139,18 @@ class TestDiffusionModel(unittest.TestCase):
         timestep = timestep.to(device)
         fps = torch.tensor([8], device="npu", dtype=torch.bfloat16)
         height = torch.tensor([720], device="npu", dtype=torch.bfloat16)
-        width = torch.tensor([1280],device="npu", dtype=torch.bfloat16)
-        test_result = test_model.forward(x, timestep, y, fps=fps, width = width, height=height).reshape(1, -1)
-        result = self.model.forward(x, timestep, y, fps=fps, width = width, height=height).reshape(1, -1)
+        width = torch.tensor([1280], device="npu", dtype=torch.bfloat16)
+        test_result = test_model.forward(x, timestep, y, fps=fps, width=width, height=height).reshape(1, -1)
+        result = self.model.forward(x, timestep, y, fps=fps, width=width, height=height).reshape(1, -1)
         self.assertGreater(torch.cosine_similarity(test_result, result)[0], 0.999)
-        test_model  = None
+        test_model = None
         torch.npu.empty_cache()
     
     @torch.no_grad()
     def test_from_pretrained_safetensors(self):
         test_model = TestModelSafetensors.from_pretrained("./test_models", dtype=torch.bfloat16)
         x = torch.randn([2, 4, 9, 90, 160], dtype=torch.bfloat16)
-        timestep = torch.randint(0,1000,[2],dtype= torch.float32)
+        timestep = torch.randint(0, 1000, [2], dtype=torch.float32)
         y = torch.randn([2, 1, 300, 4096], dtype=torch.bfloat16)
         device = "npu"
         test_model.to(device)
@@ -160,11 +160,11 @@ class TestDiffusionModel(unittest.TestCase):
         timestep = timestep.to(device)
         fps = torch.tensor([8], device="npu", dtype=torch.bfloat16)
         height = torch.tensor([720], device="npu", dtype=torch.bfloat16)
-        width = torch.tensor([1280],device="npu", dtype=torch.bfloat16)
-        test_result = test_model.forward(x, timestep, y, fps=fps, width = width, height=height).reshape(1, -1)
-        result = self.model.forward(x, timestep, y, fps=fps, width = width, height=height).reshape(1, -1)
+        width = torch.tensor([1280], device="npu", dtype=torch.bfloat16)
+        test_result = test_model.forward(x, timestep, y, fps=fps, width=width, height=height).reshape(1, -1)
+        result = self.model.forward(x, timestep, y, fps=fps, width=width, height=height).reshape(1, -1)
         self.assertGreater(torch.cosine_similarity(test_result, result)[0], 0.999)
-        test_model  = None
+        test_model = None
         torch.npu.empty_cache()
 
     def test_from_pretrained_invalid_config(self):
