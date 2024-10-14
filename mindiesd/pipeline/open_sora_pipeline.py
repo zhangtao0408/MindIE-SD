@@ -19,6 +19,7 @@ import os
 import re
 from pprint import pformat
 from typing import Tuple, List
+import logging
 
 import ftfy
 import torch
@@ -35,6 +36,9 @@ from ..utils import (
 from ..models import STDiT3, VideoAutoencoder
 from ..schedulers import RFlowScheduler
 
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 torch.npu.config.allow_internal_format = False
 NUM_FRAMES = 'num_frames'
 
@@ -42,6 +46,11 @@ BAD_PUNCT_REGEX = re.compile(
     r"[" + "#®•©™&@·º½¾¿¡§~" + "\)" + "\(" + "\]" +
     "\[" + "\}" + "\{" + "\|" + "\\" + "\/" + "\*" + r"]{1,}"
 )  # noqa
+target_image_size = [(720, 1280), (512, 512)]
+target_num_frames = [32, 128]
+target_fps = [8]
+target_output_type = ["latent", "thwc"]
+target_dtype = [torch.bfloat16, torch.float16]
 
 
 class OpenSoraPipeline12(OpenSoraPipeline):
@@ -70,10 +79,11 @@ class OpenSoraPipeline12(OpenSoraPipeline):
 
         self.dtype = dtype
         self.text_encoder.to(self.dtype)
+        self.check_init_input()
 
     @torch.no_grad()
     def __call__(self, prompts=None, seed=42, output_type="latent"):
-
+        self.check_call_input(output_type, prompts, seed)
         stream = torch_npu.npu.Stream(self.device)
 
         with torch_npu.npu.stream(stream):
@@ -138,6 +148,42 @@ class OpenSoraPipeline12(OpenSoraPipeline):
             return videos
         else:
             return all_videos
+
+    def check_call_input(self, output_type, prompts, seed):
+        if not isinstance(prompts, list):
+            raise TypeError(f"prompts must be an instance of list")
+        if not isinstance(seed, int):
+            raise TypeError(f"seed must be an instance of int")
+        if len(prompts) != 1:
+            logger.error("prompts len must be 1")
+            raise ValueError("prompts len must be 1")
+        if output_type not in target_output_type:
+            logger.error("output_type not in target_output_type")
+            raise ValueError("output_type not in target_output_type")
+        if seed < 0:
+            logger.error("Seed should be a non-negative integer")
+            raise ValueError("Seed should be a non-negative integer")
+
+    def check_init_input(self):
+        type_checks = {
+            "text_encoder": T5EncoderModel,
+            "transformer": STDiT3,
+            "vae": VideoAutoencoder,
+            "scheduler": RFlowScheduler
+        }
+
+        for attr, expected_type in type_checks.items():
+            if hasattr(self, attr) and not isinstance(getattr(self, attr), expected_type):
+                raise TypeError(f"{attr} must be an instance of {expected_type.name}")
+        value_checks = {
+            "num_frames": (self.num_frames, target_num_frames),
+            "image_size": (self.image_size, target_image_size),
+            "fps": (self.fps, target_fps),
+            "dtype": (self.dtype, target_dtype)
+        }
+        for attr, (val, target_vals) in value_checks.items():
+            if hasattr(self, attr) and val not in target_vals:
+                raise TypeError(f"{attr} must be expected target of {target_vals}")
 
     def _video_write(self, x):
         x = [x[0][0]]
@@ -417,4 +463,3 @@ class OpenSoraPipeline12(OpenSoraPipeline):
             return text
         else:
             return text.lower().strip()
-
