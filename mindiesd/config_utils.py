@@ -23,13 +23,18 @@ from .utils.log import logger
 
 class ConfigMixin:
     config_name = None
-    
+
     @classmethod
     def load_config(cls, model_path, **kwargs) -> Tuple[Dict, Dict]:
         if cls.config_name is None:
             logger.error("config_name is not defined.")
             raise ValueError("config_name is not defined.")
-        
+
+        if model_path is None:
+            logger.error("model_path must not be None")
+            raise ValueError("model_path must not be None")
+
+        model_path = os.path.abspath(model_path)
         config_path = os.path.join(model_path, cls.config_name)
         if not (os.path.exists(config_path) and os.path.isfile(config_path)):
             logger.error("%s is not found in %s!", cls.config_name, model_path)
