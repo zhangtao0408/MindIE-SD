@@ -48,15 +48,15 @@ class STDiT3Config(ConfigMixin):
     def __init__(
             self,
             input_size=(None, None, None),
-            in_channels=4,
-            caption_channels=4096,
-            enable_flash_attn=True,
-            enable_sequence_parallelism=False,
-            use_cache=True,
-            cache_interval=2,
-            cache_start=3,
-            num_cache_layer=13,
-            cache_start_steps=5,
+            in_channels: int = 4,
+            caption_channels: int = 4096,
+            enable_flash_attn: bool = True,
+            enable_sequence_parallelism: bool = False,
+            use_cache: bool = True,
+            cache_interval: int = 2,
+            cache_start: int = 3,
+            num_cache_layer: int = 13,
+            cache_start_steps: int = 5,
     ):
         super().__init__()
 
@@ -89,19 +89,7 @@ class STDiT3Config(ConfigMixin):
         super().__init__()
 
         #check whether the input paramters satisfy the requirement
-        self.checkbool()
-        self.checkint()
-        
-        def checkbool(self):
-            checklist = {
-                "enable_flash_attn" : self.enable_flash_attn, 
-                "enable_sequence_parallelism" : self.enable_sequence_parallelism,
-                "use_cache" : self.use_cache
-            }
-            for k, v in checklist.items():
-                if not isinstance(v, bool):
-                    logger.error("%s is not bool type", k)
-                    raise ValueError("%s is not bool type" % (k))
+        self.checkint()   
         
         def checkint(self):
             checklist = {
@@ -113,10 +101,7 @@ class STDiT3Config(ConfigMixin):
                 "cache_start_steps": self.cache_start_steps
             }
             for k, v in checklist.items():
-                if not isinstance(v, int) or v is False or v is True:
-                    logger.error("%s is not int type", k)
-                    raise ValueError("%s is not int type" % (k))
-                elif v < 0:
+                if v < 0:
                     logger.error("%s should be positve", k)
                     raise ValueError("%s should be positve" % (k))
 
