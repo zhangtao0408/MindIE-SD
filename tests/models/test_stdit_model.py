@@ -31,6 +31,7 @@ from mindiesd.models import STDiT3, STDiT3Config
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 torch.npu.set_device(7)
+NPU = "npu"
 
 
 class TestModel(nn.Module):
@@ -131,15 +132,15 @@ class TestDiffusionModel(unittest.TestCase):
         x = torch.randn([2, 4, 9, 90, 160], dtype=torch.bfloat16)
         timestep = torch.randint(0, 1000, [2], dtype=torch.float32)
         y = torch.randn([2, 1, 300, 4096], dtype=torch.bfloat16)
-        device = "npu"
+        device = NPU
         test_model.to(device).eval()
         self.model.to(device).eval()
         x = x.to(device)
         y = y.to(device)
         timestep = timestep.to(device)
-        fps = torch.tensor([8], device="npu", dtype=torch.bfloat16)
-        height = torch.tensor([720], device="npu", dtype=torch.bfloat16)
-        width = torch.tensor([1280], device="npu", dtype=torch.bfloat16)
+        fps = torch.tensor([8], device=NPU, dtype=torch.bfloat16)
+        height = torch.tensor([720], device=NPU, dtype=torch.bfloat16)
+        width = torch.tensor([1280], device=NPU, dtype=torch.bfloat16)
         test_result = test_model.forward(x, timestep, y, fps=fps, width=width, height=height).reshape(1, -1)
         result = self.model.forward(x, timestep, y, fps=fps, width=width, height=height).reshape(1, -1)
         self.assertGreater(torch.cosine_similarity(test_result, result)[0], 0.999)
@@ -152,15 +153,15 @@ class TestDiffusionModel(unittest.TestCase):
         x = torch.randn([2, 4, 9, 90, 160], dtype=torch.bfloat16)
         timestep = torch.randint(0, 1000, [2], dtype=torch.float32)
         y = torch.randn([2, 1, 300, 4096], dtype=torch.bfloat16)
-        device = "npu"
+        device = NPU
         test_model.to(device)
         self.model.to(device)
         x = x.to(device)
         y = y.to(device)
         timestep = timestep.to(device)
-        fps = torch.tensor([8], device="npu", dtype=torch.bfloat16)
-        height = torch.tensor([720], device="npu", dtype=torch.bfloat16)
-        width = torch.tensor([1280], device="npu", dtype=torch.bfloat16)
+        fps = torch.tensor([8], device=, dtype=torch.bfloat16)
+        height = torch.tensor([720], device=NPU, dtype=torch.bfloat16)
+        width = torch.tensor([1280], device=NPU, dtype=torch.bfloat16)
         test_result = test_model.forward(x, timestep, y, fps=fps, width=width, height=height).reshape(1, -1)
         result = self.model.forward(x, timestep, y, fps=fps, width=width, height=height).reshape(1, -1)
         self.assertGreater(torch.cosine_similarity(test_result, result)[0], 0.999)
