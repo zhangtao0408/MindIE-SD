@@ -142,7 +142,7 @@ def infer(args):
     pipe = OpenSoraPipeline12.from_pretrained(model_path=args.path,
                                               num_frames=args.num_frames, image_size=args.image_size, fps=args.fps,
                                               enable_sequence_parallelism=args.enable_sequence_parallelism,
-                                              dtype=torch.bfloat16)
+                                              dtype=dtype)
     pipe = compile_pipe(pipe)
 
     for i in range(loops):
