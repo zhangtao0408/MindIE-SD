@@ -39,7 +39,7 @@ from mindiesd.models.comm import (
 )
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
-
+from mindiesd.utils.log import logger
 
 class STDiT3Config(ConfigMixin):
     config_name = 'config.json'
@@ -58,6 +58,21 @@ class STDiT3Config(ConfigMixin):
             cache_start_steps=5,
     ):
         super().__init__()
+        checkbool = ["enable_flash_attn", "enable_sequence_parallelism", "use_cache"]
+        for config_set_name in checkbool:
+            if not isinstance(locals().get(config_set_name), bool):
+                logger.error("%s is not bool type", config_set_name)
+                raise ValueError("%s is not bool type" % (config_set_name))
+                
+        checkint = ["in_channels", "caption_channels", "cache_interval", "cache_start", "num_cache_layer", "cache_start_steps"] 
+        for config_set_name in checkint:
+            if not isinstance(locals().get(config_set_name), int) or locals().get(config_set_name) in [False, True]:
+                logger.error("%s is not int type", config_set_name)
+                raise ValueError("%s is not int type" % (config_set_name))
+
+            elif locals().get(config_set_name) < 0:
+                logger.error("%s should be positve", config_set_name)
+                raise ValueError("%s should be positve" % (config_set_name))
 
         self.input_size = input_size
         self.in_channels = in_channels
@@ -337,7 +352,7 @@ class STDiT3(DiffusionModel):
         _, _, tx, hx, wx = x.size()
         x_shape0_t, x_shape1_h, x_shape2_w = self._get_dynamic_size(x)
         s_hw = x_shape1_h * x_shape2_w
-        resolution_sq = (height[0].item() * width[0].item()) ** 0.5
+        resolution_sq = (height[0].to(torch.float32).item() * width[0].to(torch.float32).item()) ** 0.5
         scale = resolution_sq / self.input_sq_size
 
         # === get pos embed ===
