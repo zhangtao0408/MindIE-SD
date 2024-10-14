@@ -14,6 +14,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License
 
+
+import logging
 import unittest
 import sys
 import os
@@ -30,8 +32,12 @@ from mindiesd.models.vae import VideoAutoencoderConfig
 from mindiesd.models.vae_temporal import vae_temporal_sd
 
 
-DOWNENCODERBLOCK2D = "DownEncoderBlock2D"
-UPDECODERBLOCK2D = "UpDecoderBlock2D"
+DOWN_ENCODER_BLOCK2D = "DownEncoderBlock2D"
+UP_DECODER_BLOCK2D = "UpDecoderBlock2D"
+
+
+logger = logging.getLogger()
+logger.setLevel(logging.INFO)
 
 
 class TestSpatialVAE(nn.Module):
@@ -46,10 +52,10 @@ class TestSpatialVAE(nn.Module):
                 512
             ],
             down_block_types=[
-                DOWNENCODERBLOCK2D,
-                DOWNENCODERBLOCK2D,
-                DOWNENCODERBLOCK2D,
-                DOWNENCODERBLOCK2D
+                DOWN_ENCODER_BLOCK2D,
+                DOWN_ENCODER_BLOCK2D,
+                DOWN_ENCODER_BLOCK2D,
+                DOWN_ENCODER_BLOCK2D
             ],
             in_channels=3,
             latent_channels=4,
@@ -59,10 +65,10 @@ class TestSpatialVAE(nn.Module):
             sample_size=512,
             scaling_factor=0.13025,
             up_block_types=[
-                UPDECODERBLOCK2D,
-                UPDECODERBLOCK2D,
-                UPDECODERBLOCK2D,
-                UPDECODERBLOCK2D
+                UP_DECODER_BLOCK2D,
+                UP_DECODER_BLOCK2D,
+                UP_DECODER_BLOCK2D,
+                UP_DECODER_BLOCK2D
             ],
             force_upcast=False
         )
@@ -77,11 +83,6 @@ class TestVideoAutoencoder(unittest.TestCase):
         config = VideoAutoencoderConfig(from_pretrained="test_models/vae", set_patch_parallel=False)
         vae = VideoAutoencoder(config)
         torch.save(vae.state_dict(), "test_models/vae/model.pth")
-    
-    def test_config(self):
-        config = VideoAutoencoderConfig(from_pretrained="test_models/vae", set_patch_parallel=False)
-        vae = VideoAutoencoder(config)
-        self.assertIsNotNone(vae)
     
     def test_from_pretrained(self):
         sub_folder = "test_models/vae"
@@ -115,6 +116,17 @@ class TestVideoAutoencoder(unittest.TestCase):
                                                    set_patch_parallel=set_patch_parallel).to(torch.bfloat16).to(device)
             output = vae.decode(z=torch.ones([1, 4, 9, 90, 160], dtype=torch.bfloat16).to(device), num_frames=32)
         self.assertEqual(list(output.shape), [1, 3, 32, 720, 1280])
+    
+    def test_invalid_config(self):
+        try:
+            config = VideoAutoencoderConfig(from_pretrained="test_models/vae")
+            invalid_path = "123/123"
+            config.vae_2d['from_pretrained'] = invalid_path
+            vae = VideoAutoencoder(config)
+        except Exception as e:
+            logger.error(e)
+            config = None
+        self.assertIsNone(config)
 
 if __name__ == '__main__':
     unittest.main()
