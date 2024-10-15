@@ -18,7 +18,7 @@ import unittest
 import logging
 import sys
 import types
-from typing import Dict
+from typing import Dict, Optional
 import torch
 import torch_npu
 from rotary_embedding_torch import RotaryEmbedding as rope
@@ -35,6 +35,10 @@ logger.setLevel(logging.INFO)
 
 
 def prefix_weights(prefix_dict: Dict, weights):
+    """
+    通过prefix_dict来修正attention权重中满足字段的部分,返回修正后的权重dict
+    用来修正open-sora中attention部分的权重
+    """
     prefix_weight = {}
     for key in prefix_dict.keys():
         weight_key = key + '.weight'
@@ -47,8 +51,10 @@ def prefix_weights(prefix_dict: Dict, weights):
     return prefix_weight
 
 
-# open-sora cross attention 中forward依赖xformers，需要改写成cpu计算
 def cross_attention_forward(self, x, cond, mask=None):
+    """
+    open-sora 的cross attention中的forward依赖xformers,只能运行在GPU上,需要改写成cpu计算
+    """
     # query/value: img tokens; key: condition; mask: if padding tokens
     b, n, c = x.shape
 
@@ -70,6 +76,7 @@ def cross_attention_forward(self, x, cond, mask=None):
 
 class TestAttentionLayer(unittest.TestCase):
     def setUp(self):
+        # 构建Open-Sora中用的SelfAttention模块作为UT的精度基线
         self.rope = rope(72) # 72 is head_dim
         self.attn = Attention(
             dim=1152,
@@ -79,17 +86,21 @@ class TestAttentionLayer(unittest.TestCase):
             rope=self.rope.rotate_queries_or_keys
         )
 
+        # 构建Open-Sora中用的CrossAttention模块作为UT的精度基线
         self.cross_attn = MultiHeadCrossAttention(
             d_model=1152,
             num_heads=16,
         )
+        # 改写cross attention的forward方法(仅替换attention计算部分)以支持CPU计算
         self.cross_attn.forward = types.MethodType(cross_attention_forward, self.cross_attn)
 
     def test_self_attention(self):
         """
-        测试Attention和OpenSora的SelfAttention的权重映射和精度
+        测试使用MindIE SD中的Attention实现SelfAttention的功能
+        使用Open-Sora中的Attention cpu计算结果作为精度基线,要求输出结果满足余弦相似度大于0.99
         """
         device = "npu"
+        # 使用Attention构造 SelfAttention
         attn = ReconstitutionAttention(
             attention_dim=1152,
             cross_attention_dim=None,
@@ -100,6 +111,7 @@ class TestAttentionLayer(unittest.TestCase):
             attention_norm='llama_rms_norm',
             position_embedding='rope',
         )
+        # 加载Open-Sora基线Attention使用的权重
         prefix_dict = {
             "qkv": "qkv_proj",
             "q_norm": "norm_q",
@@ -107,26 +119,35 @@ class TestAttentionLayer(unittest.TestCase):
             "proj": "out_proj",
         }
         attn.load_state_dict(prefix_weights(prefix_dict, self.attn.state_dict()), strict=False)
+        
         attn.to(torch.float16).to(device)
-
+        # 随机数据测试Attention和基线的输出
         hidden_states = torch.randn([1, 1024, 1152], dtype=torch.float16)
-        reconstitution_result = attn(hidden_states.to(device)).reshape(1, -1)
-        attn_result = self.attn(hidden_states.to(torch.float32)).to(torch.float16).reshape(1, -1).to(device)
-        csoine_sim = torch.cosine_similarity(reconstitution_result, attn_result)[0]
+        # npu float16推理
+        reconstitution_result = attn(hidden_states.to(device))
+        # 基线attention cpu float32推理
+        attn_result = self.attn(hidden_states.to(torch.float32))
+
+        # 比较余弦相似度 > 0.99
+        csoine_sim = torch.cosine_similarity(
+            reconstitution_result.to(torch.float32).reshape(1, -1), attn_result.reshape(1, -1).to(device))[0]
         self.assertGreaterEqual(csoine_sim, 0.99)
     
     def test_cross_attention(self):
         """
-        测试Attention和OpenSora的CrossAttention的权重映射和精度
+        测试使用MindIE SD中的Attention实现CrossAttention的功能
+        使用Open-Sora中的MultiHeadCrossAttention cpu计算结果作为精度基线,要求输出结果满足余弦相似度大于0.99
         """
+        # 使用Attention构造 CrossAttention
         attn = ReconstitutionAttention(
             attention_dim=1152,
-            cross_attention_dim=1152,
+            cross_attention_dim=1152, # Cross Attention需要额外配置cross_attention_dim
             num_heads=16,
             head_dim=72,
             qkv_bias=True,
             out_proj_bias=True,
         )
+        # 加载Open-Sora基线Attention使用的权重
         prefix_dict = {
             "q_linear": "q_proj",
             "kv_linear": "kv_proj",
@@ -135,17 +156,76 @@ class TestAttentionLayer(unittest.TestCase):
         device = "npu"
         attn.load_state_dict(prefix_weights(prefix_dict, self.cross_attn.state_dict()), strict=False)
         attn.to(torch.float16).to(device)
-
+        # 随机数据测试Attention和基线的输出
         hidden_states = torch.randn([1, 1024, 1152], dtype=torch.float16)
         encoder_hidden_states = torch.randn([1, 240, 1152], dtype=torch.float16)
-        reconstitution_result = attn(hidden_states.to(device), encoder_hidden_states.to(device)).reshape(1, -1)
-        
+        # npu float16推理
+        reconstitution_result = attn(hidden_states.to(device), encoder_hidden_states.to(device))
+        # 基线attention cpu float32推理
         attn_result = self.cross_attn(
             hidden_states.to(torch.float32), encoder_hidden_states.to(torch.float32))
-        attn_result = attn_result.to(torch.float16).reshape(1, -1).to(device)
-
-        csoine_sim = torch.cosine_similarity(reconstitution_result, attn_result)[0]
+        attn_result = attn_result
+        # 比较余弦相似度 > 0.99
+        csoine_sim = torch.cosine_similarity(
+            reconstitution_result.to(torch.float32).reshape(1, -1), attn_result.reshape(1, -1).to(device))[0]
         self.assertGreaterEqual(csoine_sim, 0.99)
+    
+    def test_custom_attention(self):
+        """
+        测试Attention模块设置processor功能,使用自定义Processor来测试Attention能否执行自定义功能
+        """
+        # 定义自定义processor模块
+        class CustomProcessor:
+            def __call__(
+                self,
+                attn: Attention,
+                hidden_states: torch.Tensor,
+                custom_inputs: torch.Tensor, # 自定义额外输入
+                encoder_hidden_states: Optional[torch.Tensor] = None,
+                attention_mask: Optional[torch.Tensor] = None,
+                **kwargs,
+            ) -> torch.Tensor:
+                # 自定义attention计算流，此处使用简单的计算类比
+                return hidden_states + custom_inputs
+        
+        # 初始化attention,设置自定义processor
+        attn = ReconstitutionAttention(
+            attention_dim=1152,
+            cross_attention_dim=None,
+            num_heads=16,
+            head_dim=72,
+        )
+        attn.set_processor(CustomProcessor())
+        attn.to("npu")
+
+        hidden_states = torch.randn([1, 1024, 1152], dtype=torch.float32).to("npu")
+        custom_inputs = torch.randn([1, 1024, 1152], dtype=torch.float32).to("npu")
+        
+        # 构造用户自定义输入
+        kwargs = {"custom_inputs": custom_inputs}
+        attn_result = attn.forward(hidden_states, **kwargs)
+
+        expect_result = hidden_states + custom_inputs
+
+        self.assertTrue((attn_result == expect_result).all())
+
+    def test_invaled_attention_hidden_state(self):
+        """
+        测试attention forward时异常输入
+        """
+        attn = ReconstitutionAttention(
+            attention_dim=1152,
+            cross_attention_dim=None,
+            num_heads=16,
+            head_dim=72,
+        )
+        attn.to("npu")
+
+        hidden_states = torch.randn([1, 1024, 16, 72], dtype=torch.float32).to("npu")
+        with self.assertRaises(ValueError):
+            attn.forward(hidden_states)
+        with self.assertRaises(ValueError):
+            attn.forward(None)
 
 
 if __name__ == '__main__':

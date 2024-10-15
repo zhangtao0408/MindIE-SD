@@ -571,19 +571,29 @@ class ReconstitutionRotaryEmbedding(nn.Module):
         seq_before_head_dim=False,
     ):
         super().__init__()
-
+        # check inputs
+        if dim <= 2:
+            logger.error("`dim` must be greater than 2.")
+            raise ValueError("`dim` must be greater than 2.")
+        if theta <= 0.:
+            logger.error("`theta` must be a positive number.")
+            raise ValueError("`theta` must be a positive number.")
+        if interpolate_factor < 1.:
+            logger.error("`interpolate_factor` must be greater than or equal to 1.")
+            raise ValueError("`interpolate_factor` must be greater than or equal to 1.")
+        if theta_rescale_factor <= 0.:
+            logger.error("`theta_rescale_factor` must be a positive number.")
+            raise ValueError("`theta_rescale_factor` must be a positive number.")
+        
         theta *= theta_rescale_factor ** (dim / (dim - 2))
 
         freqs = 1. / (theta ** (torch.arange(0, dim, 2)[:(dim // 2)].float() / dim))
         self.freqs = nn.Parameter(freqs)
+        
         # default sequence dimension
         self.seq_before_head_dim = seq_before_head_dim
         self.default_seq_dim = -3 if seq_before_head_dim else -2
 
-        # interpolation factors
-        if interpolate_factor < 1.:
-            logger.error("interpolate_factor must be greater than or equal to 1.")
-            raise ValueError("interpolate_factor must be greater than or equal to 1.")
         self.interpolate_factor = interpolate_factor
 
     def get_seq_pos(self, seq_len, device, dtype, offset=0):
