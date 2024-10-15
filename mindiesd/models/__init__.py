@@ -15,6 +15,6 @@
 # limitations under the License.
 
 
-from .stdit3 import STDiT3
-from .vae import VideoAutoencoder
+from .stdit3 import STDiT3, STDiT3Config
+from .vae import VideoAutoencoder, VideoAutoencoderConfig
 from .parallel_mgr import set_parallel_manager

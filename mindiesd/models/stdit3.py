@@ -39,6 +39,7 @@ from mindiesd.models.comm import (
 )
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
+from mindiesd.utils.log import logger
 
 
 class STDiT3Config(ConfigMixin):
@@ -47,15 +48,15 @@ class STDiT3Config(ConfigMixin):
     def __init__(
             self,
             input_size=(None, None, None),
-            in_channels=4,
-            caption_channels=4096,
-            enable_flash_attn=True,
-            enable_sequence_parallelism=False,
-            use_cache=True,
-            cache_interval=2,
-            cache_start=3,
-            num_cache_layer=13,
-            cache_start_steps=5,
+            in_channels: int = 4,
+            caption_channels: int = 4096,
+            enable_flash_attn: bool = True,
+            enable_sequence_parallelism: bool = False,
+            use_cache: bool = True,
+            cache_interval: int = 2,
+            cache_start: int = 3,
+            num_cache_layer: int = 13,
+            cache_start_steps: int = 5,
     ):
         super().__init__()
 
@@ -276,12 +277,30 @@ class STDiT3Block(nn.Module):
         return x, new_s, new_t
 
 
+def check_config(config):
+    checklist = {
+        "in_channels" : config.in_channels,
+        "caption_channels" : config.caption_channels,
+        "cache_interval" : config.cache_interval, 
+        "cache_start" : config.cache_start,
+        "num_cache_layer" : config.num_cache_layer,
+        "cache_start_steps": config.cache_start_steps
+    }
+    for k, v in checklist.items():
+        if v < 0:
+            logger.error("%s should be positve", k)
+            raise ValueError("%s should be positve" % (k))
+
+
 class STDiT3(DiffusionModel):
     config_class = STDiT3Config
     weigths_name = 'model.pth'
 
     def __init__(self, config):
         super().__init__(config)
+        #check whether the input paramters satisfy the requirement
+        check_config(config) 
+
         self.pred_sigma = config.pred_sigma
         self.in_channels = config.in_channels
         self.out_channels = config.in_channels * 2 if config.pred_sigma else config.in_channels
@@ -337,7 +356,7 @@ class STDiT3(DiffusionModel):
         _, _, tx, hx, wx = x.size()
         x_shape0_t, x_shape1_h, x_shape2_w = self._get_dynamic_size(x)
         s_hw = x_shape1_h * x_shape2_w
-        resolution_sq = (height[0].item() * width[0].item()) ** 0.5
+        resolution_sq = (height[0].to(torch.float32).item() * width[0].to(torch.float32).item()) ** 0.5
         scale = resolution_sq / self.input_sq_size
 
         # === get pos embed ===
