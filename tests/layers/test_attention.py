@@ -118,7 +118,7 @@ class TestAttentionLayer(unittest.TestCase):
             "k_norm": "norm_k",
             "proj": "out_proj",
         }
-        attn.load_state_dict(prefix_weights(prefix_dict, self.attn.state_dict()), strict=False)
+        attn.load_state_dict(prefix_weights(prefix_dict, self.attn.state_dict()))
         
         attn.to(torch.float16).to(device)
         # 随机数据测试Attention和基线的输出
@@ -154,7 +154,7 @@ class TestAttentionLayer(unittest.TestCase):
             "proj": "out_proj",
         }
         device = "npu"
-        attn.load_state_dict(prefix_weights(prefix_dict, self.cross_attn.state_dict()), strict=False)
+        attn.load_state_dict(prefix_weights(prefix_dict, self.cross_attn.state_dict()))
         attn.to(torch.float16).to(device)
         # 随机数据测试Attention和基线的输出
         hidden_states = torch.randn([1, 1024, 1152], dtype=torch.float16)

@@ -561,7 +561,7 @@ class RotaryEmbedding(nn.Module):
 # rope重构类，用来替换RotaryEmbedding功能
 # 1.简化Rope为最原简洁的rope功能，如果有新功能如cache再添加新接口
 # 2.修改原始rotate_queries_or_keys接口为forward接口，原始foward接口改为get_freqs
-class ReconstitutionRotaryEmbedding(nn.Module):
+class ReconstitutionRotaryEmbedding:
     def __init__(
         self,
         dim: int,
@@ -587,8 +587,7 @@ class ReconstitutionRotaryEmbedding(nn.Module):
         
         theta *= theta_rescale_factor ** (dim / (dim - 2))
 
-        freqs = 1. / (theta ** (torch.arange(0, dim, 2)[:(dim // 2)].float() / dim))
-        self.freqs = nn.Parameter(freqs)
+        self.freqs = 1. / (theta ** (torch.arange(0, dim, 2)[:(dim // 2)].float() / dim))
         
         # default sequence dimension
         self.seq_before_head_dim = seq_before_head_dim
@@ -642,12 +641,12 @@ class ReconstitutionRotaryEmbedding(nn.Module):
             offset=0
     ):
         freqs = self.freqs
-
+        freqs = freqs.to(t.device).to(t.dtype)
         freqs = einsum('..., f -> ... f', t.type(freqs.dtype), freqs)
         freqs = torch.repeat_interleave(freqs, repeats=2, dim=-1)
         return freqs
     
-    def forward(self, t, seq_dim=None, offset=0):
+    def __call__(self, t, seq_dim=None, offset=0):
         # 进入这个函数
         seq_dim = default(seq_dim, self.default_seq_dim)
 
