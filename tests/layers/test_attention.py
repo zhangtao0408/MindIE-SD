@@ -195,11 +195,12 @@ class TestAttentionLayer(unittest.TestCase):
             num_heads=16,
             head_dim=72,
         )
+        device = "npu"
         attn.set_processor(CustomProcessor())
-        attn.to("npu")
+        attn.to(device)
 
-        hidden_states = torch.randn([1, 1024, 1152], dtype=torch.float32).to("npu")
-        custom_inputs = torch.randn([1, 1024, 1152], dtype=torch.float32).to("npu")
+        hidden_states = torch.randn([1, 1024, 1152], dtype=torch.float32).to(device)
+        custom_inputs = torch.randn([1, 1024, 1152], dtype=torch.float32).to(device)
         
         # 构造用户自定义输入
         kwargs = {"custom_inputs": custom_inputs}
