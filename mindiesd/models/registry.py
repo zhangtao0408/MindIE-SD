@@ -1,4 +1,6 @@
-# Copyright 2024 Huawei Technologies Co., Ltd
+#!/usr/bin/env python
+# coding=utf-8
+# Copyright(C) 2024. Huawei Technologies Co.,Ltd. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -21,10 +23,10 @@ class CompileRegistry:
 
     def register(self, name, obj):
         self._registry[name] = obj
-    
+
     def get_all(self):
         return self._registry
-    
+
     def get(self, name):
         return self._registry.get(name)
 
@@ -36,4 +38,5 @@ def register(name):
     def decorator(obj):
         registry.register(name, obj)
         return obj
+
     return decorator
