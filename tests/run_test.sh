@@ -22,6 +22,9 @@ fi
 
 current_directory=$(dirname "$(readlink -f "$0")")
 
-${python_command} ${current_directory}/run.py 2>&1 | tee ${current_directory}/run.log
+${python_command} -m coverage run --source=../mindiesd ${current_directory}/run.py 2>&1 | tee ${current_directory}/run.log
+
+${python_command} -m coverage report
+${python_command} -m coverage xml -o ${current_directory}/coverage.xml
 
 ${python_command} ${current_directory}/scripts/unittest_summary.py ${current_directory}/run.log

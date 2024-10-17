@@ -90,7 +90,8 @@ class TestVideoAutoencoder(unittest.TestCase):
         set_patch_parallel = False
         vae = VideoAutoencoder.from_pretrained(sub_folder,
                                                from_pretrained=from_pretrained,
-                                               set_patch_parallel=set_patch_parallel)
+                                               set_patch_parallel=set_patch_parallel,
+                                               dtype=torch.bfloat16)
         self.assertIsNotNone(vae)
     
     def test_get_latent_size(self):
@@ -99,7 +100,8 @@ class TestVideoAutoencoder(unittest.TestCase):
         set_patch_parallel = False
         vae = VideoAutoencoder.from_pretrained(sub_folder,
                                                from_pretrained=from_pretrained,
-                                               set_patch_parallel=set_patch_parallel)
+                                               set_patch_parallel=set_patch_parallel,
+                                               dtype=torch.bfloat16)
         sub_latent_size = vae.get_latent_size(input_size=(32, 720, 1280))
         self.assertEqual(sub_latent_size, [9, 90, 160])
     
@@ -113,7 +115,8 @@ class TestVideoAutoencoder(unittest.TestCase):
         with torch.no_grad():
             vae = VideoAutoencoder.from_pretrained(sub_folder,
                                                    from_pretrained=from_pretrained, 
-                                                   set_patch_parallel=set_patch_parallel).to(torch.bfloat16).to(device)
+                                                   set_patch_parallel=set_patch_parallel,
+                                                   dtype=torch.bfloat16).to(torch.bfloat16).to(device)
             output = vae.decode(z=torch.ones([1, 4, 9, 90, 160], dtype=torch.bfloat16).to(device), num_frames=32)
         self.assertEqual(list(output.shape), [1, 3, 32, 720, 1280])
     
