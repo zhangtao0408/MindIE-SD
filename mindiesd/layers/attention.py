@@ -262,6 +262,9 @@ class ReconstitutionAttention(nn.Module):
         super().__init__()
 
         self.num_heads = num_heads
+        if head_dim <= 0:
+            logger.error("`head_dim` must be greater than 0.")
+            raise ValueError("`head_dim` must be greater than 0.")
         self.head_dim = head_dim
 
         self.is_cross_attention = cross_attention_dim is not None
