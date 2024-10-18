@@ -14,6 +14,9 @@
 # limitations under the License.
 set -e
 
+# 下载open-sora代码作为精度验证基线
+git clone https://gitee.com/xixihahas/Open-Sora.git open_sora
+
 if command -v python3 &> /dev/null; then
     python_command=python3
 else
