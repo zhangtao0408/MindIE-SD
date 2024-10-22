@@ -53,14 +53,6 @@ class OpenSoraPipeline(ConfigMixin):
 
     @classmethod
     def from_pretrained(cls, model_path, **kwargs):
-
-        initializers = {
-            TEXT_ENCODER: init_text_encoder,
-            SCHEDULER: init_scheduler,
-            VAE: init_vae,
-            TOKENIZER: init_default
-        }
-
         num_frames = kwargs.pop(NUM_FRAMES, OPEN_SORA_DEFAULT_VIDEO_FRAME)
         image_size = kwargs.pop(IMAGE_SIZE, OPEN_SORA_DEFAULT_IMAGE_SIZE)
         fps = kwargs.pop(FPS, OPEN_SORA_DEFAULT_FPS)
@@ -68,10 +60,7 @@ class OpenSoraPipeline(ConfigMixin):
                                                  ENABLE_SEQUENCE_PARALLELISM_DEFAULT_VALUE)
         set_patch_parallel = kwargs.pop(SET_PATCH_PARALLEL, False)
 
-        real_path = os.path.abspath(model_path)
-        if not (os.path.exists(real_path) and os.path.isdir(real_path)):
-            raise ValueError("model path is invalid!")
-
+        real_path = _check_path(model_path)
         init_dict, config_dict = cls.load_config(real_path, **kwargs)
 
         init_list = [VAE, TEXT_ENCODER, TOKENIZER, TRANSFORMER, SCHEDULER]
@@ -97,36 +86,48 @@ class OpenSoraPipeline(ConfigMixin):
                 from_pretrained = kwargs.pop(FROM_PRETRAINED, sub_folder)
 
                 if key == TRANSFORMER:
-                    if pipe_init_dict.get(VAE) is None:
-                        raise ValueError("Cannot get module 'vae' in init list!")
-                    if not hasattr(pipe_init_dict.get(VAE), 'get_latent_size'):
-                        raise ValueError("Vae has no attribute 'get_latent_size'!")
+                    _check(pipe_init_dict)
                     latent_size = pipe_init_dict.get(VAE).get_latent_size((num_frames, *image_size))
-
                     in_channels = pipe_init_dict.get(VAE).out_channels
-
-                    if pipe_init_dict.get(TEXT_ENCODER) is None:
-                        raise ValueError("Cannot get module 'text_encoder' in init list!")
                     caption_channels = pipe_init_dict.get(TEXT_ENCODER).config.d_model
-                    pipe_init_dict[key] = class_obj.from_pretrained(sub_folder,
-                        input_size=latent_size, in_channels=in_channels,
-                        caption_channels=caption_channels,
-                        enable_sequence_parallelism=enable_sequence_parallelism,
-                        **kwargs)
+                    pipe_init_dict[key] = class_obj.from_pretrained(sub_folder, input_size=latent_size,
+                        in_channels=in_channels, caption_channels=caption_channels,
+                        enable_sequence_parallelism=enable_sequence_parallelism, **kwargs)
                 else:
-                    initializer = initializers.get(key, init_default)
-                    pipe_init_dict[key] = initializer(class_obj, 
-                                                      sub_folder, 
-                                                      from_pretrained, 
-                                                      set_patch_parallel, 
-                                                      kwargs)
+                    initializer = _get_initializers().get(key, init_default)
+                    pipe_init_dict[key] = initializer(class_obj, sub_folder, from_pretrained,
+                                                      set_patch_parallel, kwargs)
 
             pipe_init_dict[NUM_FRAMES] = num_frames
             pipe_init_dict[IMAGE_SIZE] = image_size
             pipe_init_dict[FPS] = fps
-            pipe_init_dict[DTYPE] = kwargs.get(DTYPE, torch.bfloat16)  # dtype: 类型
+            pipe_init_dict[DTYPE] = kwargs.get(DTYPE, torch.bfloat16)
 
         return cls(**pipe_init_dict)
+
+
+def _get_initializers():
+    initializers = {
+        TEXT_ENCODER: init_text_encoder, SCHEDULER: init_scheduler,
+        VAE: init_vae, TOKENIZER: init_default
+    }
+    return initializers
+
+
+def _check_path(model_path):
+    real_path = os.path.abspath(model_path)
+    if not (os.path.exists(real_path) and os.path.isdir(real_path)):
+        raise ValueError("model path is invalid!")
+    return real_path
+
+
+def _check(pipe_init_dict):
+    if pipe_init_dict.get(VAE) is None:
+        raise ValueError("Cannot get module 'vae' in init list!")
+    if not hasattr(pipe_init_dict.get(VAE), 'get_latent_size'):
+        raise ValueError("Vae has no attribute 'get_latent_size'!")
+    if pipe_init_dict.get(TEXT_ENCODER) is None:
+        raise ValueError("Cannot get module 'text_encoder' in init list!")
 
 
 def init_text_encoder(class_obj, sub_folder, from_pretrained, set_patch_parallel, kwargs):
@@ -138,9 +139,9 @@ def init_scheduler(class_obj, sub_folder, from_pretrained, set_patch_parallel, k
 
 
 def init_vae(class_obj, sub_folder, from_pretrained, set_patch_parallel, kwargs):
-    vae = class_obj.from_pretrained(sub_folder, 
-                                    from_pretrained=from_pretrained, 
-                                    set_patch_parallel=set_patch_parallel, 
+    vae = class_obj.from_pretrained(sub_folder,
+                                    from_pretrained=from_pretrained,
+                                    set_patch_parallel=set_patch_parallel,
                                     **kwargs)
     vae.to(kwargs.get(DTYPE))
     return vae

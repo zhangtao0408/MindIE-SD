@@ -177,8 +177,6 @@ class STDiT3Block(nn.Module):
         x = rearrange(x, "B T S C -> B (T S) C")
         return x
 
-    # (mask) text mask  (x_mask) temporal mask (t0) t with timestep=0
-    # (number_pixel_patches) number of pixel patches
     def forward(
             self, x, y, t, mask=None, x_mask=None, t0=None, number_frames=None, number_pixel_patches=None
     ):

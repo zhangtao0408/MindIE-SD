@@ -190,17 +190,12 @@ def get_activation_fn(activation):
 class Encoder(nn.Module):
     """Encoder Blocks."""
 
-    def __init__(
-            self,
-            in_out_channels=4,
-            latent_embed_dim=512,  # num channels for latent vector
-            filters=128,
-            num_res_blocks=4,
-            channel_multipliers=(1, 2, 2, 4),
-            temporal_downsample=(False, True, True),
-            num_groups=32,  # for nn.GroupNorm
-            activation_fn="swish",
-    ):
+    def __init__(self, in_out_channels=4, latent_embed_dim=512,  # num channels for latent vector
+                 filters=128, num_res_blocks=4, channel_multipliers=(1, 2, 2, 4),
+                 temporal_downsample=(False, True, True),
+                 num_groups=32,  # for nn.GroupNorm
+                 activation_fn="swish",
+                 ):
         super().__init__()
         self.filters = filters
         self.num_res_blocks = num_res_blocks
@@ -223,14 +218,39 @@ class Encoder(nn.Module):
         )
 
         # first layer conv
+        self._init_first_layer(in_out_channels)
+
+        # ResBlocks and conv downsample
+        prev_filters, filters = self._init_res_conv_layer()
+
+        # # last layer res block
+        self._init_last_layer(prev_filters, filters)
+
+    def forward(self, x):
+        x = self.conv_in(x)
+
+        for i in range(self.num_blocks):
+            for j in range(self.num_res_blocks):
+                x = self.block_res_blocks[i][j](x)
+            if i < self.num_blocks - 1:
+                x = self.conv_blocks[i](x)
+        for i in range(self.num_res_blocks):
+            x = self.res_blocks[i](x)
+
+        x = self.norm1(x)
+        x = self.activate(x)
+        x = self.conv2(x)
+        return x
+
+    def _init_first_layer(self, in_out_channels):
         self.conv_in = self.conv_fn(
             in_out_channels,
-            filters,
+            self.filters,
             kernel_size=(3, 3, 3),
             bias=False,
         )
 
-        # ResBlocks and conv downsample
+    def _init_res_conv_layer(self):
         self.block_res_blocks = nn.ModuleList([])
         self.conv_blocks = nn.ModuleList([])
 
@@ -258,7 +278,9 @@ class Encoder(nn.Module):
                     # if no t downsample, don't add since this does nothing for pipeline models
                     self.conv_blocks.append(nn.Identity(prev_filters))  # Identity
                     prev_filters = filters  # update in_channels
+        return prev_filters, filters
 
+    def _init_last_layer(self, prev_filters, filters):
         # last layer res block
         self.res_blocks = nn.ModuleList([])
         for _ in range(self.num_res_blocks):
@@ -269,22 +291,6 @@ class Encoder(nn.Module):
         self.norm1 = self.norm_fn(self.num_groups, prev_filters)
 
         self.conv2 = self.conv_fn(prev_filters, self.embedding_dim, kernel_size=(1, 1, 1), padding="same")
-
-    def forward(self, x):
-        x = self.conv_in(x)
-
-        for i in range(self.num_blocks):
-            for j in range(self.num_res_blocks):
-                x = self.block_res_blocks[i][j](x)
-            if i < self.num_blocks - 1:
-                x = self.conv_blocks[i](x)
-        for i in range(self.num_res_blocks):
-            x = self.res_blocks[i](x)
-
-        x = self.norm1(x)
-        x = self.activate(x)
-        x = self.conv2(x)
-        return x
 
 
 class Decoder(nn.Module):
@@ -302,6 +308,7 @@ class Decoder(nn.Module):
             activation_fn="swish",
     ):
         super().__init__()
+        self.in_out_channels = in_out_channels
         self.filters = filters
         self.num_res_blocks = num_res_blocks
         self.num_blocks = len(channel_multipliers)
@@ -322,7 +329,36 @@ class Decoder(nn.Module):
             use_conv_shortcut=False,
             num_groups=self.num_groups,
         )
+        self._init_layers()
 
+    def forward(self, x):
+        x = self.conv1(x)
+        for i in range(self.num_res_blocks):
+            x = self.res_blocks[i](x)
+        for i in reversed(range(self.num_blocks)):
+            for j in range(self.num_res_blocks):
+                x = self.block_res_blocks[i][j](x)
+            if i > 0:
+                t_stride = 2 if self.temporal_downsample[i - 1] else 1
+                x = self.conv_blocks[i - 1](x)
+
+                x = self.rearrange_with_reshape(x, t_stride, self.s_stride, self.s_stride)
+        x = self.norm1(x)
+        x = self.activate(x)
+        x = self.conv_out(x)
+        return x
+
+    def rearrange_with_reshape(self, x, ts, hs, ws):
+        x_shape0_b, c_ts_hs_ws, x_shape2_t, x_shape3_h, x_shape4_w = x.shape
+        c = c_ts_hs_ws // (ts * hs * ws)
+        ts_hs_ws = ts * hs * ws
+
+        x = x.reshape(x_shape0_b, c, ts, hs, ws, x_shape2_t, x_shape3_h, x_shape4_w)
+        x = x.permute(0, 1, 5, 2, 6, 3, 7, 4)
+        x = x.reshape(x_shape0_b, c, x_shape2_t * ts, x_shape3_h * hs, x_shape4_w * ws)
+        return x
+
+    def _init_layers(self):
         filters = self.filters * self.channel_multipliers[-1]
         prev_filters = filters
 
@@ -356,7 +392,8 @@ class Decoder(nn.Module):
                     self.conv_blocks.insert(
                         0,
                         self.conv_fn(
-                            prev_filters, prev_filters * t_stride * self.s_stride * self.s_stride, kernel_size=(3, 3, 3)
+                            prev_filters, prev_filters * t_stride * self.s_stride * self.s_stride,
+                            kernel_size=(3, 3, 3)
                         ),
                     )
                 else:
@@ -366,36 +403,7 @@ class Decoder(nn.Module):
                     )
 
         self.norm1 = self.norm_fn(self.num_groups, prev_filters)
-
-        self.conv_out = self.conv_fn(filters, in_out_channels, 3)
-
-    def rearrange_with_reshape(self, x, ts, hs, ws):
-        x_shape0_b, c_ts_hs_ws, x_shape2_t, x_shape3_h, x_shape4_w = x.shape
-        c = c_ts_hs_ws // (ts * hs * ws)
-        ts_hs_ws = ts * hs * ws
-
-        x = x.reshape(x_shape0_b, c, ts, hs, ws, x_shape2_t, x_shape3_h, x_shape4_w)
-        x = x.permute(0, 1, 5, 2, 6, 3, 7, 4)
-        x = x.reshape(x_shape0_b, c, x_shape2_t * ts, x_shape3_h * hs, x_shape4_w * ws)
-
-        return x
-
-    def forward(self, x):
-        x = self.conv1(x)
-        for i in range(self.num_res_blocks):
-            x = self.res_blocks[i](x)
-        for i in reversed(range(self.num_blocks)):
-            for j in range(self.num_res_blocks):
-                x = self.block_res_blocks[i][j](x)
-            if i > 0:
-                t_stride = 2 if self.temporal_downsample[i - 1] else 1
-                x = self.conv_blocks[i - 1](x)
-
-                x = self.rearrange_with_reshape(x, t_stride, self.s_stride, self.s_stride)
-        x = self.norm1(x)
-        x = self.activate(x)
-        x = self.conv_out(x)
-        return x
+        self.conv_out = self.conv_fn(filters, self.in_out_channels, 3)
 
 
 class VAETemporal(nn.Module):
@@ -403,7 +411,7 @@ class VAETemporal(nn.Module):
                  channel_multipliers=(1, 2, 2, 4), temporal_downsample=(True, True, False),
                  num_groups=32,  # for nn.GroupNorm
                  activation_fn="swish",
-    ):
+                 ):
         super().__init__()
 
         self.time_downsample_factor = 2 ** sum(temporal_downsample)
