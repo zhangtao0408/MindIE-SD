@@ -88,6 +88,7 @@ class PatchConv3d(nn.Module):
         self.block_size = block_size
         self.is_casual = is_casual
         self.is_overlap = is_overlap
+        self.rank = 0
         factory_kwargs = {'device': device, 'dtype': dtype}
         super().__init__()
 
@@ -139,92 +140,104 @@ class PatchConv3d(nn.Module):
                                     _triple(0), self.dilation, self.groups)
         return F.conv3d(patch_hidden_state, weight, bias, self.stride, 
                         self.padding, self.dilation, self.groups)
-            
-    def _conv_forward(self, patch_hidden_state: Tensor, weight: Tensor, bias: Optional[Tensor]):
-        bs, channels, t, h, w = patch_hidden_state.shape
-        world_size, rank = self._get_world_size_and_rank()
 
-        if (world_size == 1):
+    def _pre_conv_forward(self, patch_hidden_state, shape):
+        bs, channels, t, h, _ = shape
+        if self.rank % 2 == 0 and self.rank != 0:
+            send = patch_hidden_state[..., :1].contiguous()
+            send_op = dist.P2POp(dist.isend, send, self.rank - 1)
+            recv = torch.zeros([bs, channels, t, h, 1], 
+                dtype=patch_hidden_state.dtype, device=f"npu:{self.rank}")
+            recv_op = dist.P2POp(dist.irecv, recv, self.rank - 1)
+            reqs = dist.batch_isend_irecv([send_op, recv_op])
+            return recv
+        elif self.rank % 2 != 0 and self.rank != self.world_size - 1:
+            send = patch_hidden_state[..., -1:].contiguous()
+            send_op = dist.P2POp(dist.isend, send, self.rank + 1)
+            recv = torch.zeros([bs, channels, t, h, 1], 
+                dtype=patch_hidden_state.dtype, device=f"npu:{self.rank}")
+            recv_op = dist.P2POp(dist.irecv, recv, self.rank + 1)
+            reqs = dist.batch_isend_irecv([send_op, recv_op])
+            return recv
+        return None
+        
+
+    def _end_conv_forward(self, outputs, shape):  
+        bs_, channels_, t_, h_, _ = shape
+        if self.rank % 2 == 0:
+            send = outputs[0][..., -1:].contiguous()
+            send_op = dist.P2POp(dist.isend, send, self.rank + 1)
+            recv = torch.zeros([bs_, channels_, t_, h_, 1], 
+                dtype=outputs[0].dtype, device=f"npu:{self.rank}")
+            recv_op = dist.P2POp(dist.irecv, recv, self.rank + 1)
+            reqs = dist.batch_isend_irecv([send_op, recv_op])
+        else:
+            send = outputs[0][..., :1].contiguous()
+            send_op = dist.P2POp(dist.isend, send, self.rank - 1)
+            recv = torch.zeros([bs_, channels_, t_, h_, 1], 
+                dtype=outputs[0].dtype, device=f"npu:{self.rank}")
+            recv_op = dist.P2POp(dist.irecv, recv, self.rank - 1)
+            reqs = dist.batch_isend_irecv([send_op, recv_op])
+        return recv
+
+    def _parallel_conv_forward(self, patch_hidden_state, weight, bias):
+        shape = patch_hidden_state.shape
+        bs, channels, t, h, w = shape
+        patch_hidden_state, padding = self._adjust_padding_for_patch(patch_hidden_state, self.padding)
+        stride = (w - 1 + self.block_size - 1) // self.block_size
+        overlap = self.kernel_size[0] // 2
+        outputs = []
+        recv = None
+        # P2P communication
+        for step in range(self.block_size):
+            start_idx = step * stride + 1 - overlap
+            end_idx = min((step + 1) * stride + 1 + overlap, w)
+            if self.rank % 2 == 0:
+                input_patch = patch_hidden_state[..., w - end_idx:w - start_idx]
+            else:
+                input_patch = patch_hidden_state[..., start_idx:end_idx]
+
+            if step == 0:
+                recv = self._pre_conv_forward(patch_hidden_state, shape)
+            if step == self.block_size - 1:
+                if overlap == 1:
+                    input_patch = torch.cat([recv, input_patch], dim=-1) \
+                        if self.rank % 2 == 0 else torch.cat([input_patch, recv], dim=-1)
+                recv = self._end_conv_forward(outputs, outputs[0].shape)
+            
+            outputs.append(F.conv3d(input_patch, weight, bias, self.stride, padding, self.dilation, self.groups))
+
+            if step == 0:
+                if self.rank == 0:
+                    recv = torch.zeros([bs, channels, t, h, 1],
+                        dtype=patch_hidden_state.dtype, device=f"npu:{self.rank}")
+                elif self.rank == self.world_size - 1:
+                    recv = torch.zeros([bs, channels, t, h, 1],
+                        dtype=patch_hidden_state.dtype, device=f"npu:{self.rank}")
+            if step == self.block_size - 1:
+                if self.rank % 2 == 0:
+                    outputs.insert(0, recv)
+                    outputs.reverse()
+                else:
+                    outputs.insert(0, recv)
+
+        return torch.cat(outputs, dim=-1)
+
+    def _conv_forward(self, patch_hidden_state: Tensor, weight: Tensor, bias: Optional[Tensor]):
+        self._get_world_size_and_rank()
+        if (self.world_size == 1):
             return self._one_worldsize_conv(self.padding_mode, patch_hidden_state, weight, bias)
         else:
-            patch_hidden_state, padding = self._adjust_padding_for_patch(patch_hidden_state, self.padding)
-            stride = w // self.block_size
-            overlap = self.kernel_size[0] // 2
-            outputs = []
-
-            # P2P communication
-            for step in range(self.block_size):
-                start_idx = step * stride + 1 - overlap
-                end_idx = min((step + 1) * stride + 1 + overlap, w)
-                if rank % 2 == 0:
-                    input_patch = patch_hidden_state[..., w - end_idx:w - start_idx]
-                else:
-                    input_patch = patch_hidden_state[..., start_idx:end_idx]
-                if step == 0:
-                    if rank % 2 == 0:
-                        if rank != 0:
-                            front_pending_send = patch_hidden_state[..., :1].contiguous()
-                            send_op = dist.P2POp(dist.isend, front_pending_send, rank - 1)
-                            front_pending_recv = torch.zeros([bs, channels, t, h, 1], 
-                                                             dtype=patch_hidden_state.dtype, device=f"npu:{rank}")
-                            recv_op = dist.P2POp(dist.irecv, front_pending_recv, rank - 1)
-                            reqs = dist.batch_isend_irecv([send_op, recv_op])
-                    else:
-                        if rank != world_size - 1:
-                            end_pending_send = patch_hidden_state[..., -1:].contiguous()
-                            send_op = dist.P2POp(dist.isend, end_pending_send, rank + 1)
-                            end_pending_recv = torch.zeros([bs, channels, t, h, 1], 
-                                                           dtype=patch_hidden_state.dtype, device=f"npu:{rank}")
-                            recv_op = dist.P2POp(dist.irecv, end_pending_recv, rank + 1)
-                            reqs = dist.batch_isend_irecv([send_op, recv_op])
-                if step == self.block_size - 1:
-                    bs_, channels_, t_, h_, w_ = outputs[0].shape
-                    if rank % 2 == 0:
-                        if overlap == 1:
-                            input_patch = torch.cat([front_pending_recv, input_patch], dim=-1)
-                        end_pending_send = outputs[0][..., -1:].contiguous()
-                        send_op = dist.P2POp(dist.isend, end_pending_send, rank + 1)
-                        end_pending_recv = torch.zeros([bs_, channels_, t_, h_, 1], 
-                                                       dtype=patch_hidden_state.dtype, device=f"npu:{rank}")
-                        recv_op = dist.P2POp(dist.irecv, end_pending_recv, rank + 1)
-                        reqs = dist.batch_isend_irecv([send_op, recv_op])
-                    else:
-                        if overlap == 1:
-                            input_patch = torch.cat([input_patch, end_pending_recv], dim=-1)
-                        front_pending_send = outputs[0][..., :1].contiguous()
-                        send_op = dist.P2POp(dist.isend, front_pending_send, rank - 1)
-                        front_pending_recv = torch.zeros([bs_, channels_, t_, h_, 1], 
-                                                         dtype=patch_hidden_state.dtype, device=f"npu:{rank}")
-                        recv_op = dist.P2POp(dist.irecv, front_pending_recv, rank - 1)
-                        reqs = dist.batch_isend_irecv([send_op, recv_op])
-                
-                outputs.append(F.conv3d(input_patch, weight, bias, self.stride, padding, self.dilation, self.groups))
-
-                if step == 0:
-                    if rank % 2 == 0:
-                        if rank == 0:
-                            front_pending_recv = torch.zeros([bs, channels, t, h, 1], 
-                                                             dtype=patch_hidden_state.dtype, device=f"npu:{rank}")
-                    else:
-                        if rank == self.world_size - 1:
-                            end_pending_recv = torch.zeros([bs, channels, t, h, 1], 
-                                                           dtype=patch_hidden_state.dtype, device=f"npu:{rank}")
-                if step == self.block_size - 1:
-                    if rank % 2 == 0:
-                        outputs.insert(0, end_pending_recv)
-                        outputs.reverse()
-                    else:
-                        outputs.insert(0, front_pending_recv)
-
-            return torch.cat(outputs, dim=-1)
-
+            return self._parallel_conv_forward(patch_hidden_state, weight, bias)
+            
     def _get_world_size_and_rank(self):
         world_size = 1
         rank = 0
         if dist.is_available() and dist.is_initialized():
             rank = dist.get_rank()
             world_size = dist.get_world_size()
-        return world_size, rank
+        self.world_size = world_size
+        self.rank = rank
     
     def _adjust_padding_for_patch(self, patch_input, padding):
         if self.kernel_size[-1] == 3 and self.is_casual:
