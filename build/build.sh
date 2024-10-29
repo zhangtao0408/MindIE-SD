@@ -31,9 +31,11 @@ else
     MindIESDVersion=$(cat ${PROJ_ROOT_DIR}/../CI/config/version.ini | grep "PackageName" | cut -d "=" -f 2)
 fi
 MindIESDVersion=$(echo $MindIESDVersion | sed -E 's/([0-9]+)\.([0-9]+)\.RC([0-9]+)\.([0-9]+)/\1.\2rc\3.post\4/')
-MindIESDVersion=$(echo $MindIESDVersion | sed -s 's!.T!.alpha!')
+MindIESDWheelVersion=$(echo $MindIESDVersion | sed -s 's!.T!.alpha!')
+MindIESDVersion=$(echo $MindIESDVersion | sed -s 's!.T!+t!')
 echo "MindIESDVersion $MindIESDVersion"
-python3 ${PROJ_ROOT_DIR}/setup.py --setup_cmd='bdist_wheel' --version=${MindIESDVersion}
+echo "MindIESDWheelVersion $MindIESDWheelVersion"
+python3 ${PROJ_ROOT_DIR}/setup.py --setup_cmd='bdist_wheel' --version=${MindIESDWheelVersion}
 
 cd $OUTPUT_DIR
 rm -rf $OUTPUT_DIR/*
