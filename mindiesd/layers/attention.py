@@ -36,11 +36,11 @@ import torch_npu
 
 from .norm import get_normalization_helper, LlamaRMSNorm
 from .embedding import get_embedding_helper
+from .flash_attention import npu_flash_attn_func
 from ..utils.utils import is_npu_available
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-MAX_TOKENS = 2147483647
 
 
 class Attention(nn.Module):
@@ -73,30 +73,15 @@ class Attention(nn.Module):
         if rope is not None:
             self.rope = True
             self.rotary_emb = rope
+        self.scale = 1.0 / math.sqrt(self.head_dim)
 
     def t_flash_attention(self, q, k, v):
-        x = torch_npu.npu_fusion_attention(
-            q, k, v, self.num_heads, input_layout="BNSD",
-            pse=None,
-            scale=self.scale,
-            pre_tockens=MAX_TOKENS,
-            next_tockens=MAX_TOKENS,
-            keep_prob=1.,
-            sync=False,
-            inner_precise=0,
-        )[0]
-
+        x = npu_flash_attn_func(q, k, v, scale=self.scale)
         x = x.transpose(1, 2)
         return x
 
     def s_flash_attention(self, q, k, v):
-        x = torch_npu.npu_prompt_flash_attention(
-            q, k, v, num_heads=self.num_heads,
-            input_layout="BNSD",
-            scale_value=1.0 / math.sqrt(self.head_dim),
-            pre_tokens=MAX_TOKENS,
-            next_tokens=MAX_TOKENS,
-            sparse_mode=0)
+        x = npu_flash_attn_func(q, k, v, scale=self.scale)
         x = x.transpose(1, 2)
         return x
 
@@ -174,39 +159,22 @@ class MultiHeadCrossAttention(nn.Module):
         self.q_linear = nn.Linear(d_model, d_model)
         self.kv_linear = nn.Linear(d_model, d_model * 2)
         self.proj = nn.Linear(d_model, d_model)
+        self.scale = 1.0 / math.sqrt(self.head_dim)
 
     def forward(self, x, cond, mask=None):
         # query/value: img tokens; key: condition; mask: if padding tokens
         x_shape0_b, x_shape1_n, x_shape2_c = x.shape
 
         if is_npu_available() and x.dtype in [torch.float16, torch.bfloat16]:
-            q = self.q_linear(x).view(-1, self.num_heads, self.head_dim)
-            kv = self.kv_linear(cond).view(-1, 2, self.num_heads, self.head_dim)
-            k, v = kv.unbind(1)
+            q = self.q_linear(x).view(x_shape0_b, x_shape1_n, self.num_heads, self.head_dim)
+            kv = self.kv_linear(cond).view(x_shape0_b, -1, 2, self.num_heads, self.head_dim)
+            k, v = kv.unbind(2)
+            q = q.transpose(1, 2)
+            k = k.transpose(1, 2)
+            v = v.transpose(1, 2)
 
-            actual_seq_qlen = []
-            actual_seq_kvlen = []
-            if mask is not None:
-                ans = 0
-                for _ in range(x_shape0_b):
-                    ans += x_shape1_n
-                    actual_seq_qlen.append(ans)
-                ans = 0
-                for m in mask:
-                    ans += m
-                    actual_seq_kvlen.append(ans)
-
-            x = torch_npu.npu_fusion_attention(
-                q, k, v, self.num_heads, input_layout="TND",
-                pse=None,
-                scale=1.0 / math.sqrt(self.head_dim),
-                pre_tockens=MAX_TOKENS,
-                next_tockens=MAX_TOKENS,
-                actual_seq_qlen=tuple(actual_seq_qlen),
-                actual_seq_kvlen=tuple(actual_seq_kvlen),
-                keep_prob=1.,
-                sparse_mode=0,
-            )[0]
+            x = npu_flash_attn_func(q, k, v, scale=self.scale)
+            x = x.transpose(1, 2)
         else:
             q = self.q_linear(x).view(1, -1, self.num_heads, self.head_dim)
             kv = self.kv_linear(cond).view(1, -1, 2, self.num_heads, self.head_dim)
@@ -217,7 +185,7 @@ class MultiHeadCrossAttention(nn.Module):
                 attn_bias = xformers.ops.fmha.BlockDiagonalMask.from_seqlens([x_shape1_n] * x_shape0_b, mask)
             x = xformers.ops.memory_efficient_attention(q, k, v, attn_bias=attn_bias)
 
-        x = x.view(x_shape0_b, -1, x_shape2_c)
+        x = x.reshape(x_shape0_b, -1, x_shape2_c)
         x = self.proj(x)
         return x
 
