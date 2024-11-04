@@ -23,6 +23,8 @@ import torch
 from tqdm import tqdm
 
 from ..config_utils import ConfigMixin
+from ..utils import file_utils
+
 
 PIPELINE_CONFIG_NAME = "model_index.json"
 OPEN_SORA_DEFAULT_VIDEO_FRAME = 32
@@ -60,8 +62,8 @@ class OpenSoraPipeline(ConfigMixin):
                                                  ENABLE_SEQUENCE_PARALLELISM_DEFAULT_VALUE)
         set_patch_parallel = kwargs.pop(SET_PATCH_PARALLEL, False)
 
-        real_path = _check_path(model_path)
-        init_dict, config_dict = cls.load_config(real_path, **kwargs)
+        file_utils.check_path_is_none(model_path)
+        init_dict, _ = cls.load_config(model_path, **kwargs)
 
         init_list = [VAE, TEXT_ENCODER, TOKENIZER, TRANSFORMER, SCHEDULER]
         pipe_init_dict = {}
@@ -82,8 +84,14 @@ class OpenSoraPipeline(ConfigMixin):
                 modules, cls_name = init_dict[key]
                 library = importlib.import_module(modules)
                 class_obj = getattr(library, cls_name)
-                sub_folder = os.path.join(real_path, key)
+
+                sub_folder = os.path.join(model_path, key)
+                sub_folder = file_utils.standardize_path(sub_folder)
+                file_utils.check_dir_safety(sub_folder)
+
                 from_pretrained = kwargs.pop(FROM_PRETRAINED, sub_folder)
+                from_pretrained = file_utils.standardize_path(from_pretrained)
+                file_utils.check_dir_safety(from_pretrained)
 
                 if key == TRANSFORMER:
                     _check(pipe_init_dict)
@@ -112,13 +120,6 @@ def _get_initializers():
         VAE: init_vae, TOKENIZER: init_default
     }
     return initializers
-
-
-def _check_path(model_path):
-    real_path = os.path.abspath(model_path)
-    if not (os.path.exists(real_path) and os.path.isdir(real_path)):
-        raise ValueError("model path is invalid!")
-    return real_path
 
 
 def _check(pipe_init_dict):

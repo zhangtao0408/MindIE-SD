@@ -37,6 +37,7 @@ from mindiesd.layers.utils import rearrange_flatten_t, rearrange_unflatten_t
 
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
+from mindiesd.utils import file_utils
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -48,13 +49,15 @@ class VideoAutoencoderKL(nn.Module):
     ):
         super().__init__()
 
-        real_path = os.path.abspath(from_pretrained)
-        if not (os.path.exists(real_path) and os.path.isdir(real_path)):
-            logger.error("from_pretrained is invalid!")
-            raise ValueError("from_pretrained is invalid!")
+        from_pretrained = file_utils.standardize_path(from_pretrained)
+        file_utils.check_dir_safety(from_pretrained)
+
+        path_check = os.path.join(from_pretrained, subfolder)
+        path_check = file_utils.standardize_path(path_check)
+        file_utils.check_dir_safety(path_check)
 
         self.module = AutoencoderKL.from_pretrained(
-            real_path,
+            from_pretrained,
             cache_dir=cache_dir,
             local_files_only=local_files_only,
             subfolder=subfolder,
@@ -122,6 +125,8 @@ class VideoAutoencoderKL(nn.Module):
 class VideoAutoencoderKLTemporalDecoder(nn.Module):
     def __init__(self, from_pretrained=None, cache_dir=None, local_files_only=False):
         super().__init__()
+        from_pretrained = file_utils.standardize_path(from_pretrained)
+        file_utils.check_dir_safety(from_pretrained)
         self.module = AutoencoderKLTemporalDecoder.from_pretrained(
             from_pretrained, cache_dir=cache_dir, local_files_only=local_files_only
         )
@@ -165,8 +170,12 @@ class VideoAutoencoderConfig(ConfigMixin):
             set_patch_parallel=False,
             **kwargs,
     ):
-        vae_2d = dict(from_pretrained=os.path.join(from_pretrained, "vae_2d"),
-                      subfolder="vae", micro_batch_size=4, local_files_only=False)
+        file_utils.check_path_is_none(from_pretrained)
+        from_pretrained = os.path.join(from_pretrained, "vae_2d")
+        vae_2d = dict(from_pretrained=from_pretrained, 
+                      subfolder="vae", 
+                      micro_batch_size=4, 
+                      local_files_only=False)
         self.vae_2d = vae_2d
         self.freeze_vae_2d = False
         self.micro_frame_size = 17
