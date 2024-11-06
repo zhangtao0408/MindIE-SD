@@ -1,0 +1,162 @@
+#!/usr/bin/env python
+# coding=utf-8
+# Copyright 2024 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import os
+import re
+from dataclasses import dataclass
+
+
+VALID_LOG_LEVELS = ["critical", "error", "warn", "info", "debug", "null"]
+VALID_BOOLEAN = ["true", "false", "1", "0"]
+VALID_CYCLE = ["daily", "weekly", "monthly", "yearly"]
+MAX_STRING_LENGTH = 256
+COMPONENT_NAME = "sd"
+ALL_COMPONENT_NAME = "*"
+
+
+def parser_env_to_dict(mindie_log_level, valid_keys=None):
+    log_level = {}
+    # get log_level
+    modules = mindie_log_level.split(';')
+    for module in modules:
+        module = module.strip()
+        # if match a : b
+        if ":" in module:
+            module_name, level = module.split(':')[:2] # 2: only retrieve the first two
+            level = level.strip().lower()
+            if valid_keys is None or level in valid_keys:  
+                log_level[module_name.strip()] = level
+        module = module.lower() # A~Z to a~z
+        if valid_keys is None or module in valid_keys:
+            log_level[ALL_COMPONENT_NAME] = module
+    return log_level
+
+
+@dataclass
+class EnvVar:
+    """
+    Environment variable.
+    """
+    # The log level, supports input of [critical, error, warn, info, debug, null]
+    mindie_log_level: str = os.getenv("MINDIE_LOG_LEVEL", "info")
+    # Whether to print logs, the default is `true`, supports input of [true, false, 1, 0].
+    mindie_log_stdout: str = os.getenv("MINDIE_LOG_TO_STDOUT", "true")
+    # Whether to write logs, the default is `true`, supports input of [true, false, 1, 0].
+    mindie_log_to_file: str = os.getenv("MINDIE_LOG_TO_FILE", "true")
+    # The path to write logs, the default is `~/mindie/log`.
+    mindie_log_path: str = os.getenv("MINDIE_LOG_PATH", "~/mindie/log")
+    
+    mindie_log_verbose: str = "true"
+
+    mindie_log_rotate: str = os.getenv("MINDIE_LOG_ROTATE", "")
+
+    disable_log: bool = False
+
+    component_log_level: str = "info"
+
+    component_log_stdout: str = "true"
+
+    component_log_to_file: str = "true"
+
+    component_log_path: str = "~/mindie/log/"
+
+    component_log_verbose: str = "false"
+
+    rotate_cycle: str = "daily"
+
+    rotate_cycle_num: int = 7
+
+    rotate_max_file_size: int = 20 # MB
+
+    rotate_max_file_num_per_process: int = 1
+
+    rotate_max_file_num: int = 10
+
+    def __post_init__(self):
+        self._check()
+
+        log_level = parser_env_to_dict(self.mindie_log_level, VALID_LOG_LEVELS)
+        if log_level.get(ALL_COMPONENT_NAME, "") == "null":
+            self.disable_log = True
+            return
+        self.component_log_level = log_level.get(COMPONENT_NAME,
+            log_level.get(ALL_COMPONENT_NAME, self.component_log_level))
+        
+        log_stdout = parser_env_to_dict(self.mindie_log_stdout, VALID_BOOLEAN)
+        self.component_log_stdout = log_stdout.get(COMPONENT_NAME,
+            log_stdout.get(ALL_COMPONENT_NAME, self.component_log_stdout))
+
+        log_to_file = parser_env_to_dict(self.mindie_log_to_file, VALID_BOOLEAN)
+        self.component_log_to_file = log_to_file.get(COMPONENT_NAME,
+            log_to_file.get(ALL_COMPONENT_NAME, self.component_log_to_file))
+
+        log_path = parser_env_to_dict(self.mindie_log_path)
+        self.component_log_path = log_path.get(COMPONENT_NAME,
+            log_path.get(ALL_COMPONENT_NAME, self.component_log_path))
+
+        log_verbose = parser_env_to_dict(self.mindie_log_verbose, VALID_BOOLEAN)
+        self.component_log_verbose = log_verbose.get(COMPONENT_NAME,
+            log_verbose.get(ALL_COMPONENT_NAME, self.component_log_verbose))
+
+        log_rotate = parser_env_to_dict(self.mindie_log_rotate)
+        component_log_rotate = log_rotate.get(COMPONENT_NAME,
+            log_rotate.get(ALL_COMPONENT_NAME, None))
+        self._get_roate_parameter(component_log_rotate)
+
+    def _check(self):
+        if len(self.mindie_log_level) > MAX_STRING_LENGTH:
+            raise ValueError(f"The length of the environment variable MINDIE_LOG_LEVEL " \
+                f"[{len(self.mindie_log_level)}] is greater than {MAX_STRING_LENGTH}")
+        if len(self.mindie_log_stdout) > MAX_STRING_LENGTH:
+            raise ValueError(f"The length of the environment variable MINDIE_LOG_TO_STDOUT" \
+                f"[{len(self.mindie_log_stdout)}]is greater than {MAX_STRING_LENGTH}")
+        if len(self.mindie_log_to_file) > MAX_STRING_LENGTH:
+            raise ValueError(f"The length of the environment variable MINDIE_LOG_TO_FILE" \
+                f"[{len(self.mindie_log_to_file)}]is greater than {MAX_STRING_LENGTH}")
+        if len(self.mindie_log_path) > MAX_STRING_LENGTH:
+            raise ValueError(f"The length of the environment variable MINDIE_LOG_PATH" \
+                f"[{len(self.mindie_log_path)}]is greater than {MAX_STRING_LENGTH}")
+        if len(self.mindie_log_verbose) > MAX_STRING_LENGTH:
+            raise ValueError(f"The length of the environment variable MINDIE_LOG_VERBOSE" \
+                f"[{len(self.mindie_log_verbose)}]is greater than {MAX_STRING_LENGTH}")
+        if len(self.mindie_log_rotate) > MAX_STRING_LENGTH:
+            raise ValueError(f"The length of the environment variable MINDIE_LOG_ROTATE" \
+                f"[{len(self.mindie_log_rotate)}]is greater than {MAX_STRING_LENGTH}")
+
+    def _get_roate_parameter(self, component_log_rotate):
+        s_match = re.search(r'-s (\d+)', component_log_rotate) # match '-s 10'
+        if s_match is not None:
+            self.rotate_cycle_num = int(s_match.group(1)) # num defaults to daily
+        
+        s_match = re.search(r'-s ([a-z]+)', component_log_rotate) # match '-s daily'
+        if s_match is not None and s_match.group(1) in VALID_CYCLE:
+            self.rotate_cycle = s_match.group(1)
+            self.rotate_cycle_num = 1
+
+        fs_match = re.search(r'-fs (\d+)', component_log_rotate) # match '-fs 1000'
+        if fs_match is not None:
+            self.rotate_max_file_size = int(fs_match.group(1))
+        
+        r_match = re.search(r'-r (\d+)', component_log_rotate) # match '-r 1000'
+        if r_match is not None:
+            self.rotate_max_file_num_per_process = int(r_match.group(1))
+        
+        fc_match = re.search(r'-fc (\d+)', component_log_rotate) # match '-fc 1000'
+        if fc_match is not None:
+            self.rotate_max_file_num = int(fc_match.group(1))
+
+
+ENV = EnvVar()

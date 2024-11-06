@@ -30,7 +30,7 @@ from mindiesd.models import STDiT3, STDiT3Config
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
-torch.npu.set_device(7)
+torch.npu.set_device(0)
 NPU = "npu"
 
 
