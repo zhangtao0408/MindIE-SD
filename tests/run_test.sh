@@ -18,7 +18,7 @@ set -e
 if [ -d "./open_sora" ]; then
     echo "open_sora exists! "
 else
-    git clone -b v1.2.0 http://github.com/hpcaitech/Open-Sora open_sora
+    git clone https://gitee.com/xixihahas/Open-Sora.git open_sora
 fi
 
 
