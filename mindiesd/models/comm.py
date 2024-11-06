@@ -16,10 +16,6 @@
 
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
-# --------------------------------------------------------
-# References:
-# DSP : https://github.com/NUS-HPC-AI-Lab/VideoSys
-# --------------------------------------------------------
 
 import logging
 import torch
