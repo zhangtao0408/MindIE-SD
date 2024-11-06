@@ -26,6 +26,7 @@ MAX_STRING_LENGTH = 256
 COMPONENT_NAME = "sd"
 ALL_COMPONENT_NAME = "*"
 
+
 def parser_env_to_dict(mindie_log_level, valid_keys=None):
     log_level = {}
     # get log_level
@@ -84,6 +85,37 @@ class EnvVar:
 
     rotate_max_file_num: int = 10
 
+    def __post_init__(self):
+        self._check()
+
+        log_level = parser_env_to_dict(self.mindie_log_level, VALID_LOG_LEVELS)
+        if log_level.get(ALL_COMPONENT_NAME, "") == "null":
+            self.disable_log = True
+            return
+        self.component_log_level = log_level.get(COMPONENT_NAME,
+            log_level.get(ALL_COMPONENT_NAME, self.component_log_level))
+        
+        log_stdout = parser_env_to_dict(self.mindie_log_stdout, VALID_BOOLEAN)
+        self.component_log_stdout = log_stdout.get(COMPONENT_NAME,
+            log_stdout.get(ALL_COMPONENT_NAME, self.component_log_stdout))
+
+        log_to_file = parser_env_to_dict(self.mindie_log_to_file, VALID_BOOLEAN)
+        self.component_log_to_file = log_to_file.get(COMPONENT_NAME,
+            log_to_file.get(ALL_COMPONENT_NAME, self.component_log_to_file))
+
+        log_path = parser_env_to_dict(self.mindie_log_path)
+        self.component_log_path = log_path.get(COMPONENT_NAME,
+            log_path.get(ALL_COMPONENT_NAME, self.component_log_path))
+
+        log_verbose = parser_env_to_dict(self.mindie_log_verbose, VALID_BOOLEAN)
+        self.component_log_verbose = log_verbose.get(COMPONENT_NAME,
+            log_verbose.get(ALL_COMPONENT_NAME, self.component_log_verbose))
+
+        log_rotate = parser_env_to_dict(self.mindie_log_rotate)
+        component_log_rotate = log_rotate.get(COMPONENT_NAME,
+            log_rotate.get(ALL_COMPONENT_NAME, None))
+        self._get_roate_parameter(component_log_rotate)
+
     def _check(self):
         if len(self.mindie_log_level) > MAX_STRING_LENGTH:
             raise ValueError(f"The length of the environment variable MINDIE_LOG_LEVEL " \
@@ -125,37 +157,6 @@ class EnvVar:
         fc_match = re.search(r'-fc (\d+)', component_log_rotate) # match '-fc 1000'
         if fc_match is not None:
             self.rotate_max_file_num = int(fc_match.group(1))
-        
-    def __post_init__(self):
-        self._check()
-
-        log_level = parser_env_to_dict(self.mindie_log_level, VALID_LOG_LEVELS)
-        if log_level.get(ALL_COMPONENT_NAME, "") == "null":
-            self.disable_log = True
-            return
-        self.component_log_level = log_level.get(COMPONENT_NAME,
-            log_level.get(ALL_COMPONENT_NAME, self.component_log_level))
-        
-        log_stdout = parser_env_to_dict(self.mindie_log_stdout, VALID_BOOLEAN)
-        self.component_log_stdout = log_stdout.get(COMPONENT_NAME,
-            log_stdout.get(ALL_COMPONENT_NAME, self.component_log_stdout))
-
-        log_to_file = parser_env_to_dict(self.mindie_log_to_file, VALID_BOOLEAN)
-        self.component_log_to_file = log_to_file.get(COMPONENT_NAME,
-            log_to_file.get(ALL_COMPONENT_NAME, self.component_log_to_file))
-
-        log_path = parser_env_to_dict(self.mindie_log_path)
-        self.component_log_path = log_path.get(COMPONENT_NAME,
-            log_path.get(ALL_COMPONENT_NAME, self.component_log_path))
-
-        log_verbose = parser_env_to_dict(self.mindie_log_verbose, VALID_BOOLEAN)
-        self.component_log_verbose = log_verbose.get(COMPONENT_NAME,
-            log_verbose.get(ALL_COMPONENT_NAME, self.component_log_verbose))
-
-        log_rotate = parser_env_to_dict(self.mindie_log_rotate)
-        component_log_rotate = log_rotate.get(COMPONENT_NAME,
-            log_rotate.get(ALL_COMPONENT_NAME, None))
-        self._get_roate_parameter(component_log_rotate)
 
 
 ENV = EnvVar()

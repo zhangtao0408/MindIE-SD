@@ -38,7 +38,7 @@ class TestEnvs(unittest.TestCase):
         """
         mindie_log_level = "sd : info   "
         log_level = parser_env_to_dict(mindie_log_level, VALID_LOG_LEVELS)
-        self.assertTrue(log_level.get("sd") == "info")
+        self.assertEqual(log_level.get("sd"), "info")
     
     def test_parser_env_to_dict_case3(self):
         """
@@ -46,7 +46,7 @@ class TestEnvs(unittest.TestCase):
         """
         mindie_log_level = "sd : info;sd:debug "
         log_level = parser_env_to_dict(mindie_log_level, VALID_LOG_LEVELS)
-        self.assertTrue(log_level.get("sd") == "debug")
+        self.assertEqual(log_level.get("sd"), "debug")
     
     def test_parser_env_to_dict_invalid_case1(self):
         """
