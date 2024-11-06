@@ -23,6 +23,7 @@ import safetensors.torch
 from .model_load_utils import load_state_dict
 from ..config_utils import ConfigMixin
 from ..utils.log import logger
+from ..utils import file_utils
 
 
 DIFFUSER_SAFETENSORS_WEIGHTS_NAME = "diffusion_pytorch_model.safetensors"
@@ -44,9 +45,7 @@ class DiffusionModel(nn.Module):
             raise ValueError("dtype should be a torch.bfloat16 or torch.float16")
 
         # 1. check model_path and weights_path
-        real_path = os.path.abspath(model_path)
-        if not (os.path.exists(real_path) and os.path.isdir(real_path)):
-            raise ValueError(f"{real_path} is invalid!")
+        file_utils.check_path_is_none(model_path)
 
         if not issubclass(cls.config_class, ConfigMixin):
             raise ValueError("config_class is not subclass of ConfigMixin.")
@@ -54,12 +53,12 @@ class DiffusionModel(nn.Module):
         if cls.weigths_name is None:
             raise ValueError("weigths_name is not defined.")
 
-        weights_path = os.path.join(real_path, cls.weigths_name)
-        if not (os.path.exists(weights_path) and os.path.isfile(weights_path)):
-            raise ValueError(f"'{cls.weigths_name}' is not found in '{model_path}'!")
+        weights_path = os.path.join(model_path, cls.weigths_name)
+        weights_path = file_utils.standardize_path(weights_path)
+        file_utils.check_file_safety(weights_path)
 
         # 2. load config_class from json
-        init_dict, _ = cls.config_class.load_config(real_path, **kwargs)
+        init_dict, _ = cls.config_class.load_config(model_path, **kwargs)
         config = cls.config_class(**init_dict)
 
         # 3. init model with config
