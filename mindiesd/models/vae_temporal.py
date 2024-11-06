@@ -22,8 +22,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 import torch.distributed as dist
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+from ..utils.logs.logging import logger, mindie_assert_true
 
 
 class DiagonalGaussianDistribution(object):
@@ -111,9 +110,9 @@ class CausalConv3d(nn.Module):
 
         time_kernel_size, height_kernel_size, width_kernel_size = kernel_size
 
-        if not is_odd(height_kernel_size) or not is_odd(width_kernel_size):
-            logger.error("Both height_kernel_size and width_kernel_size must be odd.")
-            raise ValueError("Both height_kernel_size and width_kernel_size must be odd.")
+        mindie_assert_true(is_odd(height_kernel_size) and is_odd(width_kernel_size),
+            f"[MIE07E000001] Parameters invalid. Both height_kernel_size and width_kernel_size "
+            f"must be odd, but got {height_kernel_size} and {width_kernel_size}.")
 
         dilation = kwargs.pop("dilation", 1)
         stride = strides[0] if strides is not None else kwargs.pop("stride", 1)

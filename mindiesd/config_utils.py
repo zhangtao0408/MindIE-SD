@@ -18,7 +18,7 @@ import os
 import json
 import inspect
 from typing import Dict, Tuple
-from .utils.log import logger
+from .utils.logs.logging import logger, mindie_assert_true, mindie_assert_false
 
 
 class ConfigMixin:
@@ -26,19 +26,15 @@ class ConfigMixin:
 
     @classmethod
     def load_config(cls, model_path, **kwargs) -> Tuple[Dict, Dict]:
-        if cls.config_name is None:
-            logger.error("config_name is not defined.")
-            raise ValueError("config_name is not defined.")
+        mindie_assert_false(cls.config_name is None, "[MIE07E000001] Parameters invalid. Attr config_name is none.")
 
-        if model_path is None:
-            logger.error("model_path must not be None")
-            raise ValueError("model_path must not be None")
+        mindie_assert_false(model_path is None, "[MIE07E000001] Parameters invalid. Input model_path is none.")
 
         model_path = os.path.abspath(model_path)
         config_path = os.path.join(model_path, cls.config_name)
-        if not (os.path.exists(config_path) and os.path.isfile(config_path)):
-            logger.error("%s is not found in %s!", cls.config_name, model_path)
-            raise ValueError("%s is not found in %s!" % (cls.config_name, model_path))
+
+        mindie_assert_true(os.path.exists(config_path) and os.path.isfile(config_path),
+            f"[MIE07E000001] Parameters invalid. Cannot find {cls.config_name} in {model_path}!")
 
         config_dict = _load_json_dict(config_path)
 

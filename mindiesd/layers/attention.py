@@ -37,9 +37,9 @@ import torch_npu
 from .norm import get_normalization_helper, LlamaRMSNorm
 from .embedding import get_embedding_helper
 from ..utils.utils import is_npu_available
+from ..utils.logs.logging import logger, mindie_assert_false, mindie_assert_true
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+
 MAX_TOKENS = 2147483647
 
 
@@ -55,9 +55,9 @@ class Attention(nn.Module):
             rope=None,
     ) -> None:
         super().__init__()
-        if dimension % num_heads != 0:
-            logger.error("dimension should be divisible by num_heads")
-            raise ValueError('dimension should be divisible by num_heads')
+        mindie_assert_false(dimension % num_heads != 0,
+            f"[MIE07E000001] Parameters invalid. "
+            f"Input dimension:{dimension} should be divisible by num_heads:{num_heads}.")
         self.dimension = dimension
         self.num_heads = num_heads
         self.head_dim = dimension // num_heads
@@ -157,15 +157,12 @@ class Attention(nn.Module):
 class MultiHeadCrossAttention(nn.Module):
     def __init__(self, d_model, num_heads):
         super(MultiHeadCrossAttention, self).__init__()
-        if num_heads == 0:
-            logger.error("num_heads cannot be zero")
-            raise ValueError('num_heads cannot be zero')
-        if d_model % num_heads != 0:
-            logger.error("d_model must be divisible by num_heads")
-            raise ValueError('d_model must be divisible by num_heads')
-        if d_model // num_heads <= 0:
-            logger.error("head_dim must be a positive integero")
-            raise ValueError('head_dim must be a positive integero')
+        mindie_assert_true(num_heads > 0,
+            f"[MIE07E000001] Parameters invalid. Input num_heads should be greater than zero, but got {num_heads}.")
+        mindie_assert_true(d_model > 0,
+            f"[MIE07E000001] Parameters invalid. Input d_model should be greater than zero, but got {d_model}.")
+        mindie_assert_false(d_model % num_heads != 0,
+            f"[MIE07E000001] Parameters invalid. Input d_model:{d_model} must be divisible by num_heads:{num_heads}.")
 
         self.d_model = d_model
         self.num_heads = num_heads
@@ -270,9 +267,8 @@ class ReconstitutionAttention(nn.Module):
         super().__init__()
 
         self.num_heads = num_heads
-        if head_dim <= 0:
-            logger.error("`head_dim` must be greater than 0.")
-            raise ValueError("`head_dim` must be greater than 0.")
+        mindie_assert_true(head_dim > 0,
+            f"[MIE07E000001] Parameters invalid. Input head_dim should be greater than zero, but got {head_dim}.")
         self.head_dim = head_dim
 
         self.is_cross_attention = cross_attention_dim is not None
@@ -359,14 +355,13 @@ class AttnProcessor:
         attention_mask: Optional[torch.Tensor] = None,
         **kwargs,
     ) -> torch.Tensor:
-        if hidden_states is None:
-            logger.error("`hidden_states` can not be None.")
-            raise ValueError("`hidden_states` can not be None.")
+        mindie_assert_false(hidden_states is None,
+            "[MIE07E000001] Parameters invalid. Input hidden_states should not be none.")
 
         # only support BNC now.
-        if hidden_states.ndim != 3: # 3: BNC.
-            logger.error("`hidden_states` dim must be 3, but got %d", hidden_states.ndim)
-            raise ValueError(f"`hidden_states` dim must be 3, but got {hidden_states.ndim}")
+        mindie_assert_false(hidden_states.ndim != 3, # 3: BNC
+            f"[MIE07E000001] Parameters invalid. "
+            f"The dimensions of hidden_states should be 3, but got {hidden_states.ndim}")
         
         batch_size = hidden_states.shape[0]
         

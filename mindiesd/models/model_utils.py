@@ -22,7 +22,6 @@ import torch.nn as nn
 import safetensors.torch
 from .model_load_utils import load_state_dict
 from ..config_utils import ConfigMixin
-from ..utils.log import logger
 
 
 DIFFUSER_SAFETENSORS_WEIGHTS_NAME = "diffusion_pytorch_model.safetensors"

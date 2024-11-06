@@ -14,15 +14,12 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import logging
 from typing import List, Tuple
 import torch
 from torch import Tensor
 from torch.distributions import LogisticNormal
 from .scheduler_utils import DiffusionScheduler
 
-logging.basicConfig(level=logging.ERROR)
-logger = logging.getLogger(__name__)
 
 # some code are inspired by
 # https://github.com/magic-research/piecewise-rectified-flow/blob/main/scripts/train_perflow.py
@@ -49,19 +46,6 @@ class RFlowScheduler(DiffusionScheduler):
         self.scale = 1.0
         self.use_timestep_transform = True
         self.transform_scale = 1.0
-
-        # sample method
-        if self.sample_method not in [UNIFORM_CONSTANT, LOGIT_NORMAL_CONSTANT]:
-            logger.error("sample_method must be either 'uniform' or 'logit-normal'")
-            raise ValueError("sample_method must be either 'uniform' or 'logit-normal'")
-
-        if self.sample_method != UNIFORM_CONSTANT and self.use_discrete_timesteps:
-            logger.error("Only uniform sampling is supported for discrete timesteps")
-            raise ValueError("Only uniform sampling is supported for discrete timesteps")
-
-        if self.sample_method == LOGIT_NORMAL_CONSTANT:
-            self.distribution = LogisticNormal(torch.tensor([self.loc]), torch.tensor([self.scale]))
-            self.sample_t = self._sample_t_function
 
     def add_noise(
             self,

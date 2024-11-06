@@ -38,8 +38,7 @@ from mindiesd.layers.utils import rearrange_flatten_t, rearrange_unflatten_t
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+from ..utils.logs.logging import logger, mindie_assert_false, mindie_assert_true
 
 
 class VideoAutoencoderKL(nn.Module):
@@ -49,9 +48,8 @@ class VideoAutoencoderKL(nn.Module):
         super().__init__()
 
         real_path = os.path.abspath(from_pretrained)
-        if not (os.path.exists(real_path) and os.path.isdir(real_path)):
-            logger.error("from_pretrained is invalid!")
-            raise ValueError("from_pretrained is invalid!")
+        mindie_assert_true(os.path.exists(real_path) and os.path.isdir(real_path),
+            f"[MIE07E000001] Parameters invalid. The from_pretrained path is not exists or is not dir.")
 
         self.module = AutoencoderKL.from_pretrained(
             real_path,
@@ -112,9 +110,9 @@ class VideoAutoencoderKL(nn.Module):
     def get_latent_size(self, input_size):
         latent_size = []
         for i in range(3):
-            if input_size[i] is not None and input_size[i] % self.patch_size[i] != 0:
-                logger.error("Input size must be divisible by patch size")
-                raise ValueError("Input size must be divisible by patch size")
+            mindie_assert_false(input_size[i] % self.patch_size[i] != 0,
+                f"[MIE07E000004] Model init err. "
+                f"Input size:{input_size} must be divisible by patch size:{self.patch_size}.")
             latent_size.append(input_size[i] // self.patch_size[i] if input_size[i] is not None else None)
         return latent_size
 
@@ -149,9 +147,9 @@ class VideoAutoencoderKLTemporalDecoder(nn.Module):
     def get_latent_size(self, input_size):
         latent_size = []
         for i in range(3):
-            if input_size[i] is not None and input_size[i] % self.patch_size[i] != 0:
-                logger.error("Input size must be divisible by patch size")
-                raise ValueError("Input size must be divisible by patch size")
+            mindie_assert_false(input_size[i] % self.patch_size[i] != 0,
+                f"[MIE07E000004] Model init err. "
+                f"Input size:{input_size} must be divisible by patch size:{self.patch_size}.")
             latent_size.append(input_size[i] // self.patch_size[i] if input_size[i] is not None else None)
         return latent_size
 
@@ -186,10 +184,8 @@ class VideoAutoencoder(DiffusionModel):
 
     def __init__(self, config: VideoAutoencoderConfig):
         super().__init__(config=config)
-
-        if not isinstance(config.set_patch_parallel, bool):
-            logger.error("set_patch_parallel must be boolean")
-            raise TypeError("set_patch_parallel must be boolean")
+        mindie_assert_true(isinstance(config.set_patch_parallel, bool),
+            f"[MIE07E000002] Config parameter err. The set_patch_parallel in VideoAutoencoderConfig must be boolean.")
         self.set_patch_parallel = config.set_patch_parallel
         self.spatial_vae = VideoAutoencoderKL(**config.vae_2d)
         self.spatial_vae.to("npu")
