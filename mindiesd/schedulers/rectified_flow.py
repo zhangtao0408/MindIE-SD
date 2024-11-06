@@ -24,10 +24,6 @@ from .scheduler_utils import DiffusionScheduler
 logging.basicConfig(level=logging.ERROR)
 logger = logging.getLogger(__name__)
 
-# some code are inspired by
-# https://github.com/magic-research/piecewise-rectified-flow/blob/main/scripts/train_perflow.py
-# and https://github.com/magic-research/piecewise-rectified-flow/blob/main/src/scheduler_perflow.py
-
 UNIFORM_CONSTANT = "uniform"
 LOGIT_NORMAL_CONSTANT = "logit-normal"
 
