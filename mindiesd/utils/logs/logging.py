@@ -33,6 +33,7 @@ MAX_PATH_LEN = 4096
 FILE_OWNER_SHIP = 0o640
 PATH_OWNER_SHIP = 0o750
 MB = 1024 * 1024
+MAX_LOG_STRING_LEN = 256
 
 def get_pid():
     return os.getpid()
@@ -310,6 +311,7 @@ class Logger(metaclass=Base):
         self._logger.setLevel(log_level)
 
         if ENV.disable_log:
+            self._logger.disabled=True
             return
         if ENV.component_log_verbose in POSITIVE_BOOLEAN:
             # time pid tid 
@@ -369,6 +371,8 @@ class Logger(metaclass=Base):
             for char in invalid_chars:
                 msg = msg.replace(char, "")
             msg = re.sub(R"[ ]+", " ", msg)
+            if len(msg) > MAX_LOG_STRING_LEN:
+                msg = msg[:MAX_LOG_STRING_LEN]
         else:
             msg = f'log is None!'
         self._func_wrapper(level)(msg, *args, **kwargs)

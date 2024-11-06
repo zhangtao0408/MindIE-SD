@@ -1,0 +1,69 @@
+#!/usr/bin/env python
+# coding=utf-8
+# Copyright 2024 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import os
+import sys
+import unittest
+import logging
+sys.path.append('../')
+
+from mindiesd.utils.env import parser_env_to_dict, VALID_LOG_LEVELS
+
+
+class TestEnvs(unittest.TestCase):
+    def test_parser_env_to_dict_case1(self):
+        """
+        测试正常配置" sd:info; debug"，解析sd的日志等级功能
+        """
+        mindie_log_level = " sd:info; debug"
+        log_level = parser_env_to_dict(mindie_log_level, VALID_LOG_LEVELS)
+        self.assertTrue(log_level.get("sd") == "info")
+    
+    def test_parser_env_to_dict_case2(self):
+        """
+        测试正常配置"sd : info   "，解析sd的日志等级功能
+        """
+        mindie_log_level = "sd : info   "
+        log_level = parser_env_to_dict(mindie_log_level, VALID_LOG_LEVELS)
+        self.assertTrue(log_level.get("sd") == "info")
+    
+    def test_parser_env_to_dict_case3(self):
+        """
+        测试重复配置"sd : info;sd:debug "，解析sd的日志等级功能
+        """
+        mindie_log_level = "sd : info;sd:debug "
+        log_level = parser_env_to_dict(mindie_log_level, VALID_LOG_LEVELS)
+        self.assertTrue(log_level.get("sd") == "debug")
+    
+    def test_parser_env_to_dict_invalid_case1(self):
+        """
+        测试异常配置等级为不支持字符，字符串解析过滤功能
+        """
+        mindie_log_level = "sd : dinfo   "
+        log_level = parser_env_to_dict(mindie_log_level, VALID_LOG_LEVELS)
+        self.assertIsNone(log_level.get("sd", None))
+    
+    def test_parser_env_to_dict_invalid_case2(self):
+        """
+        测试异常配置等级为不支持字符，字符串解析过滤功能
+        """
+        mindie_log_level = "dinfo   "
+        log_level = parser_env_to_dict(mindie_log_level, VALID_LOG_LEVELS)
+        self.assertIsNone(log_level.get("*", None))
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -58,7 +58,7 @@ class EnvVar:
     # The path to write logs, the default is `~/mindie/log`.
     mindie_log_path: str = os.getenv("MINDIE_LOG_PATH", "~/mindie/log")
     
-    mindie_log_verbose: str = os.getenv("MINDIE_LOG_VERBOSE", "false")
+    mindie_log_verbose: str = "true"
 
     mindie_log_rotate: str = os.getenv("MINDIE_LOG_ROTATE", "")
 
@@ -130,7 +130,7 @@ class EnvVar:
         self._check()
 
         log_level = parser_env_to_dict(self.mindie_log_level, VALID_LOG_LEVELS)
-        if log_level[ALL_COMPONENT_NAME] == "null":
+        if log_level.get(ALL_COMPONENT_NAME, "") == "null":
             self.disable_log = True
             return
         self.component_log_level = log_level.get(COMPONENT_NAME,
