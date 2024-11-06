@@ -212,7 +212,7 @@ class MindIELogFileHandler(BaseRotatingHandler):
     def _delete_file_by_time(self):
         date_format = "%Y%m%d%H%M%S"
         cur_date = datetime.fromtimestamp(time.mktime(time.localtime()))
-        while len(self._history_files) > 0:
+        while self._history_files:
             oldest_log = self._history_files[0]
             log_time = time.strptime(oldest_log[1], date_format)
             log_date = datetime.fromtimestamp(time.mktime(log_time))
