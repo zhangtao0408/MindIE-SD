@@ -321,7 +321,7 @@ class AttnProcessor:
         attention_mask: Optional[torch.Tensor] = None,
         **kwargs,
     ) -> torch.Tensor:
-        if not hidden_states:
+        if hidden_states is None:
             raise ParametersInvalid("Input hidden_states should not be none.")
 
         # only support BNC now.

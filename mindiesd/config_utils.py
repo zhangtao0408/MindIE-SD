@@ -27,7 +27,7 @@ class ConfigMixin:
 
     @classmethod
     def load_config(cls, model_path, **kwargs) -> Tuple[Dict, Dict]:
-        if not cls.config_name:
+        if cls.config_name is None:
             raise ParametersInvalid("Attr config_name is none.")
 
         file_utils.check_path_is_none(model_path)
