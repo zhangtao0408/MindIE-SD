@@ -37,10 +37,7 @@ from mindiesd.layers.utils import rearrange_flatten_t, rearrange_unflatten_t
 
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
-from mindiesd.utils import file_utils
-
-from ..utils import ModelInitError, ConfigError
-
+from mindiesd.utils import file_utils, ModelInitError, ConfigError
 
 class VideoAutoencoderKL(nn.Module):
     def __init__(
