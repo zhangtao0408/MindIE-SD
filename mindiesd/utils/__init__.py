@@ -20,3 +20,6 @@ from .utils import (
     merge_prompt, prepare_multi_resolution_info, split_prompt, is_npu_available)
 
 from .patch_utils import Patchify, Depatchify
+from .logs import logger
+from .exception import (
+    ParametersInvalid, ConfigError, TorchError, ModelInitError, ModelExecError)

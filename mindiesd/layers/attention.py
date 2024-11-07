@@ -38,9 +38,7 @@ from .norm import get_normalization_helper, LlamaRMSNorm
 from .embedding import get_embedding_helper
 from .flash_attention import npu_flash_attn_func
 from ..utils.utils import is_npu_available
-
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+from ..utils import ParametersInvalid
 
 
 class Attention(nn.Module):
@@ -56,8 +54,8 @@ class Attention(nn.Module):
     ) -> None:
         super().__init__()
         if dimension % num_heads != 0:
-            logger.error("dimension should be divisible by num_heads")
-            raise ValueError('dimension should be divisible by num_heads')
+            raise ParametersInvalid(f"Input dimension:{dimension} should be divisible by num_heads:{num_heads}.")
+
         self.dimension = dimension
         self.num_heads = num_heads
         self.head_dim = dimension // num_heads
@@ -142,15 +140,12 @@ class Attention(nn.Module):
 class MultiHeadCrossAttention(nn.Module):
     def __init__(self, d_model, num_heads):
         super(MultiHeadCrossAttention, self).__init__()
-        if num_heads == 0:
-            logger.error("num_heads cannot be zero")
-            raise ValueError('num_heads cannot be zero')
+        if num_heads <= 0:
+            raise ParametersInvalid(f"Input num_heads should be greater than zero, but got {num_heads}.")
+        if d_model <= 0:
+            raise ParametersInvalid(f"Input d_model should be greater than zero, but got {d_model}.")
         if d_model % num_heads != 0:
-            logger.error("d_model must be divisible by num_heads")
-            raise ValueError('d_model must be divisible by num_heads')
-        if d_model // num_heads <= 0:
-            logger.error("head_dim must be a positive integero")
-            raise ValueError('head_dim must be a positive integero')
+            raise ParametersInvalid(f"Input d_model:{d_model} must be divisible by num_heads:{num_heads}.")
 
         self.d_model = d_model
         self.num_heads = num_heads
@@ -239,8 +234,7 @@ class ReconstitutionAttention(nn.Module):
 
         self.num_heads = num_heads
         if head_dim <= 0:
-            logger.error("`head_dim` must be greater than 0.")
-            raise ValueError("`head_dim` must be greater than 0.")
+            raise ParametersInvalid(f"Input head_dim should be greater than zero, but got {head_dim}.")
         self.head_dim = head_dim
 
         self.is_cross_attention = cross_attention_dim is not None
@@ -328,14 +322,12 @@ class AttnProcessor:
         **kwargs,
     ) -> torch.Tensor:
         if hidden_states is None:
-            logger.error("`hidden_states` can not be None.")
-            raise ValueError("`hidden_states` can not be None.")
+            raise ParametersInvalid("Input hidden_states should not be none.")
 
         # only support BNC now.
-        if hidden_states.ndim != 3: # 3: BNC.
-            logger.error("`hidden_states` dim must be 3, but got %d", hidden_states.ndim)
-            raise ValueError(f"`hidden_states` dim must be 3, but got {hidden_states.ndim}")
-        
+        if hidden_states.ndim != 3: # 3: BNC
+            raise ParametersInvalid(f"The dimensions of hidden_states should be 3, but got {hidden_states.ndim}")
+
         batch_size = hidden_states.shape[0]
         
         if attn.is_cross_attention:
