@@ -15,9 +15,8 @@
 # limitations under the License.
 
 import logging
-from typing import List, Tuple
+from typing import List
 import torch
-from torch import Tensor
 from torch.distributions import LogisticNormal
 from .scheduler_utils import DiffusionScheduler
 

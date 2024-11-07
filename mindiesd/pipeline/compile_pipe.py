@@ -15,7 +15,6 @@
 # limitations under the License.
 
 
-import logging
 from ..utils import is_npu_available
 
 

@@ -14,7 +14,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
 import numpy as np
 import torch
 import torch.nn as nn
@@ -345,7 +344,6 @@ class STDiT3(DiffusionModel):
     def forward(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0, **kwargs):
 
         dtype = self.x_embedder.proj.weight.dtype
-        x_shape0_b = x.size(0)
         x = x.to(dtype)
         timestep = timestep.to(dtype)
         y = y.to(dtype)
