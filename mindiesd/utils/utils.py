@@ -26,6 +26,8 @@ import torch
 import numpy as np
 from torchvision.io import write_video
 
+IMG_FPS = 8
+
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
