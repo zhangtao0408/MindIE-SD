@@ -15,14 +15,14 @@
 # limitations under the License.
 
 import math
-from typing import Optional, Tuple, Union, List
+from typing import Optional, Tuple, Union
 import torch
 import torch.nn as nn
 import torch.distributed as dist
 from torch import Tensor
 from torch.nn import functional as F
 from torch.nn import init
-from torch.nn.modules.utils import _pair, _triple, _reverse_repeat_tuple
+from torch.nn.modules.utils import _triple, _reverse_repeat_tuple
 from torch.nn.parameter import Parameter
 from torch.nn.common_types import _size_3_t
 
@@ -148,16 +148,12 @@ class PatchConv3d(nn.Module):
             send_op = dist.P2POp(dist.isend, send, self.rank - 1)
             recv = torch.zeros([bs, channels, t, h, 1], 
                 dtype=patch_hidden_state.dtype, device=f"npu:{self.rank}")
-            recv_op = dist.P2POp(dist.irecv, recv, self.rank - 1)
-            reqs = dist.batch_isend_irecv([send_op, recv_op])
             return recv
         elif self.rank % 2 != 0 and self.rank != self.world_size - 1:
             send = patch_hidden_state[..., -1:].contiguous()
             send_op = dist.P2POp(dist.isend, send, self.rank + 1)
             recv = torch.zeros([bs, channels, t, h, 1], 
                 dtype=patch_hidden_state.dtype, device=f"npu:{self.rank}")
-            recv_op = dist.P2POp(dist.irecv, recv, self.rank + 1)
-            reqs = dist.batch_isend_irecv([send_op, recv_op])
             return recv
         return None
         
@@ -169,15 +165,11 @@ class PatchConv3d(nn.Module):
             send_op = dist.P2POp(dist.isend, send, self.rank + 1)
             recv = torch.zeros([bs_, channels_, t_, h_, 1], 
                 dtype=outputs[0].dtype, device=f"npu:{self.rank}")
-            recv_op = dist.P2POp(dist.irecv, recv, self.rank + 1)
-            reqs = dist.batch_isend_irecv([send_op, recv_op])
         else:
             send = outputs[0][..., :1].contiguous()
             send_op = dist.P2POp(dist.isend, send, self.rank - 1)
             recv = torch.zeros([bs_, channels_, t_, h_, 1], 
                 dtype=outputs[0].dtype, device=f"npu:{self.rank}")
-            recv_op = dist.P2POp(dist.irecv, recv, self.rank - 1)
-            reqs = dist.batch_isend_irecv([send_op, recv_op])
         return recv
 
     def _parallel_conv_forward(self, patch_hidden_state, weight, bias):

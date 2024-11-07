@@ -32,7 +32,6 @@ from typing import Literal, Union, Optional
 import logging
 import torch
 import torch.nn as nn
-import torch_npu
 
 from torch import nn, einsum, broadcast_tensors, Tensor
 

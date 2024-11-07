@@ -15,16 +15,11 @@
 # limitations under the License.
 
 
-import json
-import os
-import re
 import importlib
 import logging
-from typing import Optional
 import random
 import torch
 import numpy as np
-from torchvision.io import write_video
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -34,8 +29,6 @@ def is_npu_available():
     "Checks if `torch_npu` is installed and potentially if a NPU is in the environment"
     if importlib.util.find_spec("torch") is None or importlib.util.find_spec("torch_npu") is None:
         return False
-
-    import torch_npu
 
     try:
         # Will raise a RuntimeError if no NPU is found

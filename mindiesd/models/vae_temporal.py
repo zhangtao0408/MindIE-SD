@@ -20,7 +20,6 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-import torch.distributed as dist
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -351,7 +350,6 @@ class Decoder(nn.Module):
     def rearrange_with_reshape(self, x, ts, hs, ws):
         x_shape0_b, c_ts_hs_ws, x_shape2_t, x_shape3_h, x_shape4_w = x.shape
         c = c_ts_hs_ws // (ts * hs * ws)
-        ts_hs_ws = ts * hs * ws
 
         x = x.reshape(x_shape0_b, c, ts, hs, ws, x_shape2_t, x_shape3_h, x_shape4_w)
         x = x.permute(0, 1, 5, 2, 6, 3, 7, 4)

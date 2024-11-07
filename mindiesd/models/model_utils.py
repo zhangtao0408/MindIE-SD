@@ -15,14 +15,11 @@
 # limitations under the License
 
 import os
-import importlib
 
 import torch
 import torch.nn as nn
-import safetensors.torch
 from .model_load_utils import load_state_dict
 from ..config_utils import ConfigMixin
-from ..utils.log import logger
 from ..utils import file_utils
 
 
