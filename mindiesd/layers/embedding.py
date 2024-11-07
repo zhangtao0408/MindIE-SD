@@ -53,9 +53,7 @@ def get_embedding_helper(embedding_type: str, embdding_dim: int):
         case 'rope':
             return ReconstitutionRotaryEmbedding(dim=embdding_dim)
         case _:
-            error_msg = f"[MIE07E000001] Parameters err. Unsupported embedding_type:{embedding_type}."
-            logger.error(error_msg)
-            raise ValueError(error_msg)
+            raise ParametersInvalid(f"Unsupported embedding_type:{embedding_type}.")
 
 
 class PatchEmbed3D(nn.Module):
@@ -476,7 +474,7 @@ class ReconstitutionRotaryEmbedding:
             raise ParametersInvalid(f"Input dim must be greater than 2, but got {dim}.")
         if theta <= 0.:
             raise ParametersInvalid(f"Input theta must be greater than 0, but got {theta}.")
-        if interpolate_factor < 1:
+        if interpolate_factor < 1.:
             raise ParametersInvalid(
                 f"Input interpolate_factor must be greater than or equal to 1, but got {interpolate_factor}.")
         if theta_rescale_factor <= 0.:

@@ -39,7 +39,7 @@ from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
 from mindiesd.utils import file_utils
 
-from ..utils import ModelInitError
+from ..utils import ModelInitError, ConfigError
 
 
 class VideoAutoencoderKL(nn.Module):
@@ -194,8 +194,9 @@ class VideoAutoencoder(DiffusionModel):
 
     def __init__(self, config: VideoAutoencoderConfig):
         super().__init__(config=config)
-        mindie_assert_true(isinstance(config.set_patch_parallel, bool),
-            f"[MIE07E000002] Config parameter err. The set_patch_parallel in VideoAutoencoderConfig must be boolean.")
+        if not isinstance(config.set_patch_parallel, bool):
+            raise ConfigError(f"The set_patch_parallel in VideoAutoencoderConfig must be boolean.")
+
         self.set_patch_parallel = config.set_patch_parallel
         self.spatial_vae = VideoAutoencoderKL(**config.vae_2d)
         self.spatial_vae.to("npu")

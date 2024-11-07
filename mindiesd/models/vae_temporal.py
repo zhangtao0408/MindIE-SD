@@ -109,7 +109,7 @@ class CausalConv3d(nn.Module):
         kernel_size = cast_tuple(kernel_size, 3)
 
         time_kernel_size, height_kernel_size, width_kernel_size = kernel_size
-        if not (is_odd(height_kernel_size) and is_odd(width_kernel_size)):
+        if not is_odd(height_kernel_size) or not is_odd(width_kernel_size):
             raise ParametersInvalid(f"Both height_kernel_size and width_kernel_size "
                 f"must be odd, but got {height_kernel_size} and {width_kernel_size}.")
 

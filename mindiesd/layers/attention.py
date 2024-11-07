@@ -41,9 +41,6 @@ from ..utils.utils import is_npu_available
 from ..utils import ParametersInvalid
 
 
-MAX_TOKENS = 2147483647
-
-
 class Attention(nn.Module):
     def __init__(
             self,
@@ -328,7 +325,7 @@ class AttnProcessor:
             raise ParametersInvalid("Input hidden_states should not be none.")
 
         # only support BNC now.
-        if hidden_states.ndim != 3:
+        if hidden_states.ndim != 3: # 3: BNC
             raise ParametersInvalid(f"The dimensions of hidden_states should be 3, but got {hidden_states.ndim}")
 
         batch_size = hidden_states.shape[0]
