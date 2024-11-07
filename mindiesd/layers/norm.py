@@ -24,7 +24,7 @@ from torch.nn.parameter import Parameter
 import torch.distributed as dist
 from mindiesd.layers.utils import rearrange
 from mindiesd.utils.utils import is_npu_available
-from ..utils.logs.logging import logger, mindie_assert_false
+from ..utils import ParametersInvalid
 
 
 def get_normalization_helper(norm_type: str, norm_dim: int, eps: float = 1e-5):
@@ -36,9 +36,7 @@ def get_normalization_helper(norm_type: str, norm_dim: int, eps: float = 1e-5):
         case 'llama_rms_norm':
             return LlamaRMSNorm(norm_dim, eps=eps)
         case _:
-            error_msg = f"[MIE07E000001] Parameters invalid. Unsupported norm_type:{norm_type}."
-            logger.error(error_msg)
-            raise ValueError(error_msg)
+            raise ParametersInvalid(f"Unsupported norm_type:{norm_type}.")
 
 
 class AdaLayerNorm(nn.Module):

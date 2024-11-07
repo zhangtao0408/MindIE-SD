@@ -1,0 +1,154 @@
+#!/usr/bin/env python
+# coding=utf-8
+# Copyright(C) 2024. Huawei Technologies Co.,Ltd. All rights reserved.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License
+
+import unittest
+import logging
+import sys
+import stat
+import os
+sys.path.append('../')
+from mindiesd.utils import file_utils
+
+
+TEST_PATH = "./test_file"
+TEST_PATH_LINK = './test_file/link'
+TEST_PATH_INVALID = './test_file/invalid'
+TEST_PATH_FILE_SIZE = "./test_file/large_file.txt"
+TEST_PATH_FILENUM_PER_DIR = "./test_file/large_dir"
+
+
+logger = logging.getLogger()
+logger.setLevel(logging.INFO)
+
+
+def create_file(file_path, size=file_utils.MAX_FILE_SIZE + 1):
+    if os.path.exists(file_path):
+        return
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    mode = stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH
+    file = os.fdopen(os.open(file_path, flags, mode), 'w')
+    file.seek(size - 1)
+    file.write('\x00')
+    file.close()
+
+
+def create_dir(dir_path, size=file_utils.MAX_FILENUM_PER_DIR + 1):
+    if os.path.exists(dir_path):
+        return
+    os.makedirs(dir_path)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    mode = stat.S_IWUSR | stat.S_IRUSR | stat.S_IRGRP | stat.S_IROTH
+    for i in range(size):
+        with os.fdopen(os.open('{}/{}.txt'.format(dir_path, i), flags, mode), 'w') as f:
+            f.write("\n")
+
+
+class TestFileUtils(unittest.TestCase):
+
+    def setUp(self):
+        if not os.path.exists(TEST_PATH):
+            os.makedirs(TEST_PATH)
+        
+        self.path_test_none = None
+
+        self.path_test_path_length = TEST_PATH
+        for _ in range(file_utils.MAX_PATH_LENGTH):
+            self.path_test_path_length += "/a"
+        
+        self.path_test_link = TEST_PATH_LINK
+        if not os.path.exists(self.path_test_link):
+            os.symlink(os.path.join(os.getcwd(), "test_file"), self.path_test_link)
+
+        self.path_test_not_exist = TEST_PATH_INVALID
+
+        self.path_test_file_size = TEST_PATH_FILE_SIZE
+        create_file(self.path_test_file_size)
+        
+        self.path_test_filenum_per_dir = TEST_PATH_FILENUM_PER_DIR
+        create_dir(self.path_test_filenum_per_dir)
+
+    def test_standardize_path(self):
+        error_nums = 0
+        test_path = [
+            self.path_test_none,
+            self.path_test_path_length,
+            self.path_test_link,
+        ]
+        for path in test_path:
+            try:
+                file_utils.standardize_path(path)
+            except Exception as e:
+                logger.error(e)
+                error_nums += 1
+        self.assertEqual(error_nums, len(test_path))
+
+        flag = True
+        try:
+            file_utils.standardize_path(TEST_PATH)
+        except Exception as e:
+            logger.error(e)
+            flag = False
+        self.assertTrue(flag)
+    
+    def test_check_file_safety(self):
+        error_nums = 0
+        test_path = [
+            self.path_test_not_exist,
+            self.path_test_filenum_per_dir,
+            self.path_test_file_size,
+        ]
+        for path in test_path:
+            try:
+                file_utils.check_file_safety(path)
+            except Exception as e:
+                logger.error(e)
+                error_nums += 1
+        self.assertEqual(error_nums, len(test_path))
+
+        flag = True
+        try:
+            file_utils.check_file_safety("./test_file_utils.py")
+        except Exception as e:
+            logger.error(e)
+            flag = False
+        self.assertTrue(flag)
+
+    def test_check_dir_safety(self):
+        error_nums = 0
+        test_path = [
+            self.path_test_not_exist,
+            self.path_test_file_size,
+            self.path_test_filenum_per_dir
+        ]
+        for path in test_path:
+            try:
+                file_utils.check_dir_safety(path)
+            except Exception as e:
+                logger.error(e)
+                error_nums += 1
+        self.assertEqual(error_nums, len(test_path))
+
+        flag = True
+        try:
+            file_utils.check_dir_safety(TEST_PATH)
+        except Exception as e:
+            logger.error(e)
+            flag = False
+        self.assertTrue(flag)
+
+
+if __name__ == '__main__':
+    unittest.main()

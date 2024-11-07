@@ -39,7 +39,7 @@ from mindiesd.models.comm import (
 )
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
-from mindiesd.utils.logs.logging import logger, mindie_assert_false
+from ..utils import ConfigError
 
 
 class STDiT3Config(ConfigMixin):
@@ -285,8 +285,8 @@ def check_config(config):
         "cache_start_steps": config.cache_start_steps
     }
     for k, v in checklist.items():
-        mindie_assert_false(v < 0,
-            f"[MIE07E000002] Config parameter invalid. {k} in STDiT3Config should be a positve number, but got {v}.")
+        if v < 0:
+            raise ConfigError(f"{k} in STDiT3Config should be a positve number, but got {v}.")
 
 
 class STDiT3(DiffusionModel):

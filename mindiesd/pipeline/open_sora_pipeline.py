@@ -33,7 +33,7 @@ from ..utils import (
 from ..models import STDiT3, VideoAutoencoder
 from ..schedulers import RFlowScheduler
 from ..text_preprocessing import text_preprocessing
-from ..utils.logs.logging import logger, mindie_assert_false, mindie_assert_true
+from ..utils import ParametersInvalid
 
 torch.npu.config.allow_internal_format = False
 NUM_FRAMES = 'num_frames'
@@ -147,13 +147,12 @@ class OpenSoraPipeline12(OpenSoraPipeline):
             raise TypeError(f"prompts must be an instance of list")
         if not isinstance(seed, int):
             raise TypeError(f"seed must be an instance of int")
-        mindie_assert_false(len(prompts) != 1,
-            f"[MIE07E000001] Parameters invalid. The len of prompts must be 1, but got {len(prompts)}.")
-        mindie_assert_true(output_type in target_output_type,
-            f"[MIE07E000001] Parameters invalid. "
-            f"The output_type:{output_type} not in target_output_type:{target_output_type}.")
-        mindie_assert_true(seed >= 0,
-            f"[MIE07E000001] Parameters invalid. Input seed should be a non-negative integer, but got {seed}.")
+        if len(prompts) != 1:
+            raise ParametersInvalid(f"The len of prompts must be 1, but got {len(prompts)}.")
+        if output_type not in target_output_type:
+            raise ParametersInvalid(f"The output_type:{output_type} not in target_output_type:{target_output_type}.")
+        if seed < 0:
+            raise ParametersInvalid(f"Input seed should be a non-negative integer, but got {seed}.")
 
     def check_init_input(self):
         type_checks = {

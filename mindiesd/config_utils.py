@@ -18,7 +18,8 @@ import os
 import json
 import inspect
 from typing import Dict, Tuple
-from .utils.logs.logging import logger, mindie_assert_true, mindie_assert_false
+from .utils import logger, ParametersInvalid
+from .utils import file_utils
 
 
 class ConfigMixin:
@@ -26,16 +27,11 @@ class ConfigMixin:
 
     @classmethod
     def load_config(cls, model_path, **kwargs) -> Tuple[Dict, Dict]:
-        mindie_assert_false(cls.config_name is None, "[MIE07E000001] Parameters invalid. Attr config_name is none.")
+        if not cls.config_name:
+            raise ParametersInvalid("Attr config_name is none.")
 
-        mindie_assert_false(model_path is None, "[MIE07E000001] Parameters invalid. Input model_path is none.")
-
-        model_path = os.path.abspath(model_path)
+        file_utils.check_path_is_none(model_path)
         config_path = os.path.join(model_path, cls.config_name)
-
-        mindie_assert_true(os.path.exists(config_path) and os.path.isfile(config_path),
-            f"[MIE07E000001] Parameters invalid. Cannot find {cls.config_name} in {model_path}!")
-
         config_dict = _load_json_dict(config_path)
 
         # get all required parameters
@@ -61,6 +57,6 @@ class ConfigMixin:
 
 
 def _load_json_dict(config_path):
-    with open(config_path, "r", encoding="utf-8") as reader:
+    with file_utils.safe_open(config_path, "r", encoding="utf-8") as reader:
         data = reader.read()
     return json.loads(data, strict=False)

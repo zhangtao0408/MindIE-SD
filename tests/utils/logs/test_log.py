@@ -28,6 +28,8 @@ class TestLog(unittest.TestCase):
     def test_log_long_str(self):
         error_log = "test_long_str " * 1024
         logger.error(error_log)
+        import time
+        time.sleep(20)
 
 if __name__ == '__main__':
     unittest.main()

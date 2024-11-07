@@ -38,7 +38,7 @@ from torch import nn, einsum, broadcast_tensors, Tensor
 
 from .mlp import Mlp
 from ..utils.utils import exists, default
-from ..utils.logs.logging import logger, mindie_assert_false
+from ..utils import logger, ParametersInvalid, ModelExecError
 
 
 LANG_FREQS = 'lang'
@@ -175,13 +175,13 @@ class SizeEmbedder(TimestepEmbedder):
     def forward(self, s, bs):
         if s.ndim == 1:
             s = s[:, None]
-        mindie_assert_false(s.ndim != 2,
-            f"[MIE07E000001] Parameters invalid. The dimensions of s should be 2, but got {s.ndim}")
+        if s.ndim != 2:
+            raise ModelExecError(f"The dimensions of s should be 2, but got {s.ndim}")
         if s.shape[0] != bs:
             s = s.repeat(bs // s.shape[0], 1)
-            mindie_assert_false(s.shape[0] != bs,
-                f"[MIE07E000001] Parameters invalid. The first dimension of the input s must be equal to bs, "
-                f"but got {s.shape[0]} and {bs}")
+            if s.shape[0] != bs:
+                raise ModelExecError(f"The first dimension of the input s must be equal to bs,"
+                    f"but got {s.shape[0]} and {bs}")
         b, dims = s.shape[0], s.shape[1]
         s = s.reshape(b * dims)
         s_freq = self.timestep_embedding(s, self.frequency_embedding_size).to(self.dtype)
@@ -225,9 +225,8 @@ class PositionEmbedding2D(nn.Module):
     def __init__(self, dim: int) -> None:
         super().__init__()
         self.dim = dim
-
-        mindie_assert_false(dim % 4 != 0,
-            f"[MIE07E000001] Parameters invalid. Input dim must be divisible by 4, but got {dim}.")
+        if dim % 4 != 0:
+            raise ParametersInvalid(f"Input dim must be divisible by 4, but got {dim}.")
 
         half_dim = dim // 2
         inv_freq = 1.0 / (10000 ** (torch.arange(0, half_dim, 2).float() / half_dim))
@@ -328,9 +327,10 @@ class RotaryEmbedding(nn.Module):
         self.default_seq_dim = -3 if seq_before_head_dim else -2
 
         # interpolation factors
-        mindie_assert_false(interpolate_factor < 1.,
-            f"[MIE07E000001] Parameters invalid. "
-            f"Input interpolate_factor must be be greater than or equal to 1, but got {interpolate_factor}.")
+        if interpolate_factor < 1.:
+            raise ParametersInvalid(
+                f"Input interpolate_factor must be be greater than or equal to 1, but got {interpolate_factor}.")
+
         self.interpolate_factor = interpolate_factor
 
         scale = (torch.arange(0, dim, 2) + 0.4 * dim) / (1.4 * dim)
@@ -361,9 +361,9 @@ class RotaryEmbedding(nn.Module):
         device, dtype, seq_len = t.device, t.dtype, t.shape[seq_dim]
 
         if exists(freq_seq_len):
-            mindie_assert_false(freq_seq_len < seq_len,
-                f"[MIE07E000001] Parameters invalid. "
-                f"Input freq_seq_len:{freq_seq_len} must be greater than or equal to seq_len:{seq_len}.")
+            if freq_seq_len < seq_len:
+                raise ModelExecError(
+                    f"Input freq_seq_len:{freq_seq_len} must be greater than or equal to seq_len:{seq_len}.")
 
             seq_len = freq_seq_len
 
@@ -415,10 +415,9 @@ class RotaryEmbedding(nn.Module):
 
         rot_dim = freqs.shape[-1]
         end_index = start_index + rot_dim
-
-        mindie_assert_false(rot_dim > t.shape[-1],
-            f"[MIE07E000005] Model exec err. "
-            f"Feature dimension:{t.shape[-1]} is not of sufficient size:{rot_dim} to rotate in all the positions.")
+        if rot_dim > t.shape[-1]:
+            raise ModelExecError(
+                f"Feature dimension:{t.shape[-1]} is not of sufficient size:{rot_dim} to rotate in all the positions.")
 
         t_left, t, t_right = t[..., :start_index], t[..., start_index:end_index], t[..., end_index:]
 
@@ -473,16 +472,16 @@ class ReconstitutionRotaryEmbedding:
     ):
         super().__init__()
         # check inputs
-        mindie_assert_false(dim <= 2,
-            f"[MIE07E000001] Parameters invalid. Input dim must be greater than 2, but got {dim}.")
-        mindie_assert_false(theta <= 0.,
-            f"[MIE07E000001] Parameters invalid. Input theta must be greater than 0, but got {theta}.")
-        mindie_assert_false(interpolate_factor < 1,
-            f"[MIE07E000001] Parameters invalid. "
-            f"Input interpolate_factor must be greater than or equal to 1, but got {interpolate_factor}.")
-        mindie_assert_false(theta_rescale_factor <= 0.,
-            f"[MIE07E000001] Parameters invalid. "
-            f"Input theta_rescale_factor must be greater than 0, but got {theta_rescale_factor}.")
+        if dim <= 2:
+            raise ParametersInvalid(f"Input dim must be greater than 2, but got {dim}.")
+        if theta <= 0.:
+            raise ParametersInvalid(f"Input theta must be greater than 0, but got {theta}.")
+        if interpolate_factor < 1:
+            raise ParametersInvalid(
+                f"Input interpolate_factor must be greater than or equal to 1, but got {interpolate_factor}.")
+        if theta_rescale_factor <= 0.:
+            raise ParametersInvalid(
+                f"Input theta_rescale_factor must be greater than 0, but got {theta_rescale_factor}.")
         
         theta *= theta_rescale_factor ** (dim / (dim - 2))
 
@@ -516,9 +515,9 @@ class ReconstitutionRotaryEmbedding:
 
         rot_dim = freqs.shape[-1]
         end_index = start_index + rot_dim
-        mindie_assert_false(rot_dim > t.shape[-1],
-            f"[MIE07E000005] Model exec err. "
-            f"Feature dimension:{t.shape[-1]} is not of sufficient size:{rot_dim} to rotate in all the positions.")
+        if rot_dim > t.shape[-1]:
+            raise ModelExecError(
+                f"Feature dimension:{t.shape[-1]} is not of sufficient size:{rot_dim} to rotate in all the positions.")
 
         t_left, t, t_right = t[..., :start_index], t[..., start_index:end_index], t[..., end_index:]
 

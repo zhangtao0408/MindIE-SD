@@ -37,8 +37,9 @@ from mindiesd.layers.utils import rearrange_flatten_t, rearrange_unflatten_t
 
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
+from mindiesd.utils import file_utils
 
-from ..utils.logs.logging import logger, mindie_assert_false, mindie_assert_true
+from ..utils import ModelInitError
 
 
 class VideoAutoencoderKL(nn.Module):
@@ -47,12 +48,15 @@ class VideoAutoencoderKL(nn.Module):
     ):
         super().__init__()
 
-        real_path = os.path.abspath(from_pretrained)
-        mindie_assert_true(os.path.exists(real_path) and os.path.isdir(real_path),
-            f"[MIE07E000001] Parameters invalid. The from_pretrained path is not exists or is not dir.")
+        from_pretrained = file_utils.standardize_path(from_pretrained)
+        file_utils.check_dir_safety(from_pretrained)
+
+        path_check = os.path.join(from_pretrained, subfolder)
+        path_check = file_utils.standardize_path(path_check)
+        file_utils.check_dir_safety(path_check)
 
         self.module = AutoencoderKL.from_pretrained(
-            real_path,
+            from_pretrained,
             cache_dir=cache_dir,
             local_files_only=local_files_only,
             subfolder=subfolder,
@@ -110,9 +114,9 @@ class VideoAutoencoderKL(nn.Module):
     def get_latent_size(self, input_size):
         latent_size = []
         for i in range(3):
-            mindie_assert_false(input_size[i] % self.patch_size[i] != 0,
-                f"[MIE07E000004] Model init err. "
-                f"Input size:{input_size} must be divisible by patch size:{self.patch_size}.")
+            if input_size[i] % self.patch_size[i] != 0:
+                raise ModelInitError(f"Input size:{input_size} must be divisible by patch size:{self.patch_size}.")
+
             latent_size.append(input_size[i] // self.patch_size[i] if input_size[i] is not None else None)
         return latent_size
 
@@ -120,6 +124,8 @@ class VideoAutoencoderKL(nn.Module):
 class VideoAutoencoderKLTemporalDecoder(nn.Module):
     def __init__(self, from_pretrained=None, cache_dir=None, local_files_only=False):
         super().__init__()
+        from_pretrained = file_utils.standardize_path(from_pretrained)
+        file_utils.check_dir_safety(from_pretrained)
         self.module = AutoencoderKLTemporalDecoder.from_pretrained(
             from_pretrained, cache_dir=cache_dir, local_files_only=local_files_only
         )
@@ -147,9 +153,9 @@ class VideoAutoencoderKLTemporalDecoder(nn.Module):
     def get_latent_size(self, input_size):
         latent_size = []
         for i in range(3):
-            mindie_assert_false(input_size[i] % self.patch_size[i] != 0,
-                f"[MIE07E000004] Model init err. "
-                f"Input size:{input_size} must be divisible by patch size:{self.patch_size}.")
+            if input_size[i] % self.patch_size[i] != 0:
+                raise ModelInitError(f"Input size:{input_size} must be divisible by patch size:{self.patch_size}.")
+
             latent_size.append(input_size[i] // self.patch_size[i] if input_size[i] is not None else None)
         return latent_size
 
@@ -163,8 +169,12 @@ class VideoAutoencoderConfig(ConfigMixin):
             set_patch_parallel=False,
             **kwargs,
     ):
-        vae_2d = dict(from_pretrained=os.path.join(from_pretrained, "vae_2d"),
-                      subfolder="vae", micro_batch_size=4, local_files_only=False)
+        file_utils.check_path_is_none(from_pretrained)
+        from_pretrained = os.path.join(from_pretrained, "vae_2d")
+        vae_2d = dict(from_pretrained=from_pretrained, 
+                      subfolder="vae", 
+                      micro_batch_size=4, 
+                      local_files_only=False)
         self.vae_2d = vae_2d
         self.freeze_vae_2d = False
         self.micro_frame_size = 17

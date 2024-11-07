@@ -36,8 +36,9 @@ import torch_npu
 
 from .norm import get_normalization_helper, LlamaRMSNorm
 from .embedding import get_embedding_helper
+from .flash_attention import npu_flash_attn_func
 from ..utils.utils import is_npu_available
-from ..utils.logs.logging import logger, mindie_assert_false, mindie_assert_true
+from ..utils import ParametersInvalid
 
 
 MAX_TOKENS = 2147483647
@@ -55,9 +56,9 @@ class Attention(nn.Module):
             rope=None,
     ) -> None:
         super().__init__()
-        mindie_assert_false(dimension % num_heads != 0,
-            f"[MIE07E000001] Parameters invalid. "
-            f"Input dimension:{dimension} should be divisible by num_heads:{num_heads}.")
+        if dimension % num_heads != 0:
+            raise ParametersInvalid(f"Input dimension:{dimension} should be divisible by num_heads:{num_heads}.")
+
         self.dimension = dimension
         self.num_heads = num_heads
         self.head_dim = dimension // num_heads
@@ -73,30 +74,15 @@ class Attention(nn.Module):
         if rope is not None:
             self.rope = True
             self.rotary_emb = rope
+        self.scale = 1.0 / math.sqrt(self.head_dim)
 
     def t_flash_attention(self, q, k, v):
-        x = torch_npu.npu_fusion_attention(
-            q, k, v, self.num_heads, input_layout="BNSD",
-            pse=None,
-            scale=self.scale,
-            pre_tockens=MAX_TOKENS,
-            next_tockens=MAX_TOKENS,
-            keep_prob=1.,
-            sync=False,
-            inner_precise=0,
-        )[0]
-
+        x = npu_flash_attn_func(q, k, v, scale=self.scale)
         x = x.transpose(1, 2)
         return x
 
     def s_flash_attention(self, q, k, v):
-        x = torch_npu.npu_prompt_flash_attention(
-            q, k, v, num_heads=self.num_heads,
-            input_layout="BNSD",
-            scale_value=1.0 / math.sqrt(self.head_dim),
-            pre_tokens=MAX_TOKENS,
-            next_tokens=MAX_TOKENS,
-            sparse_mode=0)
+        x = npu_flash_attn_func(q, k, v, scale=self.scale)
         x = x.transpose(1, 2)
         return x
 
@@ -157,12 +143,12 @@ class Attention(nn.Module):
 class MultiHeadCrossAttention(nn.Module):
     def __init__(self, d_model, num_heads):
         super(MultiHeadCrossAttention, self).__init__()
-        mindie_assert_true(num_heads > 0,
-            f"[MIE07E000001] Parameters invalid. Input num_heads should be greater than zero, but got {num_heads}.")
-        mindie_assert_true(d_model > 0,
-            f"[MIE07E000001] Parameters invalid. Input d_model should be greater than zero, but got {d_model}.")
-        mindie_assert_false(d_model % num_heads != 0,
-            f"[MIE07E000001] Parameters invalid. Input d_model:{d_model} must be divisible by num_heads:{num_heads}.")
+        if num_heads <= 0:
+            raise ParametersInvalid(f"Input num_heads should be greater than zero, but got {num_heads}.")
+        if d_model <= 0:
+            raise ParametersInvalid(f"Input d_model should be greater than zero, but got {d_model}.")
+        if d_model % num_heads != 0:
+            raise ParametersInvalid(f"Input d_model:{d_model} must be divisible by num_heads:{num_heads}.")
 
         self.d_model = d_model
         self.num_heads = num_heads
@@ -171,39 +157,22 @@ class MultiHeadCrossAttention(nn.Module):
         self.q_linear = nn.Linear(d_model, d_model)
         self.kv_linear = nn.Linear(d_model, d_model * 2)
         self.proj = nn.Linear(d_model, d_model)
+        self.scale = 1.0 / math.sqrt(self.head_dim)
 
     def forward(self, x, cond, mask=None):
         # query/value: img tokens; key: condition; mask: if padding tokens
         x_shape0_b, x_shape1_n, x_shape2_c = x.shape
 
         if is_npu_available() and x.dtype in [torch.float16, torch.bfloat16]:
-            q = self.q_linear(x).view(-1, self.num_heads, self.head_dim)
-            kv = self.kv_linear(cond).view(-1, 2, self.num_heads, self.head_dim)
-            k, v = kv.unbind(1)
+            q = self.q_linear(x).view(x_shape0_b, x_shape1_n, self.num_heads, self.head_dim)
+            kv = self.kv_linear(cond).view(x_shape0_b, -1, 2, self.num_heads, self.head_dim)
+            k, v = kv.unbind(2)
+            q = q.transpose(1, 2)
+            k = k.transpose(1, 2)
+            v = v.transpose(1, 2)
 
-            actual_seq_qlen = []
-            actual_seq_kvlen = []
-            if mask is not None:
-                ans = 0
-                for _ in range(x_shape0_b):
-                    ans += x_shape1_n
-                    actual_seq_qlen.append(ans)
-                ans = 0
-                for m in mask:
-                    ans += m
-                    actual_seq_kvlen.append(ans)
-
-            x = torch_npu.npu_fusion_attention(
-                q, k, v, self.num_heads, input_layout="TND",
-                pse=None,
-                scale=1.0 / math.sqrt(self.head_dim),
-                pre_tockens=MAX_TOKENS,
-                next_tockens=MAX_TOKENS,
-                actual_seq_qlen=tuple(actual_seq_qlen),
-                actual_seq_kvlen=tuple(actual_seq_kvlen),
-                keep_prob=1.,
-                sparse_mode=0,
-            )[0]
+            x = npu_flash_attn_func(q, k, v, scale=self.scale)
+            x = x.transpose(1, 2)
         else:
             q = self.q_linear(x).view(1, -1, self.num_heads, self.head_dim)
             kv = self.kv_linear(cond).view(1, -1, 2, self.num_heads, self.head_dim)
@@ -214,7 +183,7 @@ class MultiHeadCrossAttention(nn.Module):
                 attn_bias = xformers.ops.fmha.BlockDiagonalMask.from_seqlens([x_shape1_n] * x_shape0_b, mask)
             x = xformers.ops.memory_efficient_attention(q, k, v, attn_bias=attn_bias)
 
-        x = x.view(x_shape0_b, -1, x_shape2_c)
+        x = x.reshape(x_shape0_b, -1, x_shape2_c)
         x = self.proj(x)
         return x
 
@@ -267,8 +236,8 @@ class ReconstitutionAttention(nn.Module):
         super().__init__()
 
         self.num_heads = num_heads
-        mindie_assert_true(head_dim > 0,
-            f"[MIE07E000001] Parameters invalid. Input head_dim should be greater than zero, but got {head_dim}.")
+        if head_dim <= 0:
+            raise ParametersInvalid(f"Input head_dim should be greater than zero, but got {head_dim}.")
         self.head_dim = head_dim
 
         self.is_cross_attention = cross_attention_dim is not None
@@ -355,14 +324,13 @@ class AttnProcessor:
         attention_mask: Optional[torch.Tensor] = None,
         **kwargs,
     ) -> torch.Tensor:
-        mindie_assert_false(hidden_states is None,
-            "[MIE07E000001] Parameters invalid. Input hidden_states should not be none.")
+        if not hidden_states:
+            raise ParametersInvalid("Input hidden_states should not be none.")
 
         # only support BNC now.
-        mindie_assert_false(hidden_states.ndim != 3, # 3: BNC
-            f"[MIE07E000001] Parameters invalid. "
-            f"The dimensions of hidden_states should be 3, but got {hidden_states.ndim}")
-        
+        if hidden_states.ndim != 3:
+            raise ParametersInvalid(f"The dimensions of hidden_states should be 3, but got {hidden_states.ndim}")
+
         batch_size = hidden_states.shape[0]
         
         if attn.is_cross_attention:
