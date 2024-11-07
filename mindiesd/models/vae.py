@@ -39,6 +39,7 @@ from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
 from mindiesd.utils import file_utils, ModelInitError, ConfigError
 
+
 class VideoAutoencoderKL(nn.Module):
     def __init__(
             self, from_pretrained, micro_batch_size=None, cache_dir=None, local_files_only=False, subfolder=None
