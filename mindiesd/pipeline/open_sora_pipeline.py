@@ -146,9 +146,9 @@ class OpenSoraPipeline12(OpenSoraPipeline):
 
     def check_call_input(self, output_type, prompts, seed):
         if not isinstance(prompts, list):
-            raise TypeError(f"prompts must be an instance of list")
+            raise TypeError("prompts must be an instance of list")
         if not isinstance(seed, int):
-            raise TypeError(f"seed must be an instance of int")
+            raise TypeError("seed must be an instance of int")
         if len(prompts) != 1:
             logger.error("prompts len must be 1")
             raise ValueError("prompts len must be 1")

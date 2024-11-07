@@ -378,9 +378,9 @@ class RotaryEmbedding(nn.Module):
 
         if exists(freq_seq_len):
             if freq_seq_len < seq_len:
-                logger.error(f"freq_seq_len %s must be greater than or equal to seq_len %s.",
+                logger.error("freq_seq_len %s must be greater than or equal to seq_len %s.",
                              freq_seq_len, seq_len)
-                raise ValueError(f"freq_seq_len %s must be greater than or equal to seq_len %s.",
+                raise ValueError("freq_seq_len %s must be greater than or equal to seq_len %s.",
                                  freq_seq_len, seq_len)
 
             seq_len = freq_seq_len
@@ -398,8 +398,8 @@ class RotaryEmbedding(nn.Module):
 
         q_len, k_len = q.shape[seq_dim], k.shape[seq_dim]
         if q_len > k_len:
-            logger.error(f"q_len %s must be less than or equal to k_len %s.", q_len, k_len)
-            raise ValueError(f"q_len %s must be less than or equal to k_len %s.", q_len, k_len)
+            logger.error("q_len %s must be less than or equal to k_len %s.", q_len, k_len)
+            raise ValueError("q_len %s must be less than or equal to k_len %s.", q_len, k_len)
         rotated_q = self.rotate_queries_or_keys(q, seq_dim=seq_dim, freq_seq_len=k_len)
         rotated_k = self.rotate_queries_or_keys(k, seq_dim=seq_dim)
 
