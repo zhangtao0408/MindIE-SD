@@ -101,7 +101,7 @@ class PatchGroupNorm3d(nn.Module):
         if self.affine:
             self.init_weight_bias()
         else:
-            self.register_parameter()
+            self.init_register_parameter()
 
         self.reset_parameters()
 
@@ -115,7 +115,7 @@ class PatchGroupNorm3d(nn.Module):
         self.weight = Parameter(torch.empty(self.num_channels, self.factory_kwargs))
         self.bias = Parameter(torch.empty(self.num_channels, self.factory_kwargs))
 
-    def register_parameter(self):
+    def init_register_parameter(self):
         self.register_parameter('weight', None)
         self.register_parameter('bias', None)
 
