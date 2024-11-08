@@ -38,7 +38,7 @@ from torch import nn, einsum, broadcast_tensors, Tensor
 
 from .mlp import Mlp
 from ..utils.utils import exists, default
-from ..utils import logger, ParametersInvalid, ModelExecError
+from ..utils import logger, ParametersInvalid, ModelExecError, ModelInitError
 
 
 LANG_FREQS = 'lang'
@@ -305,6 +305,8 @@ class RotaryEmbedding(nn.Module):
             freqs = torch.linspace(1., max_freq / 2, dim // 2) * pi
         elif freqs_for == 'constant':
             freqs = torch.ones(num_freqs).float()
+        else:
+            raise ModelInitError(f"Input freqs_for: {freqs_for} is unsupported.")
 
         self.cache_if_possible = cache_if_possible
 
