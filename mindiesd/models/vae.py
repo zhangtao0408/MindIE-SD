@@ -37,10 +37,7 @@ from mindiesd.layers.utils import rearrange_flatten_t, rearrange_unflatten_t
 
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
-from mindiesd.utils import file_utils
-
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+from mindiesd.utils import file_utils, ModelInitError, ConfigError
 
 
 class VideoAutoencoderKL(nn.Module):
@@ -115,9 +112,9 @@ class VideoAutoencoderKL(nn.Module):
     def get_latent_size(self, input_size):
         latent_size = []
         for i in range(3):
-            if input_size[i] is not None and input_size[i] % self.patch_size[i] != 0:
-                logger.error("Input size must be divisible by patch size")
-                raise ValueError("Input size must be divisible by patch size")
+            if input_size[i] % self.patch_size[i] != 0:
+                raise ModelInitError(f"Input size:{input_size} must be divisible by patch size:{self.patch_size}.")
+
             latent_size.append(input_size[i] // self.patch_size[i] if input_size[i] is not None else None)
         return latent_size
 
@@ -154,9 +151,9 @@ class VideoAutoencoderKLTemporalDecoder(nn.Module):
     def get_latent_size(self, input_size):
         latent_size = []
         for i in range(3):
-            if input_size[i] is not None and input_size[i] % self.patch_size[i] != 0:
-                logger.error("Input size must be divisible by patch size")
-                raise ValueError("Input size must be divisible by patch size")
+            if input_size[i] % self.patch_size[i] != 0:
+                raise ModelInitError(f"Input size:{input_size} must be divisible by patch size:{self.patch_size}.")
+
             latent_size.append(input_size[i] // self.patch_size[i] if input_size[i] is not None else None)
         return latent_size
 
@@ -195,10 +192,9 @@ class VideoAutoencoder(DiffusionModel):
 
     def __init__(self, config: VideoAutoencoderConfig):
         super().__init__(config=config)
-
         if not isinstance(config.set_patch_parallel, bool):
-            logger.error("set_patch_parallel must be boolean")
-            raise TypeError("set_patch_parallel must be boolean")
+            raise ConfigError(f"The set_patch_parallel in VideoAutoencoderConfig must be boolean.")
+
         self.set_patch_parallel = config.set_patch_parallel
         self.spatial_vae = VideoAutoencoderKL(**config.vae_2d)
         self.spatial_vae.to("npu")
