@@ -26,8 +26,7 @@ import torch
 import torch.distributed as dist
 from mindiesd.models.parallel_mgr import get_sequence_parallel_size
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
+from ..utils import ParametersInvalid
 
 
 def _all_to_all_func(input_, world_size, process_group, scatter_dim=2, gather_dim=1):
@@ -50,8 +49,9 @@ def split_sequence(input_, process_group: dist.ProcessGroup, dim: int, pad: int)
     
     dim_size = input_.size(dim)
     if dim_size % world_size != 0:
-        logger.error(f"dim_size ( %d ) is not divisible by world_size ( %d )", dim_size, world_size)
-        raise ValueError(f"dim_size ({dim_size}) is not divisible by world_size ({world_size})")
+        raise ParametersInvalid(
+            f"The th{dim} dimensions of input_:{input_.size()} is not divisible by world_size:{world_size}.")
+
     tensor_list = torch.split(input_, dim_size // world_size, dim=dim)
     output = tensor_list[rank].contiguous()
     return output
@@ -123,8 +123,8 @@ def all_to_all_with_pad(
 
     world_size = dist.get_world_size(process_group)
     if input_.shape[scatter_dim] % world_size != 0:
-        logger.error(f"dim_size ( %d ) is not divisible by world_size ( %d )", input_.shape[scatter_dim], world_size)
-        raise ValueError(f"dim_size ({input_.shape[scatter_dim]}) is not divisible by world_size ({world_size})")
+        raise ParametersInvalid(
+            f"The scatter_dim:{scatter_dim} of input_:{input_.shape} is not divisible by world_size:{world_size}.")
 
     input_ = _all_to_all_func(input_, world_size, process_group, scatter_dim, gather_dim)
 

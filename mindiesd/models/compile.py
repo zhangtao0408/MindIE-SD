@@ -16,7 +16,7 @@
 
 import torch.nn as nn
 from .registry import registry
-from ..utils.log import logger
+from ..utils.logs.logging import logger
 
 
 def compile_model(module: nn.Module, cfg=None):

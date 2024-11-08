@@ -16,13 +16,14 @@
 
 
 import importlib
+<<<<<<< HEAD
 import logging
+=======
+from typing import Optional
+>>>>>>> 9ebbaa151d758a68991f116ffe2283fa47427ff7
 import random
 import torch
 import numpy as np
-
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
 
 
 def is_npu_available():

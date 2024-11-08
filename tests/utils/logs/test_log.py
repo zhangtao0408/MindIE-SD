@@ -29,5 +29,6 @@ class TestLog(unittest.TestCase):
         error_log = "test_long_str " * 1024
         logger.error(error_log)
 
+
 if __name__ == '__main__':
     unittest.main()

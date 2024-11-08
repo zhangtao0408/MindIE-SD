@@ -18,7 +18,7 @@ import os
 import json
 import inspect
 from typing import Dict, Tuple
-from .utils.log import logger
+from .utils import logger, ParametersInvalid
 from .utils import file_utils
 
 
@@ -28,8 +28,7 @@ class ConfigMixin:
     @classmethod
     def load_config(cls, model_path, **kwargs) -> Tuple[Dict, Dict]:
         if cls.config_name is None:
-            logger.error("config_name is not defined.")
-            raise ValueError("config_name is not defined.")
+            raise ParametersInvalid("Attr config_name is none.")
 
         file_utils.check_path_is_none(model_path)
         config_path = os.path.join(model_path, cls.config_name)
