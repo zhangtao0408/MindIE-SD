@@ -19,7 +19,6 @@ import json
 import os
 import re
 import importlib
-import logging
 from typing import Optional
 import random
 import torch
@@ -27,9 +26,6 @@ import numpy as np
 from torchvision.io import write_video
 
 IMG_FPS = 8
-
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
 
 
 def is_npu_available():

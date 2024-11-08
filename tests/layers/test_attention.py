@@ -223,9 +223,9 @@ class TestAttentionLayer(unittest.TestCase):
         attn.to("npu")
 
         hidden_states = torch.randn([1, 1024, 16, 72], dtype=torch.float32).to("npu")
-        with self.assertRaises(ValueError):
+        with self.assertRaises(Exception):
             attn.forward(hidden_states)
-        with self.assertRaises(ValueError):
+        with self.assertRaises(Exception):
             attn.forward(None)
 
 

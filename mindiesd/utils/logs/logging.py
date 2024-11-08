@@ -403,9 +403,3 @@ class Logger(metaclass=Base):
 
 
 logger = Logger()
-
-
-def mindie_assert_true(condition, message):
-    if not condition:
-        logger.error(message)
-        raise AssertionError(message)

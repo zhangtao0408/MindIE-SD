@@ -39,7 +39,7 @@ from mindiesd.models.comm import (
 )
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
-from mindiesd.utils.log import logger
+from ..utils import ConfigError
 
 
 class STDiT3Config(ConfigMixin):
@@ -286,8 +286,7 @@ def check_config(config):
     }
     for k, v in checklist.items():
         if v < 0:
-            logger.error("%s should be positve", k)
-            raise ValueError("%s should be positve" % (k))
+            raise ConfigError(f"{k} in STDiT3Config should be a positve number, but got {v}.")
 
 
 class STDiT3(DiffusionModel):
