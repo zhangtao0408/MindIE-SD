@@ -32,7 +32,6 @@ from ..utils import (
     merge_prompt, prepare_multi_resolution_info, split_prompt, is_npu_available)
 from ..models import STDiT3, VideoAutoencoder
 from ..schedulers import RFlowScheduler
-from ..text_preprocessing import text_preprocessing
 from ..utils import ParametersInvalid, ModelInitError
 
 torch.npu.config.allow_internal_format = False
@@ -300,7 +299,7 @@ class OpenSoraPipeline12(OpenSoraPipeline):
                 batched_prompt_segment_list.append(prompt_segment_list)
                 batched_loop_idx_list.append(loop_idx_list)
 
-            # 1. append score
+            # append score
             for idx, prompt_segment_list in enumerate(batched_prompt_segment_list):
                 batched_prompt_segment_list[idx] = append_score_to_prompts(
                     prompt_segment_list,
@@ -309,11 +308,7 @@ class OpenSoraPipeline12(OpenSoraPipeline):
                     camera_motion=cfg_camera_motion,
                 )
 
-            # 3. clean prompt with T5
-            for idx, prompt_segment_list in enumerate(batched_prompt_segment_list):
-                batched_prompt_segment_list[idx] = [text_preprocessing(prompt) for prompt in prompt_segment_list]
-
-            # 4. merge to obtain the final prompt
+            # merge to obtain the final prompt
             batch_prompts = []
             for prompt_segment_list, loop_idx_list in zip(batched_prompt_segment_list, batched_loop_idx_list):
                 batch_prompts.append(merge_prompt(prompt_segment_list, loop_idx_list))

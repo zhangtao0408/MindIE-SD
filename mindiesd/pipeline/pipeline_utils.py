@@ -132,7 +132,7 @@ def _check(pipe_init_dict):
 
 
 def init_text_encoder(class_obj, sub_folder, from_pretrained, set_patch_parallel, kwargs):
-    return class_obj.from_pretrained(sub_folder)
+    return class_obj.from_pretrained(sub_folder, local_files_only=True)
 
 
 def init_scheduler(class_obj, sub_folder, from_pretrained, set_patch_parallel, kwargs):
@@ -149,4 +149,4 @@ def init_vae(class_obj, sub_folder, from_pretrained, set_patch_parallel, kwargs)
 
 
 def init_default(class_obj, sub_folder, from_pretrained, set_patch_parallel, kwargs):
-    return class_obj.from_pretrained(sub_folder, **kwargs)
+    return class_obj.from_pretrained(sub_folder, local_files_only=True, **kwargs)
