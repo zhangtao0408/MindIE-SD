@@ -70,7 +70,7 @@ class TestOpenSoraPipeline12(unittest.TestCase):
         with self.assertRaises(Exception) as context:
             prompts1 = ["prompts0", "prompts1"]
             result = pipe(prompts1)
-        self.assertIn("The length of prompts must be 1", str(context.exception))
+        self.assertIn(expected_error_key, str(context.exception))
     
     def test_prompts_string_length_invalid(self):
         text_encoder = MagicMock(spec=T5EncoderModel)
