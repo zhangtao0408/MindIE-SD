@@ -39,18 +39,18 @@ class TestOpenSoraPipeline12(unittest.TestCase):
         pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
         expected_error_key = "The input prompts type must be a list of strings"
         with self.assertRaises(Exception) as context:
-            prompts = None
-            result = pipe(prompts)
+            prompts0 = None
+            result = pipe(prompts0)
         self.assertIn(expected_error_key, str(context.exception))
 
         with self.assertRaises(Exception) as context:
-            prompts = "test promptes"
-            result = pipe(prompts)
+            prompts1 = "test promptes"
+            result = pipe(prompts1)
         self.assertIn(expected_error_key, str(context.exception))
 
         with self.assertRaises(Exception) as context:
-            prompts = [None]
-            result = pipe(prompts)
+            prompts2 = [None]
+            result = pipe(prompts2)
         self.assertIn(expected_error_key, str(context.exception))
     
     def test_prompts_list_length_invalid(self):
@@ -63,13 +63,13 @@ class TestOpenSoraPipeline12(unittest.TestCase):
         pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
         expected_error_key = "The length of prompts must be 1"
         with self.assertRaises(Exception) as context:
-            prompts = []
-            result = pipe(prompts)
+            prompts0 = []
+            result = pipe(prompts0)
         self.assertIn(expected_error_key, str(context.exception))
 
         with self.assertRaises(Exception) as context:
-            prompts = ["prompts0", "prompts1"]
-            result = pipe(prompts)
+            prompts1 = ["prompts0", "prompts1"]
+            result = pipe(prompts1)
         self.assertIn("The length of prompts must be 1", str(context.exception))
     
     def test_prompts_string_length_invalid(self):
@@ -82,14 +82,14 @@ class TestOpenSoraPipeline12(unittest.TestCase):
         pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
         expected_error_key = "The length of th0 prompts should be"
         with self.assertRaises(Exception) as context:
-            prompts = [""]
-            result = pipe(prompts)
+            prompts0 = [""]
+            result = pipe(prompts0)
         self.assertIn(expected_error_key, str(context.exception))
 
         with self.assertRaises(Exception) as context:
             prompt = "p" * MAX_PROMPT_LENGTH
-            prompts = [prompt]
-            result = pipe(prompts)
+            prompts1 = [prompt]
+            result = pipe(prompts1)
         self.assertIn(expected_error_key, str(context.exception))
 
 
