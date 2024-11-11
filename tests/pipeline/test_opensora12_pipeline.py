@@ -1,0 +1,97 @@
+#!/usr/bin/env python
+# coding=utf-8
+# Copyright 2024 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+import sys
+sys.path.append('../')
+
+import unittest
+from unittest.mock import MagicMock
+from transformers import AutoTokenizer, T5EncoderModel
+from mindiesd.models import STDiT3, VideoAutoencoder
+from mindiesd.schedulers import RFlowScheduler
+from mindiesd.pipeline.open_sora_pipeline import OpenSoraPipeline12, MAX_PROMPT_LENGTH
+
+
+class TestOpenSoraPipeline12(unittest.TestCase):
+    def test_prompts_type_invalid(self):
+        """
+        测试prompts输入类型为None,非List,List但非string时抛出异常
+        """
+        text_encoder = MagicMock(spec=T5EncoderModel)
+        tokenizer = MagicMock(spec=AutoTokenizer)
+        transformer = MagicMock(spec=STDiT3)
+        vae = MagicMock(spec=VideoAutoencoder)
+        scheduler = MagicMock(spec=RFlowScheduler)
+
+        pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
+        expected_error_key = "The input prompts type must be a list of strings"
+        with self.assertRaises(Exception) as context:
+            prompts = None
+            result = pipe(prompts)
+        self.assertIn(expected_error_key, str(context.exception))
+
+        with self.assertRaises(Exception) as context:
+            prompts = "test promptes"
+            result = pipe(prompts)
+        self.assertIn(expected_error_key, str(context.exception))
+
+        with self.assertRaises(Exception) as context:
+            prompts = [None]
+            result = pipe(prompts)
+        self.assertIn(expected_error_key, str(context.exception))
+    
+    def test_prompts_list_length_invalid(self):
+        text_encoder = MagicMock(spec=T5EncoderModel)
+        tokenizer = MagicMock(spec=AutoTokenizer)
+        transformer = MagicMock(spec=STDiT3)
+        vae = MagicMock(spec=VideoAutoencoder)
+        scheduler = MagicMock(spec=RFlowScheduler)
+
+        pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
+        expected_error_key = "The length of prompts must be 1"
+        with self.assertRaises(Exception) as context:
+            prompts = []
+            result = pipe(prompts)
+        self.assertIn(expected_error_key, str(context.exception))
+
+        with self.assertRaises(Exception) as context:
+            prompts = ["prompts0", "prompts1"]
+            result = pipe(prompts)
+        self.assertIn("The length of prompts must be 1", str(context.exception))
+    
+    def test_prompts_string_length_invalid(self):
+        text_encoder = MagicMock(spec=T5EncoderModel)
+        tokenizer = MagicMock(spec=AutoTokenizer)
+        transformer = MagicMock(spec=STDiT3)
+        vae = MagicMock(spec=VideoAutoencoder)
+        scheduler = MagicMock(spec=RFlowScheduler)
+
+        pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
+        expected_error_key = "The length of th0 prompts should be"
+        with self.assertRaises(Exception) as context:
+            prompts = [""]
+            result = pipe(prompts)
+        self.assertIn(expected_error_key, str(context.exception))
+
+        with self.assertRaises(Exception) as context:
+            prompt = "p" * MAX_PROMPT_LENGTH
+            prompts = [prompt]
+            result = pipe(prompts)
+        self.assertIn(expected_error_key, str(context.exception))
+
+
+if __name__ == '__main__':
+    unittest.main()
