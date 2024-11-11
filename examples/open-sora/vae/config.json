@@ -23,7 +23,7 @@
   "transformers_version": "4.36.2",
   "vae_2d": {
     "from_pretrained": "PixArt-alpha/pixart_sigma_sdxlvae_T5_diffusers",
-    "local_files_only": false,
+    "local_files_only": true,
     "micro_batch_size": 4,
     "subfolder": "vae",
     "type": "VideoAutoencoderKL"
