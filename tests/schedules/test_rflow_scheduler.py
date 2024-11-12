@@ -20,10 +20,55 @@ import sys
 import torch
 
 sys.path.append('../')
-from mindiesd.schedulers.rectified_flow import RFlowScheduler
+from mindiesd.schedulers.rectified_flow import RFlowScheduler, validate_init_params
+from mindiesd.utils import ModelInitError
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
+
+
+class TestValidateInitParams(unittest.TestCase):
+
+    @validate_init_params
+    def init_func(self, num_timesteps, num_sampling_steps):
+        pass
+
+    def test_valid_param_types(self):
+        num_timesteps = 1000
+        num_sampling_steps = 30
+
+        try:
+            self.init_func(num_timesteps, num_sampling_steps)
+        except ModelInitError:
+            self.fail("ParametersInvalid raised unexpectedly!")
+
+    def test_invalid_timesteps_type(self):
+        num_timesteps = "1000"
+        num_sampling_steps = 30
+
+        with self.assertRaises(ModelInitError):
+            self.init_func(num_timesteps, num_sampling_steps)
+
+    def test_invalid_sampling_steps_type(self):
+        num_timesteps = 1000
+        num_sampling_steps = "30"
+
+        with self.assertRaises(ModelInitError):
+            self.init_func(num_timesteps, num_sampling_steps)
+
+    def test_wrong_timesteps_value(self):
+        num_timesteps = -1000
+        num_sampling_steps = 30
+
+        with self.assertRaises(ModelInitError):
+            self.init_func(num_timesteps, num_sampling_steps) 
+
+    def test_wrong_sampling_steps_value(self):
+        num_timesteps = 1000
+        num_sampling_steps = -30
+
+        with self.assertRaises(ModelInitError):
+            self.init_func(num_timesteps, num_sampling_steps) 
 
 
 class TestRFlowScheduler(unittest.TestCase):

@@ -17,9 +17,7 @@
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
 
-import logging
 import os
-import inspect
 import torch
 import torch.nn as nn
 from diffusers.models import AutoencoderKL, AutoencoderKLTemporalDecoder
@@ -32,7 +30,48 @@ from mindiesd.layers.utils import rearrange_flatten_t, rearrange_unflatten_t
 
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
-from mindiesd.utils import file_utils, ModelInitError, ConfigError
+from mindiesd.utils import file_utils, ParametersInvalid, ModelInitError, ConfigError
+
+
+def check_init_params(func):
+    def wrapper(self, config):
+        expected_params = {
+            'from_pretrained': str,
+            'set_patch_parallel': bool
+        }
+        for param_name, param_type in expected_params.items():
+            if not isinstance(getattr(config, param_name), param_type):
+                raise ConfigError(f'Parameter:{param_name} must be of type:{param_type}')
+        return func(self, config)
+
+    return wrapper
+
+def check_get_latent_size(func):
+    def wrapper(self, input_size: tuple):
+        if not isinstance(input_size, tuple):
+            raise ParametersInvalid(f'input_size:{input_size} must be a tuple')
+        if len(input_size) != 3:
+            raise ParametersInvalid(f'input_size length:{len(input_size)} must be 3')
+        for i in range(len(input_size)):
+            if input_size[i] <= 0:
+                raise ParametersInvalid(f'input_size[{i}]:{input_size[i]} must be greater than 0')
+        return func(self, input_size)
+
+    return wrapper
+
+def check_decode(func):
+    def wrapper(self, z: torch.Tensor, num_frames: int):
+        if not isinstance(z, torch.Tensor):
+            raise ParametersInvalid(f'z:{z} must be a torch.Tensor')
+        if not isinstance(num_frames, int):
+            raise ParametersInvalid(f'num_frames:{num_frames} must be an int')
+        if z.dim() != 5:
+            raise ParametersInvalid(f'z.dim():{z.dim()} must be 5, z must be a 5D Tensor')
+        if num_frames <= 0:
+            raise ParametersInvalid(f'num_frames:{num_frames} must be greater than 0')
+        return func(self, z, num_frames)
+
+    return wrapper
 
 
 class VideoAutoencoderKL(nn.Module):
@@ -184,6 +223,7 @@ class VideoAutoencoder(DiffusionModel):
 
     weigths_name = 'model.pth'
 
+    @check_init_params
     def __init__(self, config: VideoAutoencoderConfig):
         super().__init__(config=config)
         if not isinstance(config.set_patch_parallel, bool):
@@ -219,6 +259,7 @@ class VideoAutoencoder(DiffusionModel):
             self.patchify = Patchify()
             self.depatchify = Depatchify()
 
+    @check_get_latent_size
     def get_latent_size(self, input_size):
         if self.micro_frame_size is None or input_size[0] is None:
             return self.temporal_vae.get_latent_size(self.spatial_vae.get_latent_size(input_size))
@@ -232,6 +273,7 @@ class VideoAutoencoder(DiffusionModel):
                 sub_latent_size[0] += remain_size[0]
             return sub_latent_size
 
+    @check_decode
     def decode(self, z, num_frames=None):
         if self.set_patch_parallel:
             for _, module in self.temporal_vae.named_modules():
