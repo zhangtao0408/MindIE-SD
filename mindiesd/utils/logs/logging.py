@@ -69,7 +69,7 @@ def check_path(file_path, checking_conf=False):
         return False
 
     # check if the path is symbolic link
-    trimmed_path = file_path[:-1] if file_path.endswith('/') else file_path
+    trimmed_path = file_path.rstrip("/")
     if os.path.islink(trimmed_path):
         logging.warning("File %s is a soft link.", file_path)
         return False

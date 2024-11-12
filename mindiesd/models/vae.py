@@ -37,7 +37,7 @@ from mindiesd.utils import file_utils, ModelInitError, ConfigError
 
 class VideoAutoencoderKL(nn.Module):
     def __init__(
-            self, from_pretrained, micro_batch_size=None, cache_dir=None, local_files_only=False, subfolder=None
+            self, from_pretrained, micro_batch_size=None, cache_dir=None, subfolder=None
     ):
         super().__init__()
 
@@ -51,7 +51,7 @@ class VideoAutoencoderKL(nn.Module):
         self.module = AutoencoderKL.from_pretrained(
             from_pretrained,
             cache_dir=cache_dir,
-            local_files_only=local_files_only,
+            local_files_only=True,
             subfolder=subfolder,
         )
         self.out_channels = self.module.config.latent_channels
@@ -115,12 +115,12 @@ class VideoAutoencoderKL(nn.Module):
 
 
 class VideoAutoencoderKLTemporalDecoder(nn.Module):
-    def __init__(self, from_pretrained=None, cache_dir=None, local_files_only=False):
+    def __init__(self, from_pretrained=None, cache_dir=None):
         super().__init__()
         from_pretrained = file_utils.standardize_path(from_pretrained)
         file_utils.check_dir_safety(from_pretrained)
         self.module = AutoencoderKLTemporalDecoder.from_pretrained(
-            from_pretrained, cache_dir=cache_dir, local_files_only=local_files_only
+            from_pretrained, cache_dir=cache_dir, local_files_only=True
         )
         self.out_channels = self.module.config.latent_channels
         self.patch_size = (1, 8, 8)
@@ -166,8 +166,7 @@ class VideoAutoencoderConfig(ConfigMixin):
         from_pretrained = os.path.join(from_pretrained, "vae_2d")
         vae_2d = dict(from_pretrained=from_pretrained, 
                       subfolder="vae", 
-                      micro_batch_size=4, 
-                      local_files_only=False)
+                      micro_batch_size=4)
         self.vae_2d = vae_2d
         self.freeze_vae_2d = False
         self.micro_frame_size = 17
