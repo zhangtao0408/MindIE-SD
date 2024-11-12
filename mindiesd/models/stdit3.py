@@ -39,8 +39,77 @@ from mindiesd.models.comm import (
 )
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
-from ..utils import ConfigError
+from ..utils import ConfigError, ModelInitError, ParametersInvalid
 
+
+def check_init_params(func):
+    def wrapper(self, config):
+        # Define expected parameter types and names
+        expected_params = {
+            'input_size': tuple,
+            'in_channels': int,
+            'caption_channels': int,
+            'enable_flash_attn': bool,
+            'enable_sequence_parallelism': bool,
+            'use_cache': bool,
+            'cache_interval': int,
+            'cache_start': int,
+            'num_cache_layer': int,
+            'cache_start_steps': int
+        }
+
+        # 检查68行中STDiT3Config中的值是否符合类型，不符合发挥TypeError
+        for param_name, param_type in expected_params.items():
+            if not isinstance(getattr(config, param_name), param_type):
+                raise ModelInitError(f'Parameter:{param_name} must be of type:{param_type}')
+
+        # 检查int是否都是大于0的
+        for param_name in ['in_channels', 'caption_channels', 'cache_interval', 'cache_start', 'num_cache_layer',
+                           'cache_start_steps']:
+            if getattr(config, param_name) <= 0:
+                raise ModelInitError(f'Parameter:{param_name} must be greater than 0')
+        return func(self, config)
+
+    return wrapper
+
+
+def check_forward_params(func):
+    def wrapper(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0, **kwargs):
+        param_types = {
+            "x": torch.Tensor,
+            "timestep": torch.Tensor,
+            "y": torch.Tensor,
+            "mask": (torch.Tensor, type(None)),
+            "x_mask": (torch.Tensor, type(None)),
+            "fps": (int, float, type(None)),
+            "height": (torch.Tensor, type(None)),
+            "width": (torch.Tensor, type(None)),
+            "t_idx": int
+        }
+
+        for param_name, expected_type in param_types.items():
+            param_value = locals()[param_name]
+            if not isinstance(param_value, expected_type):
+                raise ParametersInvalid(f"{param_name} must be of type {expected_type}")
+
+        if x.dim() != 5:
+            raise ParametersInvalid(f"x:{x} must be a 5D tensor")
+        if timestep.dim() != 1:
+            raise ParametersInvalid(f"timestep:{timestep} must be a 1D tensor")
+        if y.dim() != 4:
+            raise ParametersInvalid(f"y must be a 4D tensor")
+        if mask is not None and mask.dim() != 2:
+            raise ParametersInvalid(f"mask:{mask} must be a 2D tensor or None")
+        if x_mask is not None and x_mask.dim() != 2:
+            raise ParametersInvalid(f"x_mask:{x_mask} must be a 2D tensor or None")
+        if height is not None and height.dim() != 1:
+            raise ParametersInvalid(f"height:{height} must be a 1D tensor or None")
+        if width is not None and width.dim() != 1 :
+            raise ParametersInvalid(f"width:{width} must be a 1D tensor or None")
+
+        return func(self, x, timestep, y, mask, x_mask, fps, height, width, t_idx, **kwargs)
+
+    return wrapper
 
 class STDiT3Config(ConfigMixin):
     config_name = 'config.json'
@@ -274,29 +343,13 @@ class STDiT3Block(nn.Module):
         x = rearrange(x, "B T S C -> B (T S) C", t=new_t, s=new_s)
         return x, new_s, new_t
 
-
-def check_config(config):
-    checklist = {
-        "in_channels" : config.in_channels,
-        "caption_channels" : config.caption_channels,
-        "cache_interval" : config.cache_interval, 
-        "cache_start" : config.cache_start,
-        "num_cache_layer" : config.num_cache_layer,
-        "cache_start_steps": config.cache_start_steps
-    }
-    for k, v in checklist.items():
-        if v < 0:
-            raise ConfigError(f"{k} in STDiT3Config should be a positve number, but got {v}.")
-
-
 class STDiT3(DiffusionModel):
     config_class = STDiT3Config
     weigths_name = 'model.pth'
 
+    @check_init_params
     def __init__(self, config):
         super().__init__(config)
-        #check whether the input paramters satisfy the requirement
-        check_config(config) 
 
         self.pred_sigma = config.pred_sigma
         self.in_channels = config.in_channels
@@ -341,6 +394,7 @@ class STDiT3(DiffusionModel):
 
         self._init_cache(config)
 
+    @check_forward_params
     def forward(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0, **kwargs):
 
         dtype = self.x_embedder.proj.weight.dtype

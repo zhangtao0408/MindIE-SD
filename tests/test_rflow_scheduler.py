@@ -18,10 +18,11 @@ import unittest
 import logging
 import sys
 import torch
+from unittest.mock import MagicMock
 
 sys.path.append('../')
-from mindiesd.schedulers.rectified_flow import RFlowScheduler
-
+from mindiesd.schedulers.rectified_flow import RFlowScheduler, validate_add_noise
+from mindiesd.utils import ConfigError, ModelInitError, ParametersInvalid
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
@@ -40,6 +41,52 @@ class TestRFlowScheduler(unittest.TestCase):
         result = self.scheduler.step(pred, timesteps, i, noise)
         self.assertEqual(result.shape, (1, 4, 9, 90, 160))
 
+class TestValidateAddNoise(unittest.TestCase):
+
+    def setUp(self):
+        @validate_add_noise
+        def add_noise(self, original_samples, noise, timesteps):
+            return original_samples + noise
+
+    def test_valid_parameters(self):
+        original_samples = torch.randn(3, 3).float()
+        noise = torch.randn(3, 3).float()
+        timesteps = torch.tensor(5).int()
+
+        result = self.add_noise(self, original_samples, noise, timesteps)
+        self.assertIsInstance(result, torch.FloatTensor)
+
+    def test_invalid_original_samples(self):
+        original_samples = torch.randn(3, 3).int()  # 错误类型
+        noise = torch.randn(3, 3).float()
+        timesteps = torch.tensor(5).int()
+
+        with self.assertRaises(ParametersInvalid):
+            self.add_noise(self, original_samples, noise, timesteps)
+
+    def test_invalid_noise(self):
+        original_samples = torch.randn(3, 3).float()
+        noise = torch.randn(3, 3).int()  # 错误类型
+        timesteps = torch.tensor(5).int()
+
+        with self.assertRaises(ParametersInvalid):
+            self.add_noise(self, original_samples, noise, timesteps)
+
+    def test_invalid_timesteps(self):
+        original_samples = torch.randn(3, 3).float()
+        noise = torch.randn(3, 3).float()
+        timesteps = torch.tensor(5).float()  # 错误类型
+
+        with self.assertRaises(ParametersInvalid):
+            self.add_noise(self, original_samples, noise, timesteps)
+
+    def test_timesteps_zero(self):
+        original_samples = torch.randn(3, 3).float()
+        noise = torch.randn(3, 3).float()
+        timesteps = torch.tensor(0).int()
+
+        with self.assertRaises(ParametersInvalid):
+            self.add_noise(self, original_samples, noise, timesteps)
 
 if __name__ == '__main__':
     unittest.main()

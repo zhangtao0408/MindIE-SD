@@ -14,16 +14,64 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import List, Tuple
+from typing import List
+
 import torch
 from torch import Tensor
 from torch.distributions import LogisticNormal
 from .scheduler_utils import DiffusionScheduler
-
+from ..utils import ParametersInvalid, ModelInitError
 
 UNIFORM_CONSTANT = "uniform"
 LOGIT_NORMAL_CONSTANT = "logit-normal"
 
+
+def validate_add_noise(func):
+    def wrapper(
+            self,
+            original_samples: torch.FloatTensor,
+            noise: torch.FloatTensor,
+            timesteps: torch.IntTensor,
+    ):
+        # 检查入参
+        if not isinstance(original_samples, torch.FloatTensor):
+            raise ParametersInvalid("original_samples must be a torch.FloatTensor")
+        if not isinstance(noise, torch.FloatTensor):
+            raise ParametersInvalid("noise must be a torch.FloatTensor")
+        if not isinstance(timesteps, torch.IntTensor):
+            raise ParametersInvalid("timesteps must be a torch.IntTensor")
+        # 检查timesteps不为0
+        if timesteps == 0:
+            raise ParametersInvalid(f'timesteps must not be 0, timesteps: {timesteps}')
+        return func(self, original_samples, noise, timesteps)
+
+    return wrapper
+
+def validate_step(func):
+    def wrapper(
+            self, pred: torch.FloatTensor,
+            timesteps: List[float],
+            i: int,
+            noise: torch.FloatTensor,
+            guidance_scale: float = 7.0
+    ):
+        # 检查入参
+        if not isinstance(pred, torch.FloatTensor):
+            raise ParametersInvalid(f'pred:{pred} must be a torch.FloatTensor')
+        if not isinstance(timesteps, List):
+            raise ParametersInvalid(f'timesteps:{timesteps} must be a List')
+        if not isinstance(i, int):
+            raise ParametersInvalid(f'i:{i} must be an int')
+        if not isinstance(noise, torch.FloatTensor):
+            raise ParametersInvalid(f'noise:{noise} must be a torch.FloatTensor')
+        if not isinstance(guidance_scale, float):
+            raise ParametersInvalid(f'guidance_scale:{guidance_scale} must be a float')
+        # timestamps长度不能小于i+2
+        if len(timesteps) < i + 2:
+            raise ParametersInvalid(f'timesteps length:{len(timesteps)} must be greater than (i+2):{i+2}')
+        return func(self, pred, timesteps, i, noise, guidance_scale)
+
+    return wrapper
 
 class RFlowScheduler(DiffusionScheduler):
     def __init__(
@@ -43,6 +91,7 @@ class RFlowScheduler(DiffusionScheduler):
         self.use_timestep_transform = True
         self.transform_scale = 1.0
 
+    @validate_add_noise
     def add_noise(
             self,
             original_samples: torch.FloatTensor,
