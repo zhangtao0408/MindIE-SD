@@ -35,9 +35,11 @@ def validate_init_params(func):
             num_sampling_steps: int,
     ):
         if not isinstance(num_timesteps, int):
-            raise ModelInitError(f"Initial input num_timesteps must be of type int, but got {type(num_timesteps)}")
+            raise ModelInitError(f"Initial input num_timesteps must be of type int"
+                                 f"but got {type(num_timesteps)}")
         if not isinstance(num_sampling_steps, int):
-            raise ModelInitError(f"Initial input num_sampling_steps must be of type int, but got {type(num_sampling_steps)}")
+            raise ModelInitError(f"Initial input num_sampling_steps must be of type int"
+                                 f"but got {type(num_sampling_steps)}")
         if num_timesteps <= 0:
             raise ModelInitError(f"Initial input num_timesteps:{num_timesteps} must be greater than 0")
         if num_sampling_steps <= 0:
