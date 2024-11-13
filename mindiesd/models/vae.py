@@ -44,7 +44,8 @@ def check_init_params(func):
         }
         for param_name, param_type in expected_params.items():
             if not isinstance(getattr(config, param_name), param_type):
-                raise ConfigError(f'Input_init_config Parameter:{param_name} must be of type:{param_type}')
+                raise ConfigError(f'Initial parameter {param_name} in the config must be of
+                                  type {param_type}, but got {type(getattr(config, param_name))}')
         return func(self, config)
 
     return wrapper
@@ -54,12 +55,11 @@ def check_get_latent_size(func):
     @wraps(func)
     def wrapper(self, input_size: tuple):
         if not isinstance(input_size, tuple):
-            raise ParametersInvalid(f'Input input_size:{input_size} must be a tuple')
+            raise ParametersInvalid(f'Input type of input_size:{type(input_size)} must be a tuple')
         if len(input_size) != 3:
-            raise ParametersInvalid(f'Input input_size length:{len(input_size)} must be 3')
-        for size in input_size:
-            if size <= 0:
-                raise ParametersInvalid(f'Input input_size:{size} must be greater than 0')
+            raise ParametersInvalid(f'Input length of input_size:{len(input_size)} must be 3')
+        if not all(size > 0 for size in input_size):
+            raise ParametersInvalid(f'Input input_size:{input_size} must be greater than 0')
         return func(self, input_size)
 
     return wrapper
@@ -69,11 +69,11 @@ def check_decode(func):
     @wraps(func)
     def wrapper(self, z: torch.Tensor, num_frames: int):
         if not isinstance(z, torch.Tensor):
-            raise ParametersInvalid(f'Input z type:{type(z)} must be a torch.Tensor')
+            raise ParametersInvalid(f'Input type of z:{type(z)} must be a torch.Tensor')
         if not isinstance(num_frames, int):
-            raise ParametersInvalid(f'Input num_frames:{num_frames} must be an int')
+            raise ParametersInvalid(f'Input type of num_frames:{type(num_frames)} must be an int')
         if z.dim() != 5:
-            raise ParametersInvalid(f'Input z.dim():{z.dim()}, z must be a 5D Tensor')
+            raise ParametersInvalid(f'The dimension of input z must be 5, but got {z.ndim}')
         if num_frames <= 0:
             raise ParametersInvalid(f'Input num_frames:{num_frames} must be greater than 0')
         return func(self, z, num_frames)
@@ -233,8 +233,6 @@ class VideoAutoencoder(DiffusionModel):
     @check_init_params
     def __init__(self, config: VideoAutoencoderConfig):
         super().__init__(config=config)
-        if not isinstance(config.set_patch_parallel, bool):
-            raise ConfigError(f"The set_patch_parallel in VideoAutoencoderConfig must be boolean.")
 
         self.set_patch_parallel = config.set_patch_parallel
         self.spatial_vae = VideoAutoencoderKL(**config.vae_2d)
@@ -281,7 +279,7 @@ class VideoAutoencoder(DiffusionModel):
             return sub_latent_size
 
     @check_decode
-    def decode(self, z, num_frames=None):
+    def decode(self, z, num_frames):
         if self.set_patch_parallel:
             for _, module in self.temporal_vae.named_modules():
                 if isinstance(module, PatchConv3d) or isinstance(module, PatchGroupNorm3d):

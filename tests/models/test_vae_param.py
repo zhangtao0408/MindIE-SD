@@ -79,7 +79,7 @@ class TestCheckGetLatentSize(unittest.TestCase):
 class TestCheckDecode(unittest.TestCase):
 
     @check_decode
-    def forward_func(self, z, num_frames=None):
+    def forward_func(self, z, num_frames):
         pass
 
     def test_valid_parameters(self):
