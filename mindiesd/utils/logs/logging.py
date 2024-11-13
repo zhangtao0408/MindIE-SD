@@ -53,10 +53,10 @@ def check_owner_permission(file_path, max_mode) -> bool:
 
     # check permission
     file_mode = os.stat(file_path).st_mode & 0o777 # use 777 as mask to get 3-digit octal number
-    file_mode_bin = bin(file_mode).zfill(9) # transeform into 9-bit binary number
-    max_mode_bin = bin(max_mode).zfill(9) # transeform into 9-bit binary number
+    file_mode_bin = bin(file_mode)[2:].zfill(9) # transeform into 9-bit binary number
+    max_mode_bin = bin(max_mode)[2:].zfill(9) # transeform into 9-bit binary number
     for i in range(9): # 9 means 9-bit binary number, checking every bit
-        if file_mode_bin[i + 2] > max_mode_bin[i + 2]: # 2 means the head of binary number '0b'
+        if file_mode_bin[i] > max_mode_bin[i]: # 2 means the head of binary number '0b'
             logging.warning("The permission of %s is higher than %s.", file_path, oct(max_mode))
             return False
 
