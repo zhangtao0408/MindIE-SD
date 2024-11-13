@@ -365,8 +365,8 @@ class Logger(metaclass=Base):
         if msg is not None:
             invalid_chars = {
                 '\f', '\r', '\b', '\t', '\v', '\n',
-                '\u000D', '\u000C', '\u000B', '\u0009',
-                '\u0008', '\u007F'
+                '\u000A', '\u000D', '\u000C', '\u000B',
+                '\u0008', '\u007F', '\u0009'
             }
             for char in invalid_chars:
                 msg = msg.replace(char, "")
