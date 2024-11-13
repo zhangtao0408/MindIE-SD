@@ -36,8 +36,12 @@ class TestCheckInitParams(unittest.TestCase):
         pass
 
     def test_invalid_param_types(self):
-        self.mock_config.from_pretrained = 0
-        self.mock_config.set_patch_parallel = 'False'
+        self.mock_config.vae_2d = ["from_pretrained", "subfolder", "micro_batch_size"]
+        self.mock_config.freeze_vae_2d = "False"
+        self.mock_config.micro_frame_size = "17"
+        self.mock_config.shift = [-0.10, 0.34, 0.27, 0.98]
+        self.mock_config.scale = "3.85, 2.32, 2.33, 3.06"
+        self.mock_config.set_patch_parallel = "False"
 
         with self.assertRaises(ConfigError):
             self.init_func(self.mock_config)

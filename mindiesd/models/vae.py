@@ -39,7 +39,11 @@ def check_init_params(func):
     @wraps(func)
     def wrapper(self, config):
         expected_params = {
-            'from_pretrained': str,
+            'vae_2d': dict,
+            'freeze_vae_2d': bool,
+            'micro_frame_size': int,
+            'shift': tuple,
+            'scale': tuple,
             'set_patch_parallel': bool
         }
         for param_name, param_type in expected_params.items():
