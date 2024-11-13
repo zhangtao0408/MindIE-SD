@@ -18,6 +18,8 @@
 # LICENSE file in the root directory of this source tree.
 
 import os
+from functools import wraps
+
 import torch
 import torch.nn as nn
 from diffusers.models import AutoencoderKL, AutoencoderKLTemporalDecoder
@@ -34,6 +36,7 @@ from mindiesd.utils import file_utils, ParametersInvalid, ModelInitError, Config
 
 
 def check_init_params(func):
+    @wraps(func)
     def wrapper(self, config):
         expected_params = {
             'from_pretrained': str,
@@ -46,20 +49,24 @@ def check_init_params(func):
 
     return wrapper
 
+
 def check_get_latent_size(func):
+    @wraps(func)
     def wrapper(self, input_size: tuple):
         if not isinstance(input_size, tuple):
             raise ParametersInvalid(f'input_size:{input_size} must be a tuple')
         if len(input_size) != 3:
             raise ParametersInvalid(f'input_size length:{len(input_size)} must be 3')
-        for i in range(len(input_size)):
-            if input_size[i] <= 0:
-                raise ParametersInvalid(f'input_size[{i}]:{input_size[i]} must be greater than 0')
+        for size in input_size:
+            if size <= 0:
+                raise ParametersInvalid(f'input_size:{size} must be greater than 0')
         return func(self, input_size)
 
     return wrapper
 
+
 def check_decode(func):
+    @wraps(func)
     def wrapper(self, z: torch.Tensor, num_frames: int):
         if not isinstance(z, torch.Tensor):
             raise ParametersInvalid(f'z:{z} must be a torch.Tensor')

@@ -14,8 +14,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import List, Tuple
+from typing import List
+from functools import wraps
+
 import torch
+
 from .scheduler_utils import DiffusionScheduler
 from mindiesd.utils import ModelInitError
 
@@ -25,6 +28,7 @@ LOGIT_NORMAL_CONSTANT = "logit-normal"
 
 
 def validate_init_params(func):
+    @wraps(func)
     def wrapper(
             self,
             num_timesteps: int,

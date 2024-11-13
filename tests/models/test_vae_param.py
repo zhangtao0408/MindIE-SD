@@ -14,14 +14,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License
 
-import unittest
 import sys
-import torch
+import unittest
 from unittest.mock import MagicMock
 
-sys.path.append('../')
+import torch
+
 from mindiesd.utils import ParametersInvalid, ConfigError
 from mindiesd.models.vae import check_init_params, check_get_latent_size, check_decode
+
+sys.path.append('../')
 
 
 class TestCheckInitParams(unittest.TestCase):
