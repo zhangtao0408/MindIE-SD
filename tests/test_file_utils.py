@@ -28,6 +28,7 @@ TEST_PATH_LINK = './test_file/link'
 TEST_PATH_INVALID = './test_file/invalid'
 TEST_PATH_FILE_SIZE = "./test_file/large_file.txt"
 TEST_PATH_FILENUM_PER_DIR = "./test_file/large_dir"
+TEST_PATH_FILE_PERMISSION = "./test_file/permission_file.txt"
 
 
 logger = logging.getLogger()
@@ -80,6 +81,9 @@ class TestFileUtils(unittest.TestCase):
         self.path_test_filenum_per_dir = TEST_PATH_FILENUM_PER_DIR
         create_dir(self.path_test_filenum_per_dir)
 
+        self.path_test_file_permission = TEST_PATH_FILE_PERMISSION
+        create_file(self.path_test_file_permission, size=1)
+
     def test_standardize_path(self):
         error_nums = 0
         test_path = [
@@ -120,7 +124,7 @@ class TestFileUtils(unittest.TestCase):
 
         flag = True
         try:
-            file_utils.check_file_safety("./test_file_utils.py")
+            file_utils.check_file_safety("./configs/configmixin.json")
         except Exception as e:
             logger.error(e)
             flag = False
@@ -148,6 +152,33 @@ class TestFileUtils(unittest.TestCase):
             logger.error(e)
             flag = False
         self.assertTrue(flag)
+
+    def test_check_maxpermission(self):
+        # when file permission is 0o777, larger than MAX_PERMISSION
+        os.chmod(self.path_test_file_permission, 0o777)
+
+        # then check the file permission
+        pass_flag = False
+        try:
+            file_utils.check_maxpermission(self.path_test_file_permission, file_utils.CONFIG_FILE_PERMISSION)
+        except Exception as e:
+            logger.error(e)
+            pass_flag = True
+
+        self.assertTrue(pass_flag)
+
+        # when file permission is 0o440, smaller than MAX_PERMISSION
+        os.chmod(self.path_test_file_permission, 0o440)
+
+        #then check the file permssion
+        pass_flag = True
+        try:
+            file_utils.check_maxpermission(self.path_test_file_permission, file_utils.CONFIG_FILE_PERMISSION)
+        except Exception as e:
+            logger.error(e)
+            pass_flag = False
+        
+        self.assertTrue(pass_flag)
 
 
 if __name__ == '__main__':

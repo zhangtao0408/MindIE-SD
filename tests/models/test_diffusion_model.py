@@ -15,6 +15,7 @@
 # limitations under the License
 
 import unittest
+import os
 import logging
 import sys
 sys.path.append('../')
@@ -26,6 +27,7 @@ from safetensors.torch import save_file
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
 from mindiesd.layers.attention import Attention
+from mindiesd.utils.file_utils import MODELDATA_FILE_PERMISSION
 
 
 logger = logging.getLogger()
@@ -131,9 +133,13 @@ class TestDiffusionModel(unittest.TestCase):
         torch.manual_seed(1234) # 1234: rand seed
         self.model = TestModel()
         torch.save(self.model.state_dict(), "./test_models/model.pth")
+        os.chmod("./test_models/model.pth", MODELDATA_FILE_PERMISSION)
         torch.save(self.model.state_dict(), "./test_models/invalid_model.safetensors")
+        os.chmod("./test_models/invalid_model.safetensors", MODELDATA_FILE_PERMISSION)
         save_file(self.model.state_dict(), "./test_models/model.safetensors")
+        os.chmod("./test_models/model.safetensors", MODELDATA_FILE_PERMISSION)
         save_file(self.model.state_dict(), "./test_models/invalid_model.pth")
+        os.chmod("./test_models/invalid_model.pth", MODELDATA_FILE_PERMISSION)
 
     def test_from_pretrained_pth(self):
         test_model = TestModelPth.from_pretrained("./test_models", dtype=torch.float16)

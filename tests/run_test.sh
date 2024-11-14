@@ -14,6 +14,13 @@
 # limitations under the License.
 set -e
 
+# 设置config文件权限
+ConfigPathArray=$(find . -name "*.json")
+for ConfigPath in ${ConfigPathArray[@]}
+do
+    chmod 640 $ConfigPath
+done
+
 # 下载open-sora代码作为精度验证基线
 if [ -d "./open_sora" ]; then
     echo "open_sora exists! "

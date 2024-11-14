@@ -30,6 +30,7 @@ from mindiesd.config_utils import ConfigMixin
 from mindiesd.models import VideoAutoencoder
 from mindiesd.models.vae import VideoAutoencoderConfig
 from mindiesd.models.vae_temporal import vae_temporal_sd
+from mindiesd.utils.file_utils import MODELDATA_FILE_PERMISSION
 
 
 DOWN_ENCODER_BLOCK2D = "DownEncoderBlock2D"
@@ -79,10 +80,12 @@ class TestVideoAutoencoder(unittest.TestCase):
     def setUp(self):
         spatial_vae = TestSpatialVAE().spatial_vae
         save_file(spatial_vae.state_dict(), "test_models/vae/vae_2d/vae/diffusion_pytorch_model.safetensors")
+        os.chmod("test_models/vae/vae_2d/vae/diffusion_pytorch_model.safetensors", MODELDATA_FILE_PERMISSION)
 
         config = VideoAutoencoderConfig(from_pretrained="test_models/vae", set_patch_parallel=False)
         vae = VideoAutoencoder(config)
         torch.save(vae.state_dict(), "test_models/vae/model.pth")
+        os.chmod("test_models/vae/model.pth", MODELDATA_FILE_PERMISSION)
     
     def test_from_pretrained(self):
         sub_folder = "test_models/vae"
