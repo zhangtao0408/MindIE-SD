@@ -14,16 +14,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License
 
-
-from functools import reduce
 import os
-import logging
-import argparse
+from functools import reduce
+from .exception import ParametersInvalid
 
 MAX_PATH_LENGTH = 4096
 MAX_FILE_SIZE = 5 * 1024 * 1024 * 1024
 MAX_FILENUM_PER_DIR = 1024
 MAX_LINENUM_PER_FILE = 10 * 1024 * 1024
+SAFEOPEN_FILE_PERMISSION = 0o640
+CONFIG_FILE_PERMISSION = 0o640
+MODELDATA_FILE_PERMISSION = 0o640
 
 FLAG_OS_MAP = {
     'r': os.O_RDONLY, 'r+': os.O_RDWR,
@@ -36,17 +37,13 @@ FLAG_OS_MAP = {
 }
 
 
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
-
-
-def safe_open(file_path: str, mode='r', encoding=None, permission_mode=0o600, **kwargs):
+def safe_open(file_path: str, mode='r', encoding=None, permission_mode=0o640, **kwargs):
     """
     Args:
         file_path (str): 文件路径
         mode (str): 文件打开模式
         encoding (str): 文件编码方式
-        permission_mode: 文件权限模式
+        permission_mode: 文件权限最大值
         max_path_length (int): 文件路径最大长度
         max_file_size (int): 文件最大大小，单位: 字节, 默认值10MB
         check_link (bool): 是否校验软链接
@@ -57,7 +54,7 @@ def safe_open(file_path: str, mode='r', encoding=None, permission_mode=0o600, **
     check_link = kwargs.get('check_link', True)
 
     file_path = standardize_path(file_path, max_path_length, check_link)
-    check_file_safety(file_path, max_file_size)
+    check_file_safety(file_path, max_file_size, permission_mode)
 
     flags = []
     for item in list(mode):
@@ -68,7 +65,7 @@ def safe_open(file_path: str, mode='r', encoding=None, permission_mode=0o600, **
     flags = [FLAG_OS_MAP.get(mode, os.O_RDONLY) for mode in flags]
     total_flag = reduce(lambda a, b: a | b, flags)
 
-    return os.fdopen(os.open(file_path, total_flag, permission_mode),
+    return os.fdopen(os.open(file_path, total_flag, SAFEOPEN_FILE_PERMISSION),
                      mode, encoding=encoding)
 
 
@@ -96,30 +93,23 @@ def is_path_exists(path: str):
 
 def check_path_is_none(path: str):
     if path is None:
-        s = "The path should not be None."
-        logger.error(s)
-        raise argparse.ArgumentTypeError(s)
+        raise ParametersInvalid("The path should not be None.")
 
 
 def check_path_is_link(path: str):
     if os.path.islink(os.path.normpath(path)):
-        s = "The path should not be a symbolic link file."
-        logger.error(s)
-        raise argparse.ArgumentTypeError(s)
+        raise ParametersInvalid(f"The path:{path} is a symbolic link file.")
 
 
 def check_path_length_lt(path: str, max_path_length=MAX_PATH_LENGTH):
     if path.__len__() > max_path_length:
-        s = f"The length of path is {path.__len__()}, which exceeds the limit {max_path_length}."
-        logger.error(s)
-        raise argparse.ArgumentTypeError(s)
+        raise ParametersInvalid(f"The length of path is {path.__len__()}, which exceeds the limit {max_path_length}.")
 
 
 def check_file_size_lt(path: str, max_file_size=MAX_FILE_SIZE):
     if os.path.getsize(path) > max_file_size:
-        s = f"The size of file is {os.path.getsize(path)}, which exceeds the limit {max_file_size}."
-        logger.error(s)
-        raise argparse.ArgumentTypeError(s)
+        raise ParametersInvalid(
+            f"The size of file:{path} is {os.path.getsize(path)}, which exceeds the limit {max_file_size}.")
 
 
 def check_owner(path: str):
@@ -127,34 +117,37 @@ def check_owner(path: str):
     path_owner, path_gid = path_stat.st_uid, path_stat.st_gid
     user_check = path_owner == os.getuid() and path_owner == os.geteuid()
     if not (os.geteuid() == 0 or path_gid in os.getgroups() or user_check):
-        s = "The path is not owned by current user or root"
-        logger.error(s)
-        raise argparse.ArgumentTypeError(s)
+        raise ParametersInvalid(f"The path:{path} is not owned by current user or root")
+    
+
+def check_maxpermission(file_path: str, permission_mode=0o640):
+    # check permission
+    file_mode = os.stat(file_path).st_mode & 0o777 # use 777 as mask to get 3-digit octal number
+    # transeform file_mode into binary patten,remove the head '0b' string,expand to 9 bits
+    file_mode_bin = bin(file_mode)[2:].zfill(9)
+    # transeform permission_mode into binary patten,remove the head '0b' string,expand to 9 bits
+    max_mode_bin = bin(permission_mode)[2:].zfill(9)
+    for i in range(9): # 9 means 9-bit binary number, checking every bit
+        if file_mode_bin[i] > max_mode_bin[i]:
+            raise ParametersInvalid(f'The permission of {file_path} is higher than {oct(permission_mode)}')
 
 
-def check_file_safety(file_path: str, max_file_size=MAX_FILE_SIZE, is_check_file_size=True):
+def check_file_safety(file_path: str, max_file_size=MAX_FILE_SIZE, is_check_file_size=True, permission_mode=0o640):
     if not is_path_exists(file_path):
-        s = "The path doesn't exist."
-        logger.error(s)
-        raise argparse.ArgumentTypeError(s)
+        raise ParametersInvalid(f"The path:{file_path} doesn't exist.")
     if not os.path.isfile(file_path):
-        s = "The path is not a file."
-        logger.error(s)
-        raise argparse.ArgumentTypeError(s)
+        raise ParametersInvalid(f"The input:{file_path} is not a file.")
     if is_check_file_size:
         check_file_size_lt(file_path, max_file_size)
     check_owner(file_path)
+    check_maxpermission(file_path, permission_mode)
 
 
 def check_dir_safety(dir_path: str, max_file_num=MAX_FILENUM_PER_DIR, is_check_file_num=True):
     if not is_path_exists(dir_path):
-        s = "The path doesn't exist."
-        logger.error(s)
-        raise argparse.ArgumentTypeError(s)
+        raise ParametersInvalid(f"The path:{dir_path} doesn't exist.")
     if not os.path.isdir(dir_path):
-        s = "The path is not a dir."
-        logger.error(s)
-        raise argparse.ArgumentTypeError(s)
+        raise ParametersInvalid(f"The path:{dir_path} is not a dir.")
     if is_check_file_num:
         check_file_num_lt(dir_path, max_file_num)
     check_owner(dir_path)
@@ -163,24 +156,22 @@ def check_dir_safety(dir_path: str, max_file_num=MAX_FILENUM_PER_DIR, is_check_f
 def check_file_num_lt(path: str, max_file_num=MAX_FILENUM_PER_DIR):
     filenames = os.listdir(path)
     if len(filenames) > max_file_num:
-        s = f"The file num in dir is {len(filenames)}, which exceeds the limit {max_file_num}."
-        logger.error(s)
-        raise argparse.ArgumentTypeError(s)
+        raise ParametersInvalid(
+            f"The file num in dir{path} is {len(filenames)}, which exceeds the limit {max_file_num}."
+        )
 
 
 def safe_listdir(file_path: str, max_file_num=MAX_FILENUM_PER_DIR):
     filenames = os.listdir(file_path)
     if len(filenames) > max_file_num:
-        s = f"The file num in dir is {len(filenames)}, which exceeds the limit {max_file_num}."
-        logger.error(s)
-        raise argparse.ArgumentTypeError(s)
+        raise ParametersInvalid(
+            f"The file num in dir:{file_path} is {len(filenames)}, which exceeds the limit {max_file_num}."
+        )
     return filenames
 
 
 def safe_readlines(file_obj, max_line_num=MAX_LINENUM_PER_FILE):
     lines = file_obj.readlines()
     if len(lines) > max_line_num:
-        s = f"The file line num is {len(lines)}, which exceeds the limit {max_line_num}."
-        logger.error(s)
-        raise argparse.ArgumentTypeError(s)
+        raise ParametersInvalid(f"The file line num is {len(lines)}, which exceeds the limit {max_line_num}.")
     return lines

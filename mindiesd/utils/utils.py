@@ -20,6 +20,8 @@ import random
 import torch
 import numpy as np
 
+IMG_FPS = 8
+
 
 def is_npu_available():
     "Checks if `torch_npu` is installed and potentially if a NPU is in the environment"

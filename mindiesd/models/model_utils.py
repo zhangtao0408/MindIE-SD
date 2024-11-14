@@ -52,7 +52,7 @@ class DiffusionModel(nn.Module):
 
         weights_path = os.path.join(model_path, cls.weigths_name)
         weights_path = file_utils.standardize_path(weights_path)
-        file_utils.check_file_safety(weights_path)
+        file_utils.check_file_safety(weights_path, permission_mode=file_utils.MODELDATA_FILE_PERMISSION)
 
         # 2. load config_class from json
         init_dict, _ = cls.config_class.load_config(model_path, **kwargs)

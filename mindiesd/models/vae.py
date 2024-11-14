@@ -16,14 +16,10 @@
 
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
-# --------------------------------------------------------
-# References:
-# Open-Sora : https://github.com/hpcaitech/Open-Sora/blob/main/opensora/models/vae/vae.py
-# --------------------------------------------------------
 
-
-import logging
 import os
+from functools import wraps
+
 import torch
 import torch.nn as nn
 from diffusers.models import AutoencoderKL, AutoencoderKLTemporalDecoder
@@ -36,12 +32,62 @@ from mindiesd.layers.utils import rearrange_flatten_t, rearrange_unflatten_t
 
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
-from mindiesd.utils import file_utils, ModelInitError, ConfigError
+from mindiesd.utils import file_utils, ParametersInvalid, ModelInitError, ConfigError
+
+
+def check_init_params(func):
+    @wraps(func)
+    def wrapper(self, config):
+        expected_params = {
+            'vae_2d': dict,
+            'freeze_vae_2d': bool,
+            'micro_frame_size': int,
+            'shift': tuple,
+            'scale': tuple,
+            'set_patch_parallel': bool
+        }
+        for param_name, param_type in expected_params.items():
+            if not isinstance(getattr(config, param_name), param_type):
+                raise ConfigError(f"Initial parameter {param_name} in the config must be of"
+                                  f"type {param_type}, but got {type(getattr(config, param_name))}")
+        return func(self, config)
+
+    return wrapper
+
+
+def check_get_latent_size(func):
+    @wraps(func)
+    def wrapper(self, input_size: tuple):
+        if not isinstance(input_size, tuple):
+            raise ParametersInvalid(f"Input type of input_size:{type(input_size)} must be a tuple")
+        if len(input_size) != 3:
+            raise ParametersInvalid(f"Input length of input_size:{len(input_size)} must be 3")
+        if not all(size > 0 for size in input_size):
+            raise ParametersInvalid(f"Input input_size:{input_size} must be greater than 0")
+        return func(self, input_size)
+
+    return wrapper
+
+
+def check_decode(func):
+    @wraps(func)
+    def wrapper(self, z: torch.Tensor, num_frames: int):
+        if not isinstance(z, torch.Tensor):
+            raise ParametersInvalid(f"Input type of z:{type(z)} must be a torch.Tensor")
+        if not isinstance(num_frames, int):
+            raise ParametersInvalid(f"Input type of num_frames:{type(num_frames)} must be an int")
+        if z.dim() != 5:
+            raise ParametersInvalid(f"The dimension of input z must be 5, but got {z.ndim}")
+        if num_frames <= 0:
+            raise ParametersInvalid(f"Input num_frames:{num_frames} must be greater than 0")
+        return func(self, z, num_frames)
+
+    return wrapper
 
 
 class VideoAutoencoderKL(nn.Module):
     def __init__(
-            self, from_pretrained, micro_batch_size=None, cache_dir=None, local_files_only=False, subfolder=None
+            self, from_pretrained, micro_batch_size=None, cache_dir=None, subfolder=None
     ):
         super().__init__()
 
@@ -55,7 +101,7 @@ class VideoAutoencoderKL(nn.Module):
         self.module = AutoencoderKL.from_pretrained(
             from_pretrained,
             cache_dir=cache_dir,
-            local_files_only=local_files_only,
+            local_files_only=True,
             subfolder=subfolder,
         )
         self.out_channels = self.module.config.latent_channels
@@ -119,12 +165,12 @@ class VideoAutoencoderKL(nn.Module):
 
 
 class VideoAutoencoderKLTemporalDecoder(nn.Module):
-    def __init__(self, from_pretrained=None, cache_dir=None, local_files_only=False):
+    def __init__(self, from_pretrained=None, cache_dir=None):
         super().__init__()
         from_pretrained = file_utils.standardize_path(from_pretrained)
         file_utils.check_dir_safety(from_pretrained)
         self.module = AutoencoderKLTemporalDecoder.from_pretrained(
-            from_pretrained, cache_dir=cache_dir, local_files_only=local_files_only
+            from_pretrained, cache_dir=cache_dir, local_files_only=True
         )
         self.out_channels = self.module.config.latent_channels
         self.patch_size = (1, 8, 8)
@@ -170,8 +216,7 @@ class VideoAutoencoderConfig(ConfigMixin):
         from_pretrained = os.path.join(from_pretrained, "vae_2d")
         vae_2d = dict(from_pretrained=from_pretrained, 
                       subfolder="vae", 
-                      micro_batch_size=4, 
-                      local_files_only=False)
+                      micro_batch_size=4)
         self.vae_2d = vae_2d
         self.freeze_vae_2d = False
         self.micro_frame_size = 17
@@ -189,10 +234,9 @@ class VideoAutoencoder(DiffusionModel):
 
     weigths_name = 'model.pth'
 
+    @check_init_params
     def __init__(self, config: VideoAutoencoderConfig):
         super().__init__(config=config)
-        if not isinstance(config.set_patch_parallel, bool):
-            raise ConfigError(f"The set_patch_parallel in VideoAutoencoderConfig must be boolean.")
 
         self.set_patch_parallel = config.set_patch_parallel
         self.spatial_vae = VideoAutoencoderKL(**config.vae_2d)
@@ -224,6 +268,7 @@ class VideoAutoencoder(DiffusionModel):
             self.patchify = Patchify()
             self.depatchify = Depatchify()
 
+    @check_get_latent_size
     def get_latent_size(self, input_size):
         if self.micro_frame_size is None or input_size[0] is None:
             return self.temporal_vae.get_latent_size(self.spatial_vae.get_latent_size(input_size))
@@ -237,7 +282,8 @@ class VideoAutoencoder(DiffusionModel):
                 sub_latent_size[0] += remain_size[0]
             return sub_latent_size
 
-    def decode(self, z, num_frames=None):
+    @check_decode
+    def decode(self, z, num_frames):
         if self.set_patch_parallel:
             for _, module in self.temporal_vae.named_modules():
                 if isinstance(module, PatchConv3d) or isinstance(module, PatchGroupNorm3d):
