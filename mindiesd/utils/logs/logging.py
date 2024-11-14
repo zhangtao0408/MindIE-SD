@@ -53,10 +53,10 @@ def check_owner_permission(file_path, max_mode) -> bool:
 
     # check permission
     file_mode = os.stat(file_path).st_mode & 0o777 # use 777 as mask to get 3-digit octal number
-    file_mode_bin = bin(file_mode).zfill(9) # transeform into 9-bit binary number
-    max_mode_bin = bin(max_mode).zfill(9) # transeform into 9-bit binary number
+    file_mode_bin = bin(file_mode)[2:].zfill(9) # transeform into 9-bit binary number
+    max_mode_bin = bin(max_mode)[2:].zfill(9) # transeform into 9-bit binary number
     for i in range(9): # 9 means 9-bit binary number, checking every bit
-        if file_mode_bin[i + 2] > max_mode_bin[i + 2]: # 2 means the head of binary number '0b'
+        if file_mode_bin[i] > max_mode_bin[i]: # 2 means the head of binary number '0b'
             logging.warning("The permission of %s is higher than %s.", file_path, oct(max_mode))
             return False
 
@@ -69,7 +69,7 @@ def check_path(file_path, checking_conf=False):
         return False
 
     # check if the path is symbolic link
-    trimmed_path = file_path[:-1] if file_path.endswith('/') else file_path
+    trimmed_path = file_path.rstrip("/")
     if os.path.islink(trimmed_path):
         logging.warning("File %s is a soft link.", file_path)
         return False
@@ -365,8 +365,8 @@ class Logger(metaclass=Base):
         if msg is not None:
             invalid_chars = {
                 '\f', '\r', '\b', '\t', '\v', '\n',
-                '\u000D', '\u000C', '\u000B', '\u0009',
-                '\u0008', '\u007F'
+                '\u000A', '\u000D', '\u000C', '\u000B',
+                '\u0008', '\u007F', '\u0009'
             }
             for char in invalid_chars:
                 msg = msg.replace(char, "")

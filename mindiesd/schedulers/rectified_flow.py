@@ -14,22 +14,44 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing import List, Tuple
+from typing import List
+from functools import wraps
+
 import torch
-from torch import Tensor
-from torch.distributions import LogisticNormal
-from .scheduler_utils import DiffusionScheduler
 
+from mindiesd.utils import ModelInitError
+from mindiesd.schedulers.scheduler_utils import DiffusionScheduler
 
-# some code are inspired by
-# https://github.com/magic-research/piecewise-rectified-flow/blob/main/scripts/train_perflow.py
-# and https://github.com/magic-research/piecewise-rectified-flow/blob/main/src/scheduler_perflow.py
 
 UNIFORM_CONSTANT = "uniform"
 LOGIT_NORMAL_CONSTANT = "logit-normal"
 
 
+def validate_init_params(func):
+    @wraps(func)
+    def wrapper(
+            self,
+            num_timesteps: int,
+            num_sampling_steps: int,
+    ):
+        if not isinstance(num_timesteps, int):
+            raise ModelInitError(f"Initial input num_timesteps must be of type int"
+                                 f"but got {type(num_timesteps)}")
+        if not isinstance(num_sampling_steps, int):
+            raise ModelInitError(f"Initial input num_sampling_steps must be of type int"
+                                 f"but got {type(num_sampling_steps)}")
+        if num_timesteps <= 0:
+            raise ModelInitError(f"Initial input num_timesteps:{num_timesteps} must be greater than 0")
+        if num_sampling_steps <= 0:
+            raise ModelInitError(f"Initial input num_sampling_steps:{num_sampling_steps} must be greater than 0")
+        return func(self, num_timesteps, num_sampling_steps)
+
+    return wrapper
+
+
 class RFlowScheduler(DiffusionScheduler):
+
+    @validate_init_params
     def __init__(
             self,
             num_timesteps: int = 1000,

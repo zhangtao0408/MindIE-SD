@@ -16,14 +16,6 @@
 
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
-# --------------------------------------------------------
-# References:
-# PixArt: https://github.com/PixArt-alpha/PixArt-alpha
-# Latte:  https://github.com/Vchitect/Latte
-# DiT:    https://github.com/facebookresearch/DiT/tree/main
-# GLIDE:  https://github.com/openai/glide-text2im
-# MAE:    https://github.com/facebookresearch/mae/blob/main/models_mae.py
-# --------------------------------------------------------
 
 import functools
 import math
@@ -32,6 +24,7 @@ from typing import Literal, Union, Optional
 import logging
 import torch
 import torch.nn as nn
+import torch.nn.functional as F
 import torch_npu
 
 from torch import nn, einsum, broadcast_tensors, Tensor
@@ -133,7 +126,6 @@ class TimestepEmbedder(nn.Module):
         :param max_period: controls the minimum frequency of the embeddings.
         :return: an (N, D) Tensor of positional embeddings.
         """
-        # https://github.com/openai/glide-text2im/blob/main/glide_text2im/nn.py
         half = dim // 2
         freqs = torch.exp(-math.log(max_period) * torch.arange(start=0, end=half, dtype=torch.float32) / half)
         freqs = freqs.to(device=t.device)
@@ -289,10 +281,7 @@ class RotaryEmbedding(nn.Module):
                  cache_if_possible=True
                  ):
         super().__init__()
-        # proposed by reddit user bloc97, to rescale rotary embeddings to longer sequence length without fine-tuning
-        # has some connection to NTK literature
-        # https://www.reddit.com/r/LocalLLaMA/comments/14lz7j5/ntkaware_scaled_rope_allows_llama_models_to_have/
-
+        
         theta *= theta_rescale_factor ** (dim / (dim - 2))
 
         self.freqs_for = freqs_for
