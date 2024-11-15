@@ -45,7 +45,7 @@ class TestCheckInitParams(unittest.TestCase):
         self.mock_config.num_cache_layer = '7'
         self.mock_config.cache_start_steps = '8'
 
-        with self.assertRaises(ModelInitError):
+        with self.assertRaises(ConfigError):
             self.init_func(self.mock_config)
 
     def test_wrong_int_params(self):
@@ -61,7 +61,7 @@ class TestCheckInitParams(unittest.TestCase):
         self.mock_config.num_cache_layer = -7
         self.mock_config.cache_start_steps = -8
 
-        with self.assertRaises(ModelInitError):
+        with self.assertRaises(ConfigError):
             self.init_func(self.mock_config)
 
 class TestCheckForwardParams(unittest.TestCase):

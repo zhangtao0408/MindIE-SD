@@ -39,7 +39,7 @@ from mindiesd.models.comm import (
 )
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
-from ..utils import ConfigError, ModelInitError, ParametersInvalid
+from ..utils import ConfigError, ParametersInvalid
 
 
 def check_init_params(func):
@@ -61,13 +61,13 @@ def check_init_params(func):
         # 检查68行中STDiT3Config中的值是否符合类型，不符合发挥TypeError
         for param_name, param_type in expected_params.items():
             if not isinstance(getattr(config, param_name), param_type):
-                raise ModelInitError(f'Parameter:{param_name} must be of type:{param_type}')
+                raise ConfigError(f'Parameter:{param_name} must be of type:{param_type}')
 
         # 检查int是否都是大于0的
         for param_name in ['in_channels', 'caption_channels', 'cache_interval', 'cache_start', 'num_cache_layer',
                            'cache_start_steps']:
             if getattr(config, param_name) <= 0:
-                raise ModelInitError(f'Parameter:{param_name} must be greater than 0')
+                raise ConfigError(f'Parameter:{param_name} must be greater than 0')
         return func(self, config)
 
     return wrapper
@@ -93,9 +93,9 @@ def check_forward_params(func):
                 raise ParametersInvalid(f"{param_name} must be of type {expected_type}")
 
         if x.dim() != 5:
-            raise ParametersInvalid(f"x:{x} must be a 5D tensor")
+            raise ParametersInvalid(f"The dimension of x must be a 5D tensor, but got {x.dim()}")
         if timestep.dim() != 1:
-            raise ParametersInvalid(f"timestep:{timestep} must be a 1D tensor")
+            raise ParametersInvalid(f"The dimension of timestep must be a 1D tensor, but got {timestep.dim()}")
         if y.dim() != 4:
             raise ParametersInvalid(f"y must be a 4D tensor")
         if mask is not None and mask.dim() != 2:

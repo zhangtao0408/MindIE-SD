@@ -40,6 +40,18 @@ class TestCompilePipe(unittest.TestCase):
 
         self.assertEqual(result, pipe)
 
+    @patch('mindiesd.utils.is_npu_available', return_value=True)
+    def test_compile_pipe_npu_not_available(self, mock_is_npu_available):
+        # Mocking the pipe object
+        pipe = MagicMock()
+
+        # Call the function and expect a RuntimeError
+        compile_pipe(pipe)
+
+        # Assertions
+        pipe.text_encoder.to.assert_not_called()
+        pipe.transformer.to.assert_not_called()
+        pipe.vae.to.assert_not_called()
 
 if __name__ == '__main__':
     unittest.main()

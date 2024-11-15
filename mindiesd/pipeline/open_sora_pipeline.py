@@ -32,7 +32,7 @@ from ..utils import (
     merge_prompt, prepare_multi_resolution_info, split_prompt, is_npu_available)
 from ..models import STDiT3, VideoAutoencoder
 from ..schedulers import RFlowScheduler
-from ..utils import ParametersInvalid
+from ..utils import ParametersInvalid, ModelInitError
 
 torch.npu.config.allow_internal_format = False
 NUM_FRAMES = 'num_frames'
@@ -43,6 +43,23 @@ target_num_frames = [32, 128]
 target_fps = [8]
 target_output_type = ["latent", "thwc"]
 target_dtype = [torch.bfloat16, torch.float16]
+MAX_PROMPT_LENGTH = 300 # the limits of open-sora1.2
+
+
+def check_call_input(output_type, prompts, seed):
+    if not (isinstance(prompts, list) and all(isinstance(item, str) for item in prompts)):
+        raise ParametersInvalid(f"The input prompts type must be a list of strings.")
+    if not isinstance(seed, int):
+        raise ParametersInvalid(f"Input seed must be an instance of int")
+    if len(prompts) != 1:
+        raise ParametersInvalid(f"The length of prompts must be 1, but got {len(prompts)}.")
+    if output_type not in target_output_type:
+        raise ParametersInvalid(f"The output_type:{output_type} not in target_output_type:{target_output_type}.")
+    if seed < 0:
+        raise ParametersInvalid(f"Input seed should be a non-negative integer, but got {seed}.")
+    if len(prompts[0]) == 0 or len(prompts[0]) >= MAX_PROMPT_LENGTH:
+        raise ParametersInvalid(
+            f"The length of th0 prompts should be (0, {MAX_PROMPT_LENGTH}), but got {len(prompts[0])}.")
 
 
 class OpenSoraPipeline12(OpenSoraPipeline):
@@ -71,11 +88,11 @@ class OpenSoraPipeline12(OpenSoraPipeline):
 
         self.dtype = dtype
         self.text_encoder.to(self.dtype)
-        self.check_init_input()
+        self._check_init_input()
 
     @torch.no_grad()
-    def __call__(self, prompts=None, seed=42, output_type="latent"):
-        self.check_call_input(output_type, prompts, seed)
+    def __call__(self, prompts, seed=42, output_type="latent"):
+        check_call_input(output_type, prompts, seed)
         stream = torch_npu.npu.Stream(self.device)
 
         with torch_npu.npu.stream(stream):
@@ -141,19 +158,7 @@ class OpenSoraPipeline12(OpenSoraPipeline):
         else:
             return all_videos
 
-    def check_call_input(self, output_type, prompts, seed):
-        if not isinstance(prompts, list):
-            raise TypeError(f"prompts must be an instance of list")
-        if not isinstance(seed, int):
-            raise TypeError(f"seed must be an instance of int")
-        if len(prompts) != 1:
-            raise ParametersInvalid(f"The len of prompts must be 1, but got {len(prompts)}.")
-        if output_type not in target_output_type:
-            raise ParametersInvalid(f"The output_type:{output_type} not in target_output_type:{target_output_type}.")
-        if seed < 0:
-            raise ParametersInvalid(f"Input seed should be a non-negative integer, but got {seed}.")
-
-    def check_init_input(self):
+    def _check_init_input(self):
         type_checks = {
             "text_encoder": T5EncoderModel,
             "transformer": STDiT3,
@@ -162,8 +167,8 @@ class OpenSoraPipeline12(OpenSoraPipeline):
         }
 
         for attr, expected_type in type_checks.items():
-            if hasattr(self, attr) and not isinstance(getattr(self, attr), expected_type):
-                raise TypeError(f"{attr} must be an instance of {expected_type.name}")
+            if not isinstance(getattr(self, attr), expected_type):
+                raise ModelInitError(f"{attr} must be an instance of {expected_type.name}")
         value_checks = {
             "num_frames": (self.num_frames, target_num_frames),
             "image_size": (self.image_size, target_image_size),
@@ -171,8 +176,8 @@ class OpenSoraPipeline12(OpenSoraPipeline):
             "dtype": (self.dtype, target_dtype)
         }
         for attr, (val, target_vals) in value_checks.items():
-            if hasattr(self, attr) and val not in target_vals:
-                raise TypeError(f"{attr} must be expected target of {target_vals}")
+            if val not in target_vals:
+                raise ModelInitError(f"{attr} must be expected target of {target_vals}")
 
     def _video_write(self, x):
         x = [x[0][0]]

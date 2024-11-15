@@ -25,6 +25,8 @@ import torch
 import numpy as np
 from torchvision.io import write_video
 
+IMG_FPS = 8
+
 
 def is_npu_available():
     "Checks if `torch_npu` is installed and potentially if a NPU is in the environment"

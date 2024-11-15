@@ -14,19 +14,19 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from functools import wraps
 from typing import List
 
 import torch
-from torch import Tensor
-from torch.distributions import LogisticNormal
-from .scheduler_utils import DiffusionScheduler
-from ..utils import ParametersInvalid, ModelInitError
+from mindiesd.schedulers.scheduler_utils import DiffusionScheduler
+from mindiesd.utils import ModelInitError, ParametersInvalid
 
 UNIFORM_CONSTANT = "uniform"
 LOGIT_NORMAL_CONSTANT = "logit-normal"
 
 
 def validate_add_noise(func):
+    @wraps(func)
     def wrapper(
             self,
             original_samples: torch.FloatTensor,
@@ -35,51 +35,75 @@ def validate_add_noise(func):
     ):
         # 检查入参
         if not isinstance(original_samples, torch.FloatTensor):
-            raise ParametersInvalid("original_samples must be a torch.FloatTensor")
+            raise ParametersInvalid(f"Input original_samples must be a torch.FloatTensor, but got {type(original_samples)}")
         if not isinstance(noise, torch.FloatTensor):
-            raise ParametersInvalid("noise must be a torch.FloatTensor")
+            raise ParametersInvalid(f"Input noise must be a torch.FloatTensor, but got {type(noise)}")
         if not isinstance(timesteps, torch.IntTensor):
-            raise ParametersInvalid("timesteps must be a torch.IntTensor")
-        # 检查timesteps不为0
-        if timesteps == 0:
-            raise ParametersInvalid(f'timesteps must not be 0, timesteps: {timesteps}')
+            raise ParametersInvalid(f"Input timesteps must be a torch.FloatTensor, but got {type(timesteps)}")
+
         return func(self, original_samples, noise, timesteps)
 
     return wrapper
 
+
 def validate_step(func):
+    @wraps(func)
     def wrapper(
-            self, pred: torch.FloatTensor,
+            self, pred: torch.Tensor,
             timesteps: List[float],
             i: int,
-            noise: torch.FloatTensor,
+            noise: torch.Tensor,
             guidance_scale: float = 7.0
     ):
         # 检查入参
         if not isinstance(pred, torch.Tensor):
-            raise ParametersInvalid(f'pred:{pred} must be a torch.FloatTensor')
+            raise ParametersInvalid(f'pred must be a torch.Tensor, but got {type(pred)})')
         if not isinstance(timesteps, List):
-            raise ParametersInvalid(f'timesteps:{timesteps} must be a List')
+            raise ParametersInvalid(f'timesteps:{timesteps} must be a List, but got {type(timesteps)}')
         if not isinstance(i, int):
-            raise ParametersInvalid(f'i:{i} must be an int')
+            raise ParametersInvalid(f'i:{i} must be an int, but got {type(i)}')
         if not isinstance(noise, torch.Tensor):
-            raise ParametersInvalid(f'noise:{noise} must be a torch.FloatTensor')
+            raise ParametersInvalid(f'noise:{noise} must be a torch.Tensor')
         if not isinstance(guidance_scale, float):
-            raise ParametersInvalid(f'guidance_scale:{guidance_scale} must be a float')
+            raise ParametersInvalid(f'guidance_scale:{guidance_scale} must be a float, but got {type(guidance_scale)}')
         # timestamps长度不能小于i+2
         if len(timesteps) < i + 2:
-            raise ParametersInvalid(f'timesteps length:{len(timesteps)} must be greater than (i+2):{i+2}')
+            raise ParametersInvalid(f'Length of timesteps:{len(timesteps)} must be greater than (i+2):{i + 2}')
         return func(self, pred, timesteps, i, noise, guidance_scale)
 
     return wrapper
 
+
+def validate_init_params(func):
+    @wraps(func)
+    def wrapper(
+            self,
+            num_timesteps: int,
+            num_sampling_steps: int,
+    ):
+        if not isinstance(num_timesteps, int):
+            raise ModelInitError(f"Initial input num_timesteps must be of type int"
+                                 f"but got {type(num_timesteps)}")
+        if not isinstance(num_sampling_steps, int):
+            raise ModelInitError(f"Initial input num_sampling_steps must be of type int"
+                                 f"but got {type(num_sampling_steps)}")
+        if num_timesteps <= 0:
+            raise ModelInitError(f"Initial input num_timesteps:{num_timesteps} must be greater than 0")
+        if num_sampling_steps <= 0:
+            raise ModelInitError(f"Initial input num_sampling_steps:{num_sampling_steps} must be greater than 0")
+        return func(self, num_timesteps, num_sampling_steps)
+
+    return wrapper
+
+
 class RFlowScheduler(DiffusionScheduler):
+
+    @validate_init_params
     def __init__(
             self,
             num_timesteps: int = 1000,
             num_sampling_steps: int = 30,
     ):
-
         super().__init__()
 
         self.num_timesteps = num_timesteps
@@ -112,12 +136,12 @@ class RFlowScheduler(DiffusionScheduler):
 
         return res
 
+    @validate_step
     def step(self, pred: torch.FloatTensor,
-        timesteps: List[float],
-        i: int,
-        noise: torch.FloatTensor,
-        guidance_scale: float = 7.0):
-
+             timesteps: List[float],
+             i: int,
+             noise: torch.FloatTensor,
+             guidance_scale: float = 7.0):
         pred_cond, pred_uncond = pred.chunk(2, dim=0)
         v_pred = pred_uncond + guidance_scale * (pred_cond - pred_uncond)
 
@@ -129,5 +153,3 @@ class RFlowScheduler(DiffusionScheduler):
 
     def _sample_t_function(self, x):
         return self.distribution.sample((x.shape[0],))[:, 0].to(x.device)
-
-
