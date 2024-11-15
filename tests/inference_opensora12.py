@@ -128,7 +128,7 @@ def infer(args):
         prompts = args.prompts
     else:
         lines_list = []
-        with open('./tests/t2v_soze.txt', 'r') as file:
+        with open('./tests/t2v_sora.txt', 'r') as file:
             for line in file:
                 line = line.strip()
                 lines_list.append(line)
