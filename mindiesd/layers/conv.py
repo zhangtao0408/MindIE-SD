@@ -148,12 +148,16 @@ class PatchConv3d(nn.Module):
             send_op = dist.P2POp(dist.isend, send, self.rank - 1)
             recv = torch.zeros([bs, channels, t, h, 1], 
                 dtype=patch_hidden_state.dtype, device=f"npu:{self.rank}")
+            recv_op = dist.P2POp(dist.irecv, recv, self.rank + 1)
+            dist.batch_isend_irecv([send_op, recv_op])
             return recv
         elif self.rank % 2 != 0 and self.rank != self.world_size - 1:
             send = patch_hidden_state[..., -1:].contiguous()
             send_op = dist.P2POp(dist.isend, send, self.rank + 1)
             recv = torch.zeros([bs, channels, t, h, 1], 
                 dtype=patch_hidden_state.dtype, device=f"npu:{self.rank}")
+            recv_op = dist.P2POp(dist.irecv, recv, self.rank + 1)
+            dist.batch_isend_irecv([send_op, recv_op])
             return recv
         return None
         
@@ -165,11 +169,15 @@ class PatchConv3d(nn.Module):
             send_op = dist.P2POp(dist.isend, send, self.rank + 1)
             recv = torch.zeros([bs_, channels_, t_, h_, 1], 
                 dtype=outputs[0].dtype, device=f"npu:{self.rank}")
+            recv_op = dist.P2POp(dist.irecv, recv, self.rank + 1)
+            dist.batch_isend_irecv([send_op, recv_op])
         else:
             send = outputs[0][..., :1].contiguous()
             send_op = dist.P2POp(dist.isend, send, self.rank - 1)
             recv = torch.zeros([bs_, channels_, t_, h_, 1], 
                 dtype=outputs[0].dtype, device=f"npu:{self.rank}")
+            recv_op = dist.P2POp(dist.irecv, recv, self.rank + 1)
+            dist.batch_isend_irecv([send_op, recv_op])
         return recv
 
     def _parallel_conv_forward(self, patch_hidden_state, weight, bias):
