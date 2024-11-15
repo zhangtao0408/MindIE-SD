@@ -93,7 +93,7 @@ class RFlowScheduler(DiffusionScheduler):
         timesteps: List[float],
         i: int,
         noise: torch.FloatTensor,
-        guidance_scale: float = 7.0):
+        guidance_scale: float = 7.0) -> torch.FloatTensor:
 
         pred_cond, pred_uncond = pred.chunk(2, dim=0)
         v_pred = pred_uncond + guidance_scale * (pred_cond - pred_uncond)
