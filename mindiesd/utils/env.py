@@ -33,7 +33,6 @@ def parser_env_to_dict(mindie_log_level, valid_keys=None):
     modules = mindie_log_level.split(';')
     for module in modules:
         module = module.strip()
-        # if match a : b
         if ":" in module:
             module_name, level = module.split(':')[:2] # 2: only retrieve the first two
             level = level.strip().lower()
