@@ -35,7 +35,8 @@ def validate_add_noise(func):
     ):
         # 检查入参
         if not isinstance(original_samples, torch.FloatTensor):
-            raise ParametersInvalid(f"Input original_samples must be a torch.FloatTensor, but got {type(original_samples)}")
+            raise (ParametersInvalid(
+                f"Input original_samples must be a torch.FloatTensor, but got {type(original_samples)}"))
         if not isinstance(noise, torch.FloatTensor):
             raise ParametersInvalid(f"Input noise must be a torch.FloatTensor, but got {type(noise)}")
         if not isinstance(timesteps, torch.IntTensor):
@@ -141,7 +142,7 @@ class RFlowScheduler(DiffusionScheduler):
              timesteps: List[float],
              i: int,
              noise: torch.FloatTensor,
-             guidance_scale: float = 7.0):
+             guidance_scale: float = 7.0) -> torch.FloatTensor:
         pred_cond, pred_uncond = pred.chunk(2, dim=0)
         v_pred = pred_uncond + guidance_scale * (pred_cond - pred_uncond)
 

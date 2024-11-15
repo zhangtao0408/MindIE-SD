@@ -13,7 +13,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
+import functools
 import os
 import numpy as np
 import torch
@@ -43,6 +43,7 @@ from ..utils import ConfigError, ParametersInvalid
 
 
 def check_init_params(func):
+    @functools.wraps(func)
     def wrapper(self, config):
         # Define expected parameter types and names
         expected_params = {
@@ -74,6 +75,7 @@ def check_init_params(func):
 
 
 def check_forward_params(func):
+    @functools.wraps(func)
     def wrapper(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0, **kwargs):
         param_types = {
             "x": torch.Tensor,
@@ -110,6 +112,7 @@ def check_forward_params(func):
         return func(self, x, timestep, y, mask, x_mask, fps, height, width, t_idx, **kwargs)
 
     return wrapper
+
 
 class STDiT3Config(ConfigMixin):
     config_name = 'config.json'
@@ -342,6 +345,7 @@ class STDiT3Block(nn.Module):
 
         x = rearrange(x, "B T S C -> B (T S) C", t=new_t, s=new_s)
         return x, new_s, new_t
+
 
 class STDiT3(DiffusionModel):
     config_class = STDiT3Config
