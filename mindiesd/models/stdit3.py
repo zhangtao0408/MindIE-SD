@@ -13,7 +13,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-
+import functools
 import os
 import numpy as np
 import torch
@@ -43,6 +43,7 @@ from ..utils import ConfigError, ParametersInvalid
 
 
 def check_init_params(func):
+    @functools.wraps(func)
     def wrapper(self, config):
         # Define expected parameter types and names
         expected_params = {
@@ -74,6 +75,7 @@ def check_init_params(func):
 
 
 def check_forward_params(func):
+    @functools.wraps(func)
     def wrapper(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0, **kwargs):
         param_types = {
             "x": torch.Tensor,
@@ -90,26 +92,27 @@ def check_forward_params(func):
         for param_name, expected_type in param_types.items():
             param_value = locals()[param_name]
             if not isinstance(param_value, expected_type):
-                raise ParametersInvalid(f"{param_name} must be of type {expected_type}")
+                raise ParametersInvalid(f"{param_name} must be of type {expected_type}, but get type({param_value})")
 
         if x.dim() != 5:
-            raise ParametersInvalid(f"The dimension of x must be a 5D tensor, but got {x.dim()}")
+            raise ParametersInvalid(f"x must be a 5D tensor, but got {x.dim()}")
         if timestep.dim() != 1:
             raise ParametersInvalid(f"The dimension of timestep must be a 1D tensor, but got {timestep.dim()}")
         if y.dim() != 4:
-            raise ParametersInvalid(f"y must be a 4D tensor")
+            raise ParametersInvalid(f"y must be a 4D tensor, but got {y.dim()}")
         if mask is not None and mask.dim() != 2:
-            raise ParametersInvalid(f"mask:{mask} must be a 2D tensor or None")
+            raise ParametersInvalid(f"mask must be a 2D tensor or None, but got {mask.dim()}")
         if x_mask is not None and x_mask.dim() != 2:
-            raise ParametersInvalid(f"x_mask:{x_mask} must be a 2D tensor or None")
+            raise ParametersInvalid(f"x_mask must be a 2D tensor or None, but got {x_mask.dim()}")
         if height is not None and height.dim() != 1:
-            raise ParametersInvalid(f"height:{height} must be a 1D tensor or None")
+            raise ParametersInvalid(f"height must be a 1D tensor or None, but got {height.dim()}")
         if width is not None and width.dim() != 1 :
-            raise ParametersInvalid(f"width:{width} must be a 1D tensor or None")
+            raise ParametersInvalid(f"width must be a 1D tensor or None, but got {width.dim()}")
 
         return func(self, x, timestep, y, mask, x_mask, fps, height, width, t_idx, **kwargs)
 
     return wrapper
+
 
 class STDiT3Config(ConfigMixin):
     config_name = 'config.json'
@@ -342,6 +345,7 @@ class STDiT3Block(nn.Module):
 
         x = rearrange(x, "B T S C -> B (T S) C", t=new_t, s=new_s)
         return x, new_s, new_t
+
 
 class STDiT3(DiffusionModel):
     config_class = STDiT3Config

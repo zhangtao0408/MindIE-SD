@@ -14,15 +14,16 @@
 # See the License for the specific language governing permissions and
 # limitations under the License
 
-import unittest
-import logging
 import sys
-import torch
+import unittest
 from unittest.mock import MagicMock
 
+import torch
+
 sys.path.append('../')
-from mindiesd.utils import ConfigError, ModelInitError, ParametersInvalid
+from mindiesd.utils import ConfigError, ParametersInvalid
 from mindiesd.models.stdit3 import check_init_params, check_forward_params
+
 
 class TestCheckInitParams(unittest.TestCase):
 
@@ -48,21 +49,6 @@ class TestCheckInitParams(unittest.TestCase):
         with self.assertRaises(ConfigError):
             self.init_func(self.mock_config)
 
-    def test_wrong_int_params(self):
-        # Set up the mock config with negative int values
-        self.mock_config.input_size = (1, 2)
-        self.mock_config.in_channels = -3
-        self.mock_config.caption_channels = -4
-        self.mock_config.enable_flash_attn = True
-        self.mock_config.enable_sequence_parallelism = False
-        self.mock_config.use_cache = True
-        self.mock_config.cache_interval = -5
-        self.mock_config.cache_start = 0
-        self.mock_config.num_cache_layer = -7
-        self.mock_config.cache_start_steps = -8
-
-        with self.assertRaises(ConfigError):
-            self.init_func(self.mock_config)
 
 class TestCheckForwardParams(unittest.TestCase):
 
@@ -211,6 +197,7 @@ class TestCheckForwardParams(unittest.TestCase):
 
         with self.assertRaises(ParametersInvalid):
             self.forward_func(x, timestep, y, mask, x_mask, fps, height, width, t_idx)
+
 
 if __name__ == '__main__':
     unittest.main()

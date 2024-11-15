@@ -14,17 +14,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License
 
-import unittest
 import logging
 import sys
+import unittest
 from typing import List
 
 import torch
-from unittest.mock import MagicMock
 
 sys.path.append('../')
 from mindiesd.schedulers.rectified_flow import RFlowScheduler, validate_add_noise, validate_init_params, validate_step
-from mindiesd.utils import ConfigError, ModelInitError, ParametersInvalid
+from mindiesd.utils import ModelInitError, ParametersInvalid
+
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
@@ -62,6 +62,7 @@ class TestValidateInitParams(unittest.TestCase):
         with self.assertRaises(ModelInitError):
             self.init_func(num_timesteps, num_sampling_steps)
 
+
 class TestRFlowScheduler(unittest.TestCase):
     def setUp(self):
         self.scheduler = RFlowScheduler(num_timesteps=500, num_sampling_steps=20)
@@ -75,6 +76,7 @@ class TestRFlowScheduler(unittest.TestCase):
         noise = torch.randn([1, 4, 9, 90, 160], dtype=torch.float16)
         result = self.scheduler.step(pred, timesteps, i, noise)
         self.assertEqual(result.shape, (1, 4, 9, 90, 160))
+
 
 class TestValidateAddNoise(unittest.TestCase):
     @validate_add_noise
@@ -112,6 +114,7 @@ class TestValidateAddNoise(unittest.TestCase):
 
         with self.assertRaises(ParametersInvalid):
             self.add_noise(original_samples, noise, timesteps)
+
 
 class TestValidateStep(unittest.TestCase):
     @validate_step
@@ -181,6 +184,7 @@ class TestValidateStep(unittest.TestCase):
 
         with self.assertRaises(ParametersInvalid):
             self.step(pred, timesteps, i, noise, guidance_scale)
+
 
 if __name__ == '__main__':
     unittest.main()
