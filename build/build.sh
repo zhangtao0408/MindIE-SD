@@ -41,7 +41,6 @@ cd $OUTPUT_DIR
 rm -rf $OUTPUT_DIR/*
 mkdir -p $OUTPUT_DIR/Ascend-mindie-sd_${MindIESDVersion}_linux
 cp ${PROJ_ROOT_DIR}/dist/mindie*.whl ./Ascend-mindie-sd_${MindIESDVersion}_linux
-cp -r ${PROJ_ROOT_DIR}/mindiesd/patch/stable_diffusion_patch ./Ascend-mindie-sd_${MindIESDVersion}_linux
 cp ${PROJ_ROOT_DIR}/requirements.txt ./Ascend-mindie-sd_${MindIESDVersion}_linux
 
 tar_package_name="Ascend-mindie-sd_${MindIESDVersion}_linux.tar.gz"
