@@ -22,7 +22,6 @@ from torch.nn import init
 import torch_npu
 from torch.nn.parameter import Parameter
 import torch.distributed as dist
-from mindiesd.layers.utils import rearrange
 from mindiesd.utils.utils import is_npu_available
 from ..utils import ParametersInvalid
 
