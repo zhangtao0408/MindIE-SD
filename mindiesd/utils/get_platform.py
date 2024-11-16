@@ -15,7 +15,6 @@
 # limitations under the License.
 
 from enum import Enum, auto
-import torch
 import torch_npu
 
 

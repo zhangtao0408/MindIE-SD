@@ -15,11 +15,9 @@
 # limitations under the License
 
 import os
-import importlib
 
 import torch
 import torch.nn as nn
-import safetensors.torch
 from .model_load_utils import load_state_dict
 from ..config_utils import ConfigMixin
 from ..utils import file_utils
@@ -40,7 +38,7 @@ class DiffusionModel(nn.Module):
     @classmethod
     def from_pretrained(cls, model_path, **kwargs):
         dtype = kwargs.pop('dtype', None) # get dtype from kwargs
-        if not (dtype in {torch.bfloat16, torch.float16}):
+        if dtype not in {torch.bfloat16, torch.float16}:
             raise ValueError("dtype should be a torch.bfloat16 or torch.float16")
 
         # 1. check model_path and weights_path
