@@ -60,13 +60,13 @@ def validate_step(func):
         if not isinstance(pred, torch.Tensor):
             raise ParametersInvalid(f'pred must be a torch.Tensor, but got {type(pred)})')
         if not isinstance(timesteps, List):
-            raise ParametersInvalid(f'timesteps:{timesteps} must be a List, but got {type(timesteps)}')
+            raise ParametersInvalid(f'timesteps must be a List, but got {type(timesteps)}')
         if not isinstance(i, int):
-            raise ParametersInvalid(f'i:{i} must be an int, but got {type(i)}')
+            raise ParametersInvalid(f'i must be an int, but got {type(i)}')
         if not isinstance(noise, torch.Tensor):
-            raise ParametersInvalid(f'noise:{noise} must be a torch.Tensor, but got {type(noise)}')
+            raise ParametersInvalid(f'noise must be a torch.Tensor, but got {type(noise)}')
         if not isinstance(guidance_scale, float):
-            raise ParametersInvalid(f'guidance_scale:{guidance_scale} must be a float, but got {type(guidance_scale)}')
+            raise ParametersInvalid(f'guidance_scale must be a float, but got {type(guidance_scale)}')
         # timestamps长度不能小于i+2
         if len(timesteps) < i + 2:
             raise ParametersInvalid(f'Length of timesteps:{len(timesteps)} must be greater than (i+2):{i + 2}')

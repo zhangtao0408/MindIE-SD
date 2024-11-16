@@ -24,7 +24,6 @@ from typing import Optional
 
 import torch
 import torch.nn as nn
-import torch_npu
 
 from .norm import get_normalization_helper, LlamaRMSNorm
 from .embedding import get_embedding_helper

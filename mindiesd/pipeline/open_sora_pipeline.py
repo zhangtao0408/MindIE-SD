@@ -14,8 +14,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import os
-from pprint import pformat
 from typing import Tuple, List
 import logging
 
@@ -281,7 +279,6 @@ class OpenSoraPipeline12(OpenSoraPipeline):
         return text_encoder_res
 
     def _encode_prompt(self, prompts, text_encoder):
-        loop = 1
         cfg_aes = 6.5
         cfg_flow = None
         cfg_camera_motion = None

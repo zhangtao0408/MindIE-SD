@@ -56,7 +56,6 @@ def split_sequence(input_, process_group: dist.ProcessGroup, dim: int, pad: int)
 def gather_sequence(input_, process_group: dist.ProcessGroup, dim: int, pad: int):
     input_ = input_.contiguous()
     world_size = dist.get_world_size(process_group)
-    rank = dist.get_rank(process_group)
     if world_size == 1:
         return input_
     

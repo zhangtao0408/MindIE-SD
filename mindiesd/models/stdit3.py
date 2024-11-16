@@ -14,20 +14,18 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import functools
-import os
+
 import numpy as np
 import torch
 import torch.nn as nn
-
-from mindiesd.layers.utils import rearrange
-
+from mindiesd.config_utils import ConfigMixin
+from mindiesd.layers.activation import approx_gelu
 from mindiesd.layers.attention import Attention, MultiHeadCrossAttention
 from mindiesd.layers.embedding import CaptionEmbedder, PatchEmbed3D, PositionEmbedding2D, SizeEmbedder, \
     TimestepEmbedder, RotaryEmbedding
-from mindiesd.layers.activation import approx_gelu
-from mindiesd.layers.norm import AdaLayerNorm
 from mindiesd.layers.mlp import Mlp
-from mindiesd.models.parallel_mgr import get_sequence_parallel_group
+from mindiesd.layers.norm import AdaLayerNorm
+from mindiesd.layers.utils import rearrange
 from mindiesd.models.comm import (
     all_to_all_with_pad,
     get_spatial_pad,
@@ -38,7 +36,8 @@ from mindiesd.models.comm import (
     gather_sequence,
 )
 from mindiesd.models.model_utils import DiffusionModel
-from mindiesd.config_utils import ConfigMixin
+from mindiesd.models.parallel_mgr import get_sequence_parallel_group
+
 from ..utils import ConfigError, ParametersInvalid
 
 
@@ -62,13 +61,15 @@ def check_init_params(func):
         # 检查68行中STDiT3Config中的值是否符合类型，不符合发挥TypeError
         for param_name, param_type in expected_params.items():
             if not isinstance(getattr(config, param_name), param_type):
-                raise ConfigError(f'Parameter:{param_name} must be of type:{param_type}')
+                raise ConfigError(
+                    f'Parameter:{param_name} must be of type:{param_type}, but got {type(getattr(config, param_name))}')
 
         # 检查int是否都是大于0的
         for param_name in ['in_channels', 'caption_channels', 'cache_interval', 'cache_start', 'num_cache_layer',
                            'cache_start_steps']:
             if getattr(config, param_name) <= 0:
-                raise ConfigError(f'Parameter:{param_name} must be greater than 0')
+                raise ConfigError(
+                    f'Parameter:{param_name} must be greater than 0, but got {getattr(config, param_name)}')
         return func(self, config)
 
     return wrapper
@@ -106,7 +107,7 @@ def check_forward_params(func):
             raise ParametersInvalid(f"x_mask must be a 2D tensor or None, but got {x_mask.dim()}")
         if height is not None and height.dim() != 1:
             raise ParametersInvalid(f"height must be a 1D tensor or None, but got {height.dim()}")
-        if width is not None and width.dim() != 1 :
+        if width is not None and width.dim() != 1:
             raise ParametersInvalid(f"width must be a 1D tensor or None, but got {width.dim()}")
 
         return func(self, x, timestep, y, mask, x_mask, fps, height, width, t_idx, **kwargs)
@@ -402,7 +403,6 @@ class STDiT3(DiffusionModel):
     def forward(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0, **kwargs):
 
         dtype = self.x_embedder.proj.weight.dtype
-        x_shape0_b = x.size(0)
         x = x.to(dtype)
         timestep = timestep.to(dtype)
         y = y.to(dtype)
@@ -585,7 +585,7 @@ class STDiT3(DiffusionModel):
 
     def _forward_blocks(self, x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp, t_idx):
         # === if dsp parallel, split x across T ===
-        if self.enable_sequence_parallelism: 
+        if self.enable_sequence_parallelism:
             set_temporal_pad(t)
             set_spatial_pad(s)
             x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
@@ -619,7 +619,7 @@ class STDiT3(DiffusionModel):
             # infer [cache_end, num_blocks)
             x = self._forward_blocks_range(x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp,
                                            cache_end, num_blocks)
-            
+
         # === if dsp parallel, gather x across T ===
         if self.enable_sequence_parallelism:
             x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)

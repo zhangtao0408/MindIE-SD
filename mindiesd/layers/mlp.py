@@ -18,7 +18,6 @@ import collections.abc
 from itertools import repeat
 from functools import partial
 
-import torch
 import torch.nn as nn
 
 

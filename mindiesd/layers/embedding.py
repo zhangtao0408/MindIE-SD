@@ -25,7 +25,6 @@ import logging
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-import torch_npu
 
 from torch import nn, einsum, broadcast_tensors, Tensor
 
