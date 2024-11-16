@@ -93,7 +93,7 @@ def check_forward_params(func):
         for param_name, expected_type in param_types.items():
             param_value = locals()[param_name]
             if not isinstance(param_value, expected_type):
-                raise ParametersInvalid(f"{param_name} must be of type {expected_type}, but get type({param_value})")
+                raise ParametersInvalid(f"{param_name} must be of type {expected_type}, but get {type(param_value)}")
 
         if x.dim() != 5:
             raise ParametersInvalid(f"x must be a 5D tensor, but got {x.dim()}")
