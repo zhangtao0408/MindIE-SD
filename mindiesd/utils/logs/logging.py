@@ -21,7 +21,6 @@ from datetime import datetime, timedelta
 import re
 import logging
 from logging.handlers import BaseRotatingHandler
-import configparser
 import time
 
 from ..env import ENV
