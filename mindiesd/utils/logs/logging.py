@@ -374,7 +374,7 @@ class Logger(metaclass=Base):
             if len(msg) > MAX_LOG_STRING_LEN:
                 msg = msg[:MAX_LOG_STRING_LEN]
         else:
-            msg = f'log is None!'
+            msg = 'log is None!'
         self._func_wrapper(level)(msg, *args, **kwargs)
 
     def error(self, word, *args, **kwargs):

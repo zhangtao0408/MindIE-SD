@@ -46,9 +46,9 @@ MAX_PROMPT_LENGTH = 300 # the limits of open-sora1.2
 
 def check_call_input(output_type, prompts, seed):
     if not (isinstance(prompts, list) and all(isinstance(item, str) for item in prompts)):
-        raise ParametersInvalid(f"The input prompts type must be a list of strings.")
+        raise ParametersInvalid("The input prompts type must be a list of strings.")
     if not isinstance(seed, int):
-        raise ParametersInvalid(f"Input seed must be an instance of int")
+        raise ParametersInvalid("Input seed must be an instance of int")
     if len(prompts) != 1:
         raise ParametersInvalid(f"The length of prompts must be 1, but got {len(prompts)}.")
     if output_type not in target_output_type:
