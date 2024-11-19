@@ -137,7 +137,7 @@ class VideoAutoencoderKL(nn.Module):
         x = rearrange_unflatten_t(x, b=x_shape0_b)
         return x
 
-    def decode(self, x, **kwargs):
+    def decode(self, x):
         # x shape is : (B, C, T, H, W)
         x_shape0_b = x.shape[0]
         x = rearrange_flatten_t(x)
