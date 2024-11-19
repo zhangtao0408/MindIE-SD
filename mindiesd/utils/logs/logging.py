@@ -47,7 +47,7 @@ def check_owner_permission(file_path, max_mode) -> bool:
     file_owner = os.stat(file_path).st_uid
     cur_owner = get_uid()
     if file_owner != cur_owner:
-        logging.warning("File %s doesn't belong to current user.", file_path)
+        logging.warning("File doesn't belong to current user.")
         return False
 
     # check permission
@@ -56,7 +56,7 @@ def check_owner_permission(file_path, max_mode) -> bool:
     max_mode_bin = bin(max_mode)[2:].zfill(9) # transeform into 9-bit binary number
     for i in range(9): # 9 means 9-bit binary number, checking every bit
         if file_mode_bin[i] > max_mode_bin[i]: # 2 means the head of binary number '0b'
-            logging.warning("The permission of %s is higher than %s.", file_path, oct(max_mode))
+            logging.warning("The permission of file is higher than %s.", oct(max_mode))
             return False
 
     return True
@@ -70,7 +70,7 @@ def check_path(file_path, checking_conf=False):
     # check if the path is symbolic link
     trimmed_path = file_path.rstrip("/")
     if os.path.islink(trimmed_path):
-        logging.warning("File %s is a soft link.", file_path)
+        logging.warning("File path is a soft link.")
         return False
 
     if checking_conf:
