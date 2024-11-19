@@ -148,7 +148,6 @@ class STDiT3Config(ConfigMixin):
         self.pred_sigma = True
         self.model_max_length = 300
         self.qk_norm = True
-        self.enable_layernorm_kernel = False
         self.only_train_temporal = False
         self.freeze_y_embedder = False
         self.skip_y_embedder = False
@@ -213,7 +212,6 @@ class STDiT3Block(nn.Module):
             qk_norm=False,
             temporal=False,
             enable_flash_attn=False,
-            enable_layernorm_kernel=False,
             enable_sequence_parallelism=False,
     ):
         super().__init__()
@@ -368,7 +366,6 @@ class STDiT3(DiffusionModel):
 
         # computation related
         self.enable_flash_attn = config.enable_flash_attn
-        self.enable_layernorm_kernel = config.enable_layernorm_kernel
         self.enable_sequence_parallelism = config.enable_sequence_parallelism
 
         # input size related
@@ -400,7 +397,7 @@ class STDiT3(DiffusionModel):
         self._init_cache(config)
 
     @check_forward_params
-    def forward(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0, **kwargs):
+    def forward(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0):
 
         dtype = self.x_embedder.proj.weight.dtype
         x = x.to(dtype)
@@ -463,10 +460,9 @@ class STDiT3(DiffusionModel):
                     mlp_ratio=config.mlp_ratio,
                     qk_norm=config.qk_norm,
                     enable_flash_attn=config.enable_flash_attn,
-                    enable_layernorm_kernel=config.enable_layernorm_kernel,
                     enable_sequence_parallelism=config.enable_sequence_parallelism,
                 )
-                for i in range(config.depth)
+                for _ in range(config.depth)
             ]
         )
 
@@ -479,12 +475,11 @@ class STDiT3(DiffusionModel):
                     mlp_ratio=config.mlp_ratio,
                     qk_norm=config.qk_norm,
                     enable_flash_attn=config.enable_flash_attn,
-                    enable_layernorm_kernel=config.enable_layernorm_kernel,
                     enable_sequence_parallelism=config.enable_sequence_parallelism,
                     temporal=True,
                     rope=self.rope.rotate_queries_or_keys,
                 )
-                for i in range(config.depth)
+                for _ in range(config.depth)
             ]
         )
 
@@ -530,7 +525,7 @@ class STDiT3(DiffusionModel):
         x_shape2_t = x_shape2_t // self.patch_size[0]
         x_shape3_h = x_shape3_h // self.patch_size[1]
         x_shape4_w = x_shape4_w // self.patch_size[2]
-        return (x_shape2_t, x_shape3_h, x_shape4_w)
+        return x_shape2_t, x_shape3_h, x_shape4_w
 
     def _get_t_embed(self, x, timestep, fps, x_mask):
         x_shape0_b = x.size(0)
