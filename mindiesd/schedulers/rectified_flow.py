@@ -67,9 +67,9 @@ def validate_step(func):
             raise ParametersInvalid(f'noise must be a torch.Tensor, but got {type(noise)}')
         if not isinstance(guidance_scale, float):
             raise ParametersInvalid(f'guidance_scale must be a float, but got {type(guidance_scale)}')
-        # timestamps长度不能小于i+2
-        if len(timesteps) < i + 2:
-            raise ParametersInvalid(f'Length of timesteps:{len(timesteps)} must be greater than (i+2):{i + 2}')
+        # timestamps长度不能小于等于i
+        if len(timesteps) <= i:
+            raise ParametersInvalid(f'Length of timesteps:{len(timesteps)} must be greater than i:{i}')
         return func(self, pred, timesteps, i, noise, guidance_scale)
 
     return wrapper
