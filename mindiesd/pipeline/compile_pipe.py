@@ -20,7 +20,7 @@ import torch.nn as nn
 from ..utils import is_npu_available
 
 
-def compile_pipe(pipe):
+def compile_pipe(pipe, cfg=None):
     if is_npu_available():
         device = 'npu'
         if hasattr(pipe, "text_encoder") and isinstance(pipe.text_encoder, nn.Module):

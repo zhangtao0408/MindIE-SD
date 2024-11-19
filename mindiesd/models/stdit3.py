@@ -397,7 +397,7 @@ class STDiT3(DiffusionModel):
         self._init_cache(config)
 
     @check_forward_params
-    def forward(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0):
+    def forward(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0, **kwargs):
 
         dtype = self.x_embedder.proj.weight.dtype
         x = x.to(dtype)
