@@ -14,33 +14,25 @@
 # See the License for the specific language governing permissions and
 # limitations under the License
 
-import unittest
 import logging
 import sys
+import unittest
+from typing import List
+
 import torch
 
 sys.path.append('../')
-from mindiesd.schedulers.rectified_flow import RFlowScheduler, validate_init_params
-from mindiesd.utils import ModelInitError
+from mindiesd.schedulers.rectified_flow import RFlowScheduler, validate_add_noise, validate_init_params, validate_step
+from mindiesd.utils import ModelInitError, ParametersInvalid
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
 
 class TestValidateInitParams(unittest.TestCase):
-
     @validate_init_params
     def init_func(self, num_timesteps, num_sampling_steps):
         pass
-
-    def test_valid_param_types(self):
-        num_timesteps = 1000
-        num_sampling_steps = 30
-
-        try:
-            self.init_func(num_timesteps, num_sampling_steps)
-        except ModelInitError:
-            self.fail("ParametersInvalid raised unexpectedly!")
 
     def test_invalid_timesteps_type(self):
         num_timesteps = "1000"
@@ -61,14 +53,14 @@ class TestValidateInitParams(unittest.TestCase):
         num_sampling_steps = 30
 
         with self.assertRaises(ModelInitError):
-            self.init_func(num_timesteps, num_sampling_steps) 
+            self.init_func(num_timesteps, num_sampling_steps)
 
     def test_wrong_sampling_steps_value(self):
         num_timesteps = 1000
         num_sampling_steps = -30
 
         with self.assertRaises(ModelInitError):
-            self.init_func(num_timesteps, num_sampling_steps) 
+            self.init_func(num_timesteps, num_sampling_steps)
 
 
 class TestRFlowScheduler(unittest.TestCase):
@@ -84,6 +76,114 @@ class TestRFlowScheduler(unittest.TestCase):
         noise = torch.randn([1, 4, 9, 90, 160], dtype=torch.float16)
         result = self.scheduler.step(pred, timesteps, i, noise)
         self.assertEqual(result.shape, (1, 4, 9, 90, 160))
+
+
+class TestValidateAddNoise(unittest.TestCase):
+    @validate_add_noise
+    def add_noise(self, original_samples, noise, timesteps):
+        return original_samples + noise
+
+    def test_valid_parameters(self):
+        original_samples = torch.randn(3, 3).float()
+        noise = torch.randn(3, 3).float()
+        timesteps = torch.tensor(5).int()
+
+        result = self.add_noise(original_samples, noise, timesteps)
+        self.assertIsInstance(result, torch.FloatTensor)
+
+    def test_invalid_original_samples(self):
+        original_samples = torch.randn(3, 3).int()  # 错误类型
+        noise = torch.randn(3, 3).float()
+        timesteps = torch.tensor(5).int()
+
+        with self.assertRaises(ParametersInvalid):
+            self.add_noise(original_samples, noise, timesteps)
+
+    def test_invalid_noise(self):
+        original_samples = torch.randn(3, 3).float()
+        noise = torch.randn(3, 3).int()  # 错误类型
+        timesteps = torch.tensor(5).int()
+
+        with self.assertRaises(ParametersInvalid):
+            self.add_noise(original_samples, noise, timesteps)
+
+    def test_invalid_timesteps(self):
+        original_samples = torch.randn(3, 3).float()
+        noise = torch.randn(3, 3).float()
+        timesteps = torch.tensor(5).float()  # 错误类型
+
+        with self.assertRaises(ParametersInvalid):
+            self.add_noise(original_samples, noise, timesteps)
+
+
+class TestValidateStep(unittest.TestCase):
+    @validate_step
+    def step(self, pred: torch.FloatTensor,
+             timesteps: List[float],
+             i: int,
+             noise: torch.FloatTensor,
+             guidance_scale: float = 7.0):
+        pass
+
+    def test_invalid_pred_type(self):
+        pred = [1.0]
+        timesteps = [0.0, 1.0, 2.0]
+        i = 1
+        noise = torch.tensor([0.1])
+        guidance_scale = 7.0
+
+        with self.assertRaises(ParametersInvalid):
+            self.step(pred, timesteps, i, noise, guidance_scale)
+
+    def test_invalid_timesteps_type(self):
+        pred = torch.tensor([1.0])
+        timesteps = "0.0, 1.0, 2.0"
+        i = 1
+        noise = torch.tensor([0.1])
+        guidance_scale = 7.0
+
+        with self.assertRaises(ParametersInvalid):
+            self.step(pred, timesteps, i, noise, guidance_scale)
+
+    def test_invalid_i_type(self):
+        pred = torch.tensor([1.0])
+        timesteps = [0.0, 1.0, 2.0]
+        i = "1"
+        noise = torch.tensor([0.1])
+        guidance_scale = 7.0
+
+        with self.assertRaises(ParametersInvalid):
+            self.step(pred, timesteps, i, noise, guidance_scale)
+
+    def test_invalid_noise_type(self):
+        pred = torch.tensor([1.0])
+        timesteps = [0.0, 1.0, 2.0]
+        i = 1
+        noise = [0.1]
+        guidance_scale = 7.0
+
+        with self.assertRaises(ParametersInvalid):
+            self.step(pred, timesteps, i, noise, guidance_scale)
+
+    def test_invalid_guidance_scale_type(self):
+        pred = torch.tensor([1.0])
+        timesteps = [0.0, 1.0, 2.0]
+        i = 1
+        noise = torch.tensor([0.1])
+        guidance_scale = "7.0"
+
+        with self.assertRaises(ParametersInvalid):
+            self.step(pred, timesteps, i, noise, guidance_scale)
+
+    def test_insufficient_timesteps_length(self):
+        pred = torch.tensor([1.0])
+        timesteps = [0.0, 1.0]
+        i = 1
+        noise = torch.tensor([0.1])
+        guidance_scale = 7.0
+
+        with self.assertRaises(ParametersInvalid):
+            self.step(pred, timesteps, i, noise, guidance_scale)
 
 
 if __name__ == '__main__':

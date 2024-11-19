@@ -25,6 +25,7 @@ MAX_LINENUM_PER_FILE = 10 * 1024 * 1024
 SAFEOPEN_FILE_PERMISSION = 0o640
 CONFIG_FILE_PERMISSION = 0o640
 MODELDATA_FILE_PERMISSION = 0o640
+MODELDATA_DIR_PERMISSION = 0o750
 
 FLAG_OS_MAP = {
     'r': os.O_RDONLY, 'r+': os.O_RDWR,
@@ -120,7 +121,7 @@ def check_owner(path: str):
         raise ParametersInvalid(f"The path:{path} is not owned by current user or root")
     
 
-def check_maxpermission(file_path: str, permission_mode=0o640):
+def check_max_permission(file_path: str, permission_mode=0o640):
     # check permission
     file_mode = os.stat(file_path).st_mode & 0o777 # use 777 as mask to get 3-digit octal number
     # transeform file_mode into binary patten,remove the head '0b' string,expand to 9 bits
@@ -140,10 +141,10 @@ def check_file_safety(file_path: str, max_file_size=MAX_FILE_SIZE, is_check_file
     if is_check_file_size:
         check_file_size_lt(file_path, max_file_size)
     check_owner(file_path)
-    check_maxpermission(file_path, permission_mode)
+    check_max_permission(file_path, permission_mode)
 
 
-def check_dir_safety(dir_path: str, max_file_num=MAX_FILENUM_PER_DIR, is_check_file_num=True):
+def check_dir_safety(dir_path: str, max_file_num=MAX_FILENUM_PER_DIR, is_check_file_num=True, permission_mode=0o750):
     if not is_path_exists(dir_path):
         raise ParametersInvalid(f"The path:{dir_path} doesn't exist.")
     if not os.path.isdir(dir_path):
@@ -151,6 +152,7 @@ def check_dir_safety(dir_path: str, max_file_num=MAX_FILENUM_PER_DIR, is_check_f
     if is_check_file_num:
         check_file_num_lt(dir_path, max_file_num)
     check_owner(dir_path)
+    check_max_permission(dir_path, permission_mode)
 
 
 def check_file_num_lt(path: str, max_file_num=MAX_FILENUM_PER_DIR):
@@ -175,3 +177,16 @@ def safe_readlines(file_obj, max_line_num=MAX_LINENUM_PER_FILE):
     if len(lines) > max_line_num:
         raise ParametersInvalid(f"The file line num is {len(lines)}, which exceeds the limit {max_line_num}.")
     return lines
+
+
+# check every files under dir_path
+def check_file_under_dir(dir_path):
+    files = os.listdir(dir_path)
+    for file in files:
+        file_path = os.path.join(dir_path, file)
+
+        if os.path.isfile(file_path):
+            check_file_safety(file_path)
+        
+        if os.path.isdir(file_path):
+            continue

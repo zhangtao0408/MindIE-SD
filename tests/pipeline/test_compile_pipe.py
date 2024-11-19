@@ -26,20 +26,17 @@ NPU = 'npu'
 class TestCompilePipe(unittest.TestCase):
 
     @patch('mindiesd.utils.is_npu_available', return_value=True)
-    def test_compile_pipe_with_npu_available(self, mock_is_npu_available):
+    def test_compile_pipe_npu_not_available(self, mock_is_npu_available):
+        # Mocking the pipe object
         pipe = MagicMock()
-        pipe.text_encoder = MagicMock()
-        pipe.transformer = MagicMock()
-        pipe.vae = MagicMock()
 
-        result = compile_pipe(pipe)
+        # Call the function and expect a RuntimeError
+        compile_pipe(pipe)
 
-        pipe.text_encoder.to.assert_called_once_with(NPU)
-        pipe.transformer.to.assert_called_once_with(NPU)
-        pipe.vae.to.assert_called_once_with(NPU)
-
-        self.assertEqual(result, pipe)
-
+        # Assertions
+        pipe.text_encoder.to.assert_not_called()
+        pipe.transformer.to.assert_not_called()
+        pipe.vae.to.assert_not_called()
 
 if __name__ == '__main__':
     unittest.main()

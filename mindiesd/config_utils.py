@@ -30,7 +30,8 @@ class ConfigMixin:
         if cls.config_name is None:
             raise ParametersInvalid("Attr config_name is none.")
 
-        file_utils.check_path_is_none(model_path)
+        model_path = file_utils.standardize_path(model_path)
+        file_utils.check_dir_safety(model_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
         config_path = os.path.join(model_path, cls.config_name)
         config_dict = _load_json_dict(config_path)
 
