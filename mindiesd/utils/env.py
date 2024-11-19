@@ -25,6 +25,9 @@ VALID_CYCLE = ["daily", "weekly", "monthly", "yearly"]
 MAX_STRING_LENGTH = 256
 COMPONENT_NAME = "sd"
 ALL_COMPONENT_NAME = "*"
+MAX_FILE_SIZE = 500
+MAX_ROTATE_DAY = 180
+MAX_FILE_NUM = 64
 
 
 def parser_env_to_dict(mindie_log_level, valid_keys=None):
@@ -76,11 +79,9 @@ class EnvVar:
 
     rotate_cycle: str = "daily"
 
-    rotate_cycle_num: int = 7
+    rotate_cycle_num: int = 30
 
     rotate_max_file_size: int = 20 # MB
-
-    rotate_max_file_num_per_process: int = 1
 
     rotate_max_file_num: int = 10
 
@@ -88,7 +89,7 @@ class EnvVar:
         self._check()
 
         log_level = parser_env_to_dict(self.mindie_log_level, VALID_LOG_LEVELS)
-        if log_level.get(ALL_COMPONENT_NAME, "") == "null":
+        if log_level.get(ALL_COMPONENT_NAME, "") == "null" or log_level.get(COMPONENT_NAME, "") == "null":
             self.disable_log = True
             return
         self.component_log_level = log_level.get(COMPONENT_NAME,
@@ -139,6 +140,9 @@ class EnvVar:
         s_match = re.search(r'-s (\d+)', component_log_rotate) # match '-s 10'
         if s_match is not None:
             self.rotate_cycle_num = int(s_match.group(1)) # num defaults to daily
+            if self.rotate_cycle_num < 1 or self.rotate_cycle_num > MAX_ROTATE_DAY:
+                raise ValueError(f"The number of days for log rotation needs to be between [1, {MAX_ROTATE_DAY}], "
+                    f"but got {self.rotate_cycle_num}")
         
         s_match = re.search(r'-s ([a-z]+)', component_log_rotate) # match '-s daily'
         if s_match is not None and s_match.group(1) in VALID_CYCLE:
@@ -148,14 +152,16 @@ class EnvVar:
         fs_match = re.search(r'-fs (\d+)', component_log_rotate) # match '-fs 1000'
         if fs_match is not None:
             self.rotate_max_file_size = int(fs_match.group(1))
-        
-        r_match = re.search(r'-r (\d+)', component_log_rotate) # match '-r 1000'
-        if r_match is not None:
-            self.rotate_max_file_num_per_process = int(r_match.group(1))
+            if self.rotate_max_file_size < 1 or self.rotate_max_file_size > MAX_FILE_SIZE:
+                raise ValueError(f"The log rotation file size needs to be between [1, {MAX_FILE_SIZE}]MB, "
+                    f"but got {self.rotate_max_file_size}MB")
         
         fc_match = re.search(r'-fc (\d+)', component_log_rotate) # match '-fc 1000'
         if fc_match is not None:
             self.rotate_max_file_num = int(fc_match.group(1))
+            if self.rotate_max_file_num < 1 or self.rotate_max_file_num > MAX_FILE_NUM:
+               raise ValueError(f"The log rotation file number needs to be between [1, {MAX_FILE_NUM}], "
+                    f"but got {self.rotate_max_file_num}") 
 
 
 ENV = EnvVar()
