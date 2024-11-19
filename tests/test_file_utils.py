@@ -29,6 +29,7 @@ TEST_PATH_INVALID = './test_file/invalid'
 TEST_PATH_FILE_SIZE = "./test_file/large_file.txt"
 TEST_PATH_FILENUM_PER_DIR = "./test_file/large_dir"
 TEST_PATH_FILE_PERMISSION = "./test_file/permission_file.txt"
+TEST_PATH_UNDER_DIR = "./test_file/test_under_dir_file"
 
 
 logger = logging.getLogger()
@@ -62,7 +63,7 @@ class TestFileUtils(unittest.TestCase):
     def setUp(self):
         if not os.path.exists(TEST_PATH):
             os.makedirs(TEST_PATH)
-        
+        os.chmod(TEST_PATH, stat.S_IRWXU | stat.S_IRGRP | stat.S_IXGRP)
         self.path_test_none = None
 
         self.path_test_path_length = TEST_PATH
@@ -83,6 +84,11 @@ class TestFileUtils(unittest.TestCase):
 
         self.path_test_file_permission = TEST_PATH_FILE_PERMISSION
         create_file(self.path_test_file_permission, size=1)
+
+        self.path_test_under_dir = TEST_PATH_UNDER_DIR
+        create_dir(self.path_test_under_dir, size=0)
+        self.path_test_under_dir_file = os.path.join(self.path_test_under_dir, "test.txt")
+        create_file(self.path_test_under_dir_file, size=1)
 
     def test_standardize_path(self):
         error_nums = 0
@@ -153,14 +159,14 @@ class TestFileUtils(unittest.TestCase):
             flag = False
         self.assertTrue(flag)
 
-    def test_check_maxpermission(self):
+    def test_check_max_permission(self):
         # when file permission is 0o777, larger than MAX_PERMISSION
         os.chmod(self.path_test_file_permission, 0o777)
 
         # then check the file permission
         pass_flag = False
         try:
-            file_utils.check_maxpermission(self.path_test_file_permission, file_utils.CONFIG_FILE_PERMISSION)
+            file_utils.check_max_permission(self.path_test_file_permission, file_utils.CONFIG_FILE_PERMISSION)
         except Exception as e:
             logger.error(e)
             pass_flag = True
@@ -173,13 +179,39 @@ class TestFileUtils(unittest.TestCase):
         #then check the file permssion
         pass_flag = True
         try:
-            file_utils.check_maxpermission(self.path_test_file_permission, file_utils.CONFIG_FILE_PERMISSION)
+            file_utils.check_max_permission(self.path_test_file_permission, file_utils.CONFIG_FILE_PERMISSION)
         except Exception as e:
             logger.error(e)
             pass_flag = False
         
         self.assertTrue(pass_flag)
 
+    def test_check_file_under_dir(self):
+        # when the files under dir do not meeet the check requirements
+        os.chmod(self.path_test_under_dir_file, 0o777)
+
+        pass_flag = False
+        
+        try:
+            file_utils.check_file_under_dir(self.path_test_under_dir)
+        except Exception as e:
+            logger.error(e)
+            pass_flag = True
+
+        self.assertTrue(pass_flag)
+
+        # when the files under dir meeet the check requirements
+        os.chmod(self.path_test_under_dir_file, 0o440)
+
+        pass_flag = True
+        
+        try:
+            file_utils.check_file_under_dir(self.path_test_under_dir)
+        except Exception as e:
+            logger.error(e)
+            pass_flag = False
+
+        self.assertTrue(pass_flag)
 
 if __name__ == '__main__':
     unittest.main()

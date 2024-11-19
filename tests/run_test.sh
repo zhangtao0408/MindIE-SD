@@ -14,11 +14,15 @@
 # limitations under the License.
 set -e
 
+# 修改test_models以及configs文件夹及子文件夹权限
+chmod -R 750 ./test_models/
+chmod -R 750 ./configs/ 
+
 # 设置config文件权限
-ConfigPathArray=$(find . -name "*.json")
-for ConfigPath in ${ConfigPathArray[@]}
+config_path_array=$(find . -name "*.json")
+for config_path in ${config_path_array[@]}
 do
-    chmod 640 $ConfigPath
+    chmod 640 $config_path
 done
 
 # 下载open-sora代码作为精度验证基线

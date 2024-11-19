@@ -87,11 +87,11 @@ class OpenSoraPipeline(ConfigMixin):
 
                 sub_folder = os.path.join(model_path, key)
                 sub_folder = file_utils.standardize_path(sub_folder)
-                file_utils.check_dir_safety(sub_folder)
+                file_utils.check_dir_safety(sub_folder, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
 
                 from_pretrained = kwargs.pop(FROM_PRETRAINED, sub_folder)
                 from_pretrained = file_utils.standardize_path(from_pretrained)
-                file_utils.check_dir_safety(from_pretrained)
+                file_utils.check_dir_safety(from_pretrained, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
 
                 if key == TRANSFORMER:
                     _check(pipe_init_dict)
@@ -132,6 +132,7 @@ def _check(pipe_init_dict):
 
 
 def init_text_encoder(class_obj, sub_folder, from_pretrained, set_patch_parallel, kwargs):
+    file_utils.check_file_under_dir(sub_folder)
     return class_obj.from_pretrained(sub_folder, local_files_only=True)
 
 
@@ -149,4 +150,5 @@ def init_vae(class_obj, sub_folder, from_pretrained, set_patch_parallel, kwargs)
 
 
 def init_default(class_obj, sub_folder, from_pretrained, set_patch_parallel, kwargs):
+    file_utils.check_file_under_dir(sub_folder)
     return class_obj.from_pretrained(sub_folder, local_files_only=True, **kwargs)
