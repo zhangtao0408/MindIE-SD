@@ -177,8 +177,8 @@ class TestValidateStep(unittest.TestCase):
 
     def test_insufficient_timesteps_length(self):
         pred = torch.tensor([1.0])
-        timesteps = [0.0, 1.0]
-        i = 1
+        timesteps = [0.0, 1.0, 2.0]
+        i = 3
         noise = torch.tensor([0.1])
         guidance_scale = 7.0
 

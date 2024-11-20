@@ -18,6 +18,8 @@ import functools
 import numpy as np
 import torch
 import torch.nn as nn
+from einops import rearrange
+
 from mindiesd.config_utils import ConfigMixin
 from mindiesd.layers.activation import approx_gelu
 from mindiesd.layers.attention import Attention, MultiHeadCrossAttention
@@ -25,7 +27,6 @@ from mindiesd.layers.embedding import CaptionEmbedder, PatchEmbed3D, PositionEmb
     TimestepEmbedder, RotaryEmbedding
 from mindiesd.layers.mlp import Mlp
 from mindiesd.layers.norm import AdaLayerNorm
-from mindiesd.layers.utils import rearrange
 from mindiesd.models.comm import (
     all_to_all_with_pad,
     get_spatial_pad,
@@ -178,10 +179,10 @@ class T2IFinalLayer(nn.Module):
 
     def t_mask_select(self, x_mask, x, masked_x, t, s):
         # x: [B, (T, S), C], mased_x: [B, (T, S), C], x_mask: [B, T]
-        x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
-        masked_x = rearrange(masked_x, "B (T S) C -> B T S C", t=t, s=s)
+        x = rearrange(x, "b (t s) c -> b t s c", t=t, s=s)
+        masked_x = rearrange(masked_x, "b (t s) c -> b t s c", t=t, s=s)
         x = torch.where(x_mask[:, :, None, None], x, masked_x)
-        x = rearrange(x, "B T S C -> B (T S) C")
+        x = rearrange(x, "b t s c -> b (t s) c")
         return x
 
     def forward(self, x, t, x_mask=None, t0=None, t_s=(None, None)):
@@ -242,10 +243,10 @@ class STDiT3Block(nn.Module):
 
     def t_mask_select(self, x_mask, x, masked_x, t, s):
         # x: [B, (T, S), C], mased_x: [B, (T, S), C], x_mask: [B, T]
-        x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
-        masked_x = rearrange(masked_x, "B (T S) C -> B T S C", t=t, s=s)
+        x = rearrange(x, "b (t s) c -> b t s c", t=t, s=s)
+        masked_x = rearrange(masked_x, "b (t s) c -> b t s c", t=t, s=s)
         x = torch.where(x_mask[:, :, None, None], x, masked_x)
-        x = rearrange(x, "B T S C -> B (T S) C")
+        x = rearrange(x, "b t s c -> b (t s) c")
         return x
 
     def forward(
@@ -274,18 +275,18 @@ class STDiT3Block(nn.Module):
             if self.enable_sequence_parallelism:
                 x_m, number_pixel_patches, number_frames = self.dynamic_switch(
                     x_m, number_pixel_patches, number_frames, temporal_to_spatial=True)
-            x_m = rearrange(x_m, "B (T S) C -> (B S) T C", t=number_frames, s=number_pixel_patches)
+            x_m = rearrange(x_m, "b (t s) c -> (b s) t c", t=number_frames, s=number_pixel_patches)
             x_m = self.attn(x_m)
-            x_m = rearrange(x_m, "(B S) T C -> B (T S) C", t=number_frames, s=number_pixel_patches)
+            x_m = rearrange(x_m, "(b s) t c -> b (t s) c", t=number_frames, s=number_pixel_patches)
             # because x_mask split on the dim 1 
             if self.enable_sequence_parallelism:
                 x_m, number_pixel_patches, number_frames = self.dynamic_switch(
                     x_m, number_pixel_patches, number_frames, temporal_to_spatial=False)
 
         else:
-            x_m = rearrange(x_m, "B (T S) C -> (B T) S C", t=number_frames, s=number_pixel_patches)
+            x_m = rearrange(x_m, "b (t s) c -> (b t) s c", t=number_frames, s=number_pixel_patches)
             x_m = self.attn(x_m)
-            x_m = rearrange(x_m, "(B T) S C -> B (T S) C", t=number_frames, s=number_pixel_patches)
+            x_m = rearrange(x_m, "(b t) s c -> b (t s) c", t=number_frames, s=number_pixel_patches)
 
         # modulate attention
         x_m_s = gate_msa * x_m
@@ -329,7 +330,7 @@ class STDiT3Block(nn.Module):
             scatter_pad = get_temporal_pad()
             gather_pad = get_spatial_pad()
 
-        x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
+        x = rearrange(x, "b (t s) c -> b t s c", t=t, s=s)
 
         x = all_to_all_with_pad(
             x,
@@ -342,7 +343,7 @@ class STDiT3Block(nn.Module):
 
         new_s, new_t = x.shape[2], x.shape[1]
 
-        x = rearrange(x, "B T S C -> B (T S) C", t=new_t, s=new_s)
+        x = rearrange(x, "b t s c -> b (t s) c", t=new_t, s=new_s)
         return x, new_s, new_t
 
 
@@ -423,7 +424,7 @@ class STDiT3(DiffusionModel):
         # === get x embed ===
         x = self._get_x_embed(x, pos_emb, x_shape0_t, s_hw)
 
-        x = rearrange(x, "B T S C -> B (T S) C", t=x_shape0_t, s=s_hw)
+        x = rearrange(x, "b t s c -> b (t s) c", t=x_shape0_t, s=s_hw)
 
         x = self._forward_blocks(x, y, x_mask, x_shape0_t, s_hw, y_lens, t_mlp, t0_mlp, t_idx)
 
@@ -543,7 +544,7 @@ class STDiT3(DiffusionModel):
 
     def _get_x_embed(self, x, pos_emb, t, s):
         x = self.x_embedder(x)  # [B, N, C]
-        x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
+        x = rearrange(x, "b (t s) c -> b t s c", t=t, s=s)
         x = x + pos_emb
         return x
 
@@ -583,12 +584,12 @@ class STDiT3(DiffusionModel):
         if self.enable_sequence_parallelism:
             set_temporal_pad(t)
             set_spatial_pad(s)
-            x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
+            x = rearrange(x, "b (t s) c -> b t s c", t=t, s=s)
             x = split_sequence(
                 x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
             )
             t = x.shape[1]
-            x = rearrange(x, "B T S C -> B (T S) C", t=t, s=s)
+            x = rearrange(x, "b t s c -> b (t s) c", t=t, s=s)
             if x_mask is not None:
                 x_mask = split_sequence(
                     x_mask, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
@@ -617,12 +618,12 @@ class STDiT3(DiffusionModel):
 
         # === if dsp parallel, gather x across T ===
         if self.enable_sequence_parallelism:
-            x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
+            x = rearrange(x, "b (t s) c -> b t s c", t=t, s=s)
             x = gather_sequence(
                 x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
             )
             t, s = x.shape[1], x.shape[2]
-            x = rearrange(x, "B T S C -> B (T S) C", t=t, s=s)
+            x = rearrange(x, "b t s c -> b (t s) c", t=t, s=s)
 
         return x
 
