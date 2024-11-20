@@ -465,7 +465,7 @@ class VAETemporal(nn.Module):
         return recon_video, posterior, z
 
 
-def vae_temporal_sd(from_pretrained=None, **kwargs):
+def vae_temporal_sd(**kwargs):
     model = VAETemporal(
         in_out_channels=4,
         latent_embed_dim=4,
