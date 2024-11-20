@@ -40,7 +40,8 @@ class DiffusionModel(nn.Module):
         dtype = kwargs.pop('dtype', None) # get dtype from kwargs
 
         # 1. check model_path and weights_path
-        file_utils.check_path_is_none(model_path)
+        model_path = file_utils.standardize_path(model_path)
+        file_utils.check_dir_safety(model_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
 
         if not issubclass(cls.config_class, ConfigMixin):
             raise ValueError("config_class is not subclass of ConfigMixin.")

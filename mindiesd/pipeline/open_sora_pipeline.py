@@ -188,10 +188,6 @@ class OpenSoraPipeline12(OpenSoraPipeline):
         x = x.mul(255).add_(0.5).clamp_(0, 255).permute(1, 2, 3, 0).to("cpu", torch.uint8)
         return x
 
-    def _find_tensor_attributes(self, module: torch.nn.Module) -> List[Tuple[str, Tensor]]:
-        tuples = [(k, v) for k, v in module.__dict__.items() if torch.is_tensor(v)]
-        return tuples
-
     def _retrieve_timesteps(self, z, additional_args=None, ):
         # prepare timesteps
         timesteps = [(1.0 - i / self.scheduler.num_sampling_steps) * self.scheduler.num_timesteps

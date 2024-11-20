@@ -45,7 +45,6 @@ class Depatchify(nn.Module):
         self.world_size = dist.get_world_size()
 
     def forward(self, patch_hidden_state, dim, is_overlap):
-        patch_shape = list(patch_hidden_state.shape)
         if is_overlap:
             overlap = self.rank % 2
             start_idx = overlap

@@ -92,11 +92,13 @@ class VideoAutoencoderKL(nn.Module):
         super().__init__()
 
         from_pretrained = file_utils.standardize_path(from_pretrained)
-        file_utils.check_dir_safety(from_pretrained)
+        file_utils.check_dir_safety(from_pretrained, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
 
         path_check = os.path.join(from_pretrained, subfolder)
         path_check = file_utils.standardize_path(path_check)
-        file_utils.check_dir_safety(path_check)
+        file_utils.check_dir_safety(path_check, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
+
+        file_utils.check_file_under_dir(path_check)
 
         self.module = AutoencoderKL.from_pretrained(
             from_pretrained,
@@ -151,45 +153,6 @@ class VideoAutoencoderKL(nn.Module):
                 x_bs = self.module.decode(x_bs / 0.18215).sample
                 x_out.append(x_bs)
             x = torch.cat(x_out, dim=0)
-        x = rearrange_unflatten_t(x, b=x_shape0_b)
-        return x
-
-    def get_latent_size(self, input_size):
-        latent_size = []
-        for i in range(3):
-            if input_size[i] % self.patch_size[i] != 0:
-                raise ModelInitError(f"Input size:{input_size} must be divisible by patch size:{self.patch_size}.")
-
-            latent_size.append(input_size[i] // self.patch_size[i] if input_size[i] is not None else None)
-        return latent_size
-
-
-class VideoAutoencoderKLTemporalDecoder(nn.Module):
-    def __init__(self, from_pretrained=None, cache_dir=None):
-        super().__init__()
-        from_pretrained = file_utils.standardize_path(from_pretrained)
-        file_utils.check_dir_safety(from_pretrained)
-        self.module = AutoencoderKLTemporalDecoder.from_pretrained(
-            from_pretrained, cache_dir=cache_dir, local_files_only=True
-        )
-        self.out_channels = self.module.config.latent_channels
-        self.patch_size = (1, 8, 8)
-
-    @property
-    def dtype(self):
-        return next(self.parameters()).dtype
-
-    @property
-    def device(self):
-        return next(self.parameters()).device
-
-    def encode(self, x):
-        raise NotImplementedError
-
-    def decode(self, x, **kwargs):
-        x_shape0_b, _, x_shape2_t = x.shape[:3]
-        x = rearrange_flatten_t(x)
-        x = self.module.decode(x / 0.18215, num_frames=x_shape2_t).sample
         x = rearrange_unflatten_t(x, b=x_shape0_b)
         return x
 
