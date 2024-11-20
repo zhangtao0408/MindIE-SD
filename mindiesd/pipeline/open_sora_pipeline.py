@@ -163,7 +163,8 @@ class OpenSoraPipeline12(OpenSoraPipeline):
             "vae": VideoAutoencoder,
             "scheduler": RFlowScheduler
         }
-
+        if self.dtype not in (torch.float16, torch.bfloat16):
+            raise ParametersInvalid(f"The parameter dtype be torch.float16 or torch.bfloat16")
         for attr, expected_type in type_checks.items():
             if not isinstance(getattr(self, attr), expected_type):
                 raise ModelInitError(f"{attr} must be an instance of {expected_type.name}")

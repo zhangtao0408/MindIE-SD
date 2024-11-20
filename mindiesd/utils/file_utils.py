@@ -19,7 +19,7 @@ from functools import reduce
 from .exception import ParametersInvalid
 
 MAX_PATH_LENGTH = 4096
-MAX_FILE_SIZE = 5 * 1024 * 1024 * 1024
+MAX_FILE_SIZE = 10 * 1024 * 1024 * 1024
 MAX_FILENUM_PER_DIR = 1024
 MAX_LINENUM_PER_FILE = 10 * 1024 * 1024
 SAFEOPEN_FILE_PERMISSION = 0o640
