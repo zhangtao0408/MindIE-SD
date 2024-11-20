@@ -160,7 +160,7 @@ class EnvVar:
         if fc_match is not None:
             self.rotate_max_file_num = int(fc_match.group(1))
             if self.rotate_max_file_num < 1 or self.rotate_max_file_num > MAX_FILE_NUM:
-               raise ValueError(f"The log rotation file number needs to be between [1, {MAX_FILE_NUM}], "
+                raise ValueError(f"The log rotation file number needs to be between [1, {MAX_FILE_NUM}], "
                     f"but got {self.rotate_max_file_num}") 
 
 
