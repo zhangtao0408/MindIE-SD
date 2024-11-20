@@ -41,7 +41,7 @@ target_num_frames = [32, 128]
 target_fps = [8]
 target_output_type = ["latent", "thwc"]
 target_dtype = [torch.bfloat16, torch.float16]
-MAX_PROMPT_LENGTH = 300 # the limits of open-sora1.2
+MAX_PROMPT_LENGTH = 500 # the limits of open-sora1.2
 
 
 def check_call_input(output_type, prompts, seed):
