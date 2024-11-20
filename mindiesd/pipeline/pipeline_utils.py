@@ -133,7 +133,7 @@ def _check(pipe_init_dict):
 
 def init_text_encoder(class_obj, sub_folder, from_pretrained, set_patch_parallel, **kwargs):
     file_utils.check_file_under_dir(sub_folder)
-    return class_obj.from_pretrained(sub_folder, local_files_only=True)
+    return class_obj.from_pretrained(sub_folder, local_files_only=True).to(kwargs.get(DTYPE))
 
 
 def init_scheduler(class_obj, sub_folder, from_pretrained, set_patch_parallel, **kwargs):
