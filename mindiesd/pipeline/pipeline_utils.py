@@ -61,7 +61,8 @@ class OpenSoraPipeline(ConfigMixin):
         enable_sequence_parallelism = kwargs.pop(ENABLE_SEQUENCE_PARALLELISM,
                                                  ENABLE_SEQUENCE_PARALLELISM_DEFAULT_VALUE)
         set_patch_parallel = kwargs.pop(SET_PATCH_PARALLEL, False)
-        dtype = kwargs.pop("dtype", torch.bfloat16)
+        kwargs[DTYPE] = kwargs.pop("dtype", torch.bfloat16)
+        dtype = kwargs.get("dtype")
         file_utils.check_path_is_none(model_path)
         init_dict, _ = cls.load_config(model_path, **kwargs)
 
@@ -100,16 +101,16 @@ class OpenSoraPipeline(ConfigMixin):
                     caption_channels = pipe_init_dict.get(TEXT_ENCODER).config.d_model
                     pipe_init_dict[key] = class_obj.from_pretrained(sub_folder, input_size=latent_size,
                         in_channels=in_channels, caption_channels=caption_channels,
-                        enable_sequence_parallelism=enable_sequence_parallelism, dtype=dtype, **kwargs)
+                        enable_sequence_parallelism=enable_sequence_parallelism, **kwargs)
                 else:
                     initializer = _get_initializers().get(key, init_default)
                     pipe_init_dict[key] = initializer(class_obj, sub_folder, from_pretrained,
-                                                      set_patch_parallel, dtype=dtype, **kwargs)
+                                                      set_patch_parallel, **kwargs)
 
-            pipe_init_dict[NUM_FRAMES] = num_frames
-            pipe_init_dict[IMAGE_SIZE] = image_size
-            pipe_init_dict[FPS] = fps
-            pipe_init_dict[DTYPE] = dtype
+        pipe_init_dict[NUM_FRAMES] = num_frames
+        pipe_init_dict[IMAGE_SIZE] = image_size
+        pipe_init_dict[FPS] = fps
+        pipe_init_dict[DTYPE] = dtype
 
         return cls(**pipe_init_dict)
 
@@ -148,5 +149,5 @@ def init_vae(class_obj, sub_folder, from_pretrained, set_patch_parallel, **kwarg
     return vae
 
 
-def init_default(class_obj, sub_folder, from_pretrained, set_patch_parallel, kwargs):
+def init_default(class_obj, sub_folder, from_pretrained, set_patch_parallel, **kwargs):
     return class_obj.from_pretrained(sub_folder, local_files_only=True, **kwargs)
