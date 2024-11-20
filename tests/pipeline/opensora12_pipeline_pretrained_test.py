@@ -23,6 +23,7 @@ from transformers import T5EncoderModel, AutoTokenizer
 from mindiesd import OpenSoraPipeline12, VideoAutoencoder, RFlowScheduler, STDiT3, OpenSoraPipeline
 from mindiesd.utils import ParametersInvalid
 
+
 def parse_arguments():
     parser = argparse.ArgumentParser()
     parser.add_argument(
