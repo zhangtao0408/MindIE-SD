@@ -277,23 +277,13 @@ class MindIELogFileHandler(BaseRotatingHandler):
         return open_func
 
 
-class Base(type):
-    _instances = {}
-
-    def __call__(cls, *args, **kwargs):
-        if cls not in cls._instances:
-            cls._instances[cls] = super(Base,
-                                        cls).__call__(*args, **kwargs)
-        return cls._instances[cls]
-
-
 def str_to_loglevel(level_str):
     match level_str.upper():
         case "DEBUG":
             return logging.DEBUG
         case "INFO":
             return logging.INFO
-        case "WARNING":
+        case "WARN":
             return logging.WARNING
         case "ERROR":
             return logging.ERROR
@@ -303,102 +293,83 @@ def str_to_loglevel(level_str):
             raise ValueError(f"Unknown log level: {level_str}")
 
 
-class Logger(metaclass=Base):
-    def __init__(self):
-        self._logger = logging.getLogger('mindie-sd')
-        log_level = str_to_loglevel(ENV.component_log_level)
-        self._logger.setLevel(log_level)
+class LoggerFormatter(logging.Formatter):
+    def formatTime(self, record, datefmt=None):
+        dt = datetime.fromtimestamp(record.created).astimezone()
+        formatted_time = dt.strftime('%Y-%m-%d %H:%M:%S.%f')[:-3] + " " + dt.strftime('%z %Z')
+        return f"{formatted_time[:23]}{formatted_time[24:27]}:{formatted_time[27:]}" # change 0800 to 08:00
 
-        if ENV.disable_log:
-            self._logger.disabled=True
-            return
-        if ENV.component_log_verbose in POSITIVE_BOOLEAN:
-            # time pid tid 
-            formatter = logging.Formatter(
-                '%(asctime)s.%(msecs)03d [%(process)d] [%(thread)d] [MindIE-SD] ' \
-                '[%(levelname)s] %(filename)s:%(lineno)d: %(message)s',
-                datefmt='%Y-%m-%d %H:%M:%S'
-            )
-        else:
-            formatter = logging.Formatter('%(asctime)s.%(msecs)03d: %(message)s', datefmt='%Y-%m-%d %H:%M:%S')
+    def format(self, record):
+        original = logging.Formatter.format(self, record)
+        return self._filter(original)
 
-        if ENV.component_log_stdout in POSITIVE_BOOLEAN:
-            print_handler = logging.StreamHandler(stream=sys.stdout)
-            print_handler.setFormatter(formatter)
-            print_handler.setLevel(log_level)
-            self._logger.addHandler(print_handler)
-        
-        # check and standarlize the path
-        log_base_path = ENV.mindie_log_path
-        log_base_path = os.path.expanduser(log_base_path) # expand '~'
-        # relative path
-        if not log_base_path.startswith("/"):
-            log_base_path = os.path.join(MINDIE_DEFAULTS_LOG_PATH, log_base_path)
-            log_base_path = os.path.expanduser(log_base_path) # expand '~'
-        
-        real_log_path = ""
-        if check_path(log_base_path):
-            real_log_path = os.path.realpath(log_base_path)
-        if real_log_path:
-            if not os.path.exists(real_log_path):
-                os.makedirs(real_log_path)
-            os.chmod(real_log_path, PATH_OWNER_SHIP)
-            debug_log_path = os.path.join(real_log_path, "debug")
-            if not os.path.exists(debug_log_path):
-                os.mkdir(debug_log_path)
-            os.chmod(debug_log_path, PATH_OWNER_SHIP)
-            file_handler = MindIELogFileHandler(debug_log_path,
-                                                max_file_num=ENV.rotate_max_file_num,
-                                                max_file_size=ENV.rotate_max_file_size*MB,
-                                                rotate_cycle_num=ENV.rotate_cycle_num,
-                                                rotate_cycle=ENV.rotate_cycle)
-            file_handler.setFormatter(formatter)
-            file_handler.setLevel(log_level)
-            self._logger.addHandler(file_handler)
-        else:
-            logging.warning("Log file path is invalid or not exist, will not save log to log file!")
-        self._logger.propagate = False
-        self._cur_pid = str(get_pid())
-
-    def send_word(self, level, msg, *args, **kwargs):
-        if msg is not None:
+    def _filter(self, message):
+        if message is not None:
+            if len(message) > MAX_LOG_STRING_LEN:
+                message = message[:MAX_LOG_STRING_LEN]
             invalid_chars = {
                 '\f', '\r', '\b', '\t', '\v', '\n',
                 '\u000A', '\u000D', '\u000C', '\u000B',
                 '\u0008', '\u007F', '\u0009'
             }
             for char in invalid_chars:
-                msg = msg.replace(char, "")
-            msg = re.sub(R"[ ]+", " ", msg)
-            if len(msg) > MAX_LOG_STRING_LEN:
-                msg = msg[:MAX_LOG_STRING_LEN]
+                message = message.replace(char, "")
+            message = re.sub(R"[ ]+", " ", message) 
         else:
-            msg = 'log is None!'
-        self._func_wrapper(level)(msg, *args, **kwargs)
-
-    def error(self, word, *args, **kwargs):
-        self.send_word("[ERROR]", word, *args, **kwargs)
-
-    def warning(self, word, *args, **kwargs):
-        self.send_word("[WARNING]", word, *args, **kwargs)
-
-    def info(self, word, *args, **kwargs):
-        self.send_word("[INFO]", word, *args, **kwargs)
-
-    def debug(self, word, *args, **kwargs):
-        self.send_word("[DEBUG]", word, *args, **kwargs)
-
-    def _func_wrapper(self, level):
-        if level == "[ERROR]":
-            return self._logger.error
-        elif level == '[WARNING]':
-            return self._logger.warning
-        elif level == "[INFO]":
-            return self._logger.info
-        elif level == "[DEBUG]":
-            return self._logger.debug
-        else:
-            raise AttributeError(f'No such severity: {level}')
+            message = f'log is None!'
+        return message
 
 
-logger = Logger()
+def init_logger():
+    global logger
+    log_level = str_to_loglevel(ENV.component_log_level)
+    logger.setLevel(log_level)
+    if ENV.disable_log:
+        logger.disabled=True
+        return logger
+    
+    # time pid tid 
+    formatter = LoggerFormatter(
+        '%(asctime)s [%(process)d] [%(thread)d] [MindIE-SD] [%(levelname)s] %(filename)s:%(lineno)d: %(message)s'
+    )
+
+    if ENV.component_log_stdout in POSITIVE_BOOLEAN:
+        print_handler = logging.StreamHandler(stream=sys.stdout)
+        print_handler.setFormatter(formatter)
+        print_handler.setLevel(log_level)
+        logger.addHandler(print_handler)
+    
+    # check and standarlize the path
+    log_base_path = ENV.mindie_log_path
+    log_base_path = os.path.expanduser(log_base_path) # expand '~'
+    # relative path
+    if not log_base_path.startswith("/"):
+        log_base_path = os.path.join(MINDIE_DEFAULTS_LOG_PATH, log_base_path)
+        log_base_path = os.path.expanduser(log_base_path) # expand '~'
+    
+    real_log_path = ""
+    if check_path(log_base_path):
+        real_log_path = os.path.realpath(log_base_path)
+    if real_log_path:
+        if not os.path.exists(real_log_path):
+            os.makedirs(real_log_path)
+        os.chmod(real_log_path, PATH_OWNER_SHIP)
+        debug_log_path = os.path.join(real_log_path, "debug")
+        if not os.path.exists(debug_log_path):
+            os.mkdir(debug_log_path)
+        os.chmod(debug_log_path, PATH_OWNER_SHIP)
+        file_handler = MindIELogFileHandler(debug_log_path,
+                                            max_file_num=ENV.rotate_max_file_num,
+                                            max_file_size=ENV.rotate_max_file_size*MB,
+                                            rotate_cycle_num=ENV.rotate_cycle_num,
+                                            rotate_cycle=ENV.rotate_cycle)
+        file_handler.setFormatter(formatter)
+        file_handler.setLevel(log_level)
+        logger.addHandler(file_handler)
+    else:
+        logging.warning("Log file path is invalid or not exist, will not save log to log file!")
+    logger.propagate = False
+
+
+logger = logging.getLogger('mindie-sd')
+init_logger()
