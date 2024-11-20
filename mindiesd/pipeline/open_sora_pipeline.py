@@ -41,7 +41,7 @@ target_num_frames = [32, 128]
 target_fps = [8]
 target_output_type = ["latent", "thwc"]
 target_dtype = [torch.bfloat16, torch.float16]
-MAX_PROMPT_LENGTH = 300 # the limits of open-sora1.2
+MAX_PROMPT_LENGTH = 1024 # the limits of open-sora1.2
 
 
 def check_call_input(output_type, prompts, seed):
@@ -163,7 +163,8 @@ class OpenSoraPipeline12(OpenSoraPipeline):
             "vae": VideoAutoencoder,
             "scheduler": RFlowScheduler
         }
-
+        if self.dtype not in (torch.float16, torch.bfloat16):
+            raise ParametersInvalid(f"The parameter dtype be torch.float16 or torch.bfloat16")
         for attr, expected_type in type_checks.items():
             if not isinstance(getattr(self, attr), expected_type):
                 raise ModelInitError(f"{attr} must be an instance of {expected_type.name}")

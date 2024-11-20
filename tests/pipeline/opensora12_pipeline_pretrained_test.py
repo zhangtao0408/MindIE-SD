@@ -21,6 +21,7 @@ import os
 import torch
 from transformers import T5EncoderModel, AutoTokenizer
 from mindiesd import OpenSoraPipeline12, VideoAutoencoder, RFlowScheduler, STDiT3, OpenSoraPipeline
+from mindiesd.utils import ParametersInvalid
 
 
 def parse_arguments():
@@ -56,7 +57,7 @@ class TestOpenSoraPipelineFromPretrained(unittest.TestCase):
         self.assertIsInstance(pipeline.scheduler, RFlowScheduler)
 
     def test_invalid_model_path(self):
-        with self.assertRaises(ValueError):
+        with self.assertRaises(ParametersInvalid):
             OpenSoraPipeline12.from_pretrained("/invalid/path")
 
     def test_missing_required_module(self):

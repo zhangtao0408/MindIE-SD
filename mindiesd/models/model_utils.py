@@ -38,8 +38,6 @@ class DiffusionModel(nn.Module):
     @classmethod
     def from_pretrained(cls, model_path, **kwargs):
         dtype = kwargs.pop('dtype', None) # get dtype from kwargs
-        if dtype not in {torch.bfloat16, torch.float16}:
-            raise ValueError("dtype should be a torch.bfloat16 or torch.float16")
 
         # 1. check model_path and weights_path
         model_path = file_utils.standardize_path(model_path)
