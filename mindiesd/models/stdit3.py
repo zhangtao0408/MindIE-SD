@@ -18,6 +18,8 @@ import functools
 import numpy as np
 import torch
 import torch.nn as nn
+from einops import rearrange
+
 from mindiesd.config_utils import ConfigMixin
 from mindiesd.layers.activation import approx_gelu
 from mindiesd.layers.attention import Attention, MultiHeadCrossAttention
@@ -25,7 +27,6 @@ from mindiesd.layers.embedding import CaptionEmbedder, PatchEmbed3D, PositionEmb
     TimestepEmbedder, RotaryEmbedding
 from mindiesd.layers.mlp import Mlp
 from mindiesd.layers.norm import AdaLayerNorm
-from mindiesd.layers.utils import rearrange
 from mindiesd.models.comm import (
     all_to_all_with_pad,
     get_spatial_pad,
