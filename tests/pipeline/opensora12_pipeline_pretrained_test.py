@@ -60,7 +60,7 @@ class TestOpenSoraPipelineFromPretrained(unittest.TestCase):
             OpenSoraPipeline12.from_pretrained("/invalid/path")
 
     def test_missing_required_module(self):
-        with self.assertRaises(ParametersInvalid):
+        with self.assertRaises(ValueError):
             OpenSoraPipeline12.from_pretrained(self.model_path, vae=None)
 
 
