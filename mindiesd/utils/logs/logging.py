@@ -29,6 +29,7 @@ from ..env import ENV
 POSITIVE_BOOLEAN = ['true', '1']
 MINDIE_DEFAULTS_LOG_PATH = '~/mindie/log/'
 MAX_PATH_LEN = 4096
+BACKUP_OWNER_SHIP = 0o440
 FILE_OWNER_SHIP = 0o640
 PATH_OWNER_SHIP = 0o750
 MB = 1024 * 1024
@@ -119,6 +120,11 @@ class MindIELogFileHandler(BaseRotatingHandler):
             logging.FileHandler.emit(self, record)
         except Exception:
             self.handleError(record)
+
+    def close(self):
+        super().close()
+        if os.path.exists(self._cur_log_file):
+            os.chmod(self._cur_log_file, BACKUP_OWNER_SHIP)
 
     def should_rollover(self, record):
         """
