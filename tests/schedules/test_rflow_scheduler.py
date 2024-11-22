@@ -97,7 +97,7 @@ class TestValidateAddNoise(unittest.TestCase):
         timesteps = torch.tensor(5).int()
 
         with self.assertRaises(ParametersInvalid):
-            self.add_noise(original_samples, noise, timesteps)
+            _ = self.add_noise(original_samples, noise, timesteps)
 
     def test_invalid_noise(self):
         original_samples = torch.randn(3, 3).float()
@@ -105,7 +105,7 @@ class TestValidateAddNoise(unittest.TestCase):
         timesteps = torch.tensor(5).int()
 
         with self.assertRaises(ParametersInvalid):
-            self.add_noise(original_samples, noise, timesteps)
+            _ = self.add_noise(original_samples, noise, timesteps)
 
     def test_invalid_timesteps(self):
         original_samples = torch.randn(3, 3).float()
@@ -113,7 +113,7 @@ class TestValidateAddNoise(unittest.TestCase):
         timesteps = torch.tensor(5).float()  # 错误类型
 
         with self.assertRaises(ParametersInvalid):
-            self.add_noise(original_samples, noise, timesteps)
+            _ = self.add_noise(original_samples, noise, timesteps)
 
 
 class TestValidateStep(unittest.TestCase):
