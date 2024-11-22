@@ -18,7 +18,6 @@
 # LICENSE file in the root directory of this source tree.
 
 import math
-import logging
 import inspect
 from typing import Optional
 
@@ -29,7 +28,7 @@ from .norm import get_normalization_helper, LlamaRMSNorm
 from .embedding import get_embedding_helper
 from .flash_attention import npu_flash_attn_func
 from ..utils.utils import is_npu_available
-from ..utils import ParametersInvalid
+from ..utils import ParametersInvalid, ConfigError
 
 
 class Attention(nn.Module):
@@ -105,18 +104,8 @@ class Attention(nn.Module):
                 else:
                     x = self.s_flash_attention(q, k, v)
             else:
-                from flash_attn import flash_attn_func
-
-                # (B, #heads, N, #dim) -> (B, N, #heads, #dim)
-                q = q.permute(0, 2, 1, 3)
-                k = k.permute(0, 2, 1, 3)
-                v = v.permute(0, 2, 1, 3)
-                x = flash_attn_func(
-                    q,
-                    k,
-                    v,
-                    softmax_scale=self.scale,
-                )
+                raise ConfigError(
+                    f"Unsupported configuration: NPU available: {is_npu_available()}.")
         else:
             x = self.no_fused_flash_attention(q, k, v)
 
@@ -162,14 +151,8 @@ class MultiHeadCrossAttention(nn.Module):
             x = npu_flash_attn_func(q, k, v, scale=self.scale)
             x = x.transpose(1, 2)
         else:
-            q = self.q_linear(x).view(1, -1, self.num_heads, self.head_dim)
-            kv = self.kv_linear(cond).view(1, -1, 2, self.num_heads, self.head_dim)
-            k, v = kv.unbind(2)
-
-            attn_bias = None
-            if mask is not None:
-                attn_bias = xformers.ops.fmha.BlockDiagonalMask.from_seqlens([x_shape1_n] * x_shape0_b, mask)
-            x = xformers.ops.memory_efficient_attention(q, k, v, attn_bias=attn_bias)
+            raise ConfigError(
+                    f"Unsupported configuration: NPU available: {is_npu_available()}.")
 
         x = x.reshape(x_shape0_b, -1, x_shape2_c)
         x = self.proj(x)
