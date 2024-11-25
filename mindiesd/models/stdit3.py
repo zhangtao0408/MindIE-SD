@@ -349,7 +349,7 @@ class STDiT3Block(nn.Module):
 
 class STDiT3(DiffusionModel):
     config_class = STDiT3Config
-    weigths_name = 'model.pth'
+    weigths_name = 'model.safetensors'
 
     @check_init_params
     def __init__(self, config):
