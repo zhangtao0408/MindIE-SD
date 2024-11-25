@@ -151,6 +151,3 @@ class RFlowScheduler(DiffusionScheduler):
         dt = dt / self.num_timesteps
         noise = noise + v_pred * dt[:, None, None, None, None]
         return noise
-
-    def _sample_t_function(self, x):
-        return self.distribution.sample((x.shape[0],))[:, 0].to(x.device)
