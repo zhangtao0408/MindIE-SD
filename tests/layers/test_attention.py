@@ -185,7 +185,8 @@ class TestAttentionLayer(unittest.TestCase):
                 attention_mask: Optional[torch.Tensor] = None,
                 **kwargs,
             ) -> torch.Tensor:
-                logger.info(self.__str__)
+                msg = f"Runing the {type(self).__name__}.__call__ method"
+                logger.debug(msg)
                 # 自定义attention计算流，此处使用简单的计算类比
                 return hidden_states + custom_inputs
         
