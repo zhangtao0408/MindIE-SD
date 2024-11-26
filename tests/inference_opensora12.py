@@ -17,12 +17,11 @@ import os
 import argparse
 import time
 import logging
-import colossalai
 import torch
 import torch.distributed as dist
 from torchvision.io import write_video
 
-from mindiesd.models.parallel_mgr import set_parallel_manager
+from mindiesd.models.parallel_mgr import init_parallel_env
 from mindiesd import OpenSoraPipeline12, compile_pipe
 
 logging.basicConfig(level=logging.INFO)
@@ -118,9 +117,7 @@ def infer(args):
 
     # === Initialize Distributed ===
     if args.enable_sequence_parallelism or args.set_patch_parallel:
-        colossalai.launch_from_torch({})
-        sp_size = dist.get_world_size()
-        set_parallel_manager(sp_size, sp_axis=0)
+        init_parallel_env(args.enable_sequence_parallelism or args.set_patch_parallel)
 
     args.image_size = eval(args.image_size)
 
