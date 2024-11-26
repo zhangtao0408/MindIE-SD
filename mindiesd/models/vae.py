@@ -195,7 +195,7 @@ class VideoAutoencoderConfig(ConfigMixin):
 class VideoAutoencoder(DiffusionModel):
     config_class = VideoAutoencoderConfig
 
-    weigths_name = 'model.pth'
+    weigths_name = 'model.safetensors'
 
     @check_init_params
     def __init__(self, config: VideoAutoencoderConfig):
