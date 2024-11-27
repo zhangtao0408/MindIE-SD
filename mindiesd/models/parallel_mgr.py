@@ -24,9 +24,9 @@ import torch.distributed as dist
 
 
 class ParallelManager():
-    def __init__(self, world_size=1, rank=0):
+    def __init__(self, world_size=1, rank=0, group=None):
         self.sp_size = world_size
-        self.sp_group = None
+        self.sp_group = group
         self.enable_sp = world_size > 1
         self.rank = rank
 
@@ -34,9 +34,9 @@ class ParallelManager():
 PARALLEL_MANAGER = ParallelManager()
 
 
-def set_parallel_manager(world_size, rank):
+def set_parallel_manager(world_size, rank, group):
     global PARALLEL_MANAGER
-    PARALLEL_MANAGER = ParallelManager(world_size, rank)
+    PARALLEL_MANAGER = ParallelManager(world_size, rank, group)
 
 
 def get_sequence_parallel_group():
@@ -58,22 +58,10 @@ def get_sequence_parallel_rank():
 def init_parallel_env(enable_sequence_parallelism):
     rank = int(os.getenv('RANK', 0))
     world_size = int(os.getenv('WORLD_SIZE', 1))
-    host = os.environ["MASTER_ADDR"]
-    port = int(os.environ["MASTER_PORT"])
     torch_npu.npu.set_device(rank)
     dist.init_process_group(
         backend='hccl', init_method='env://', 
         world_size=world_size, rank=rank
         )
     if enable_sequence_parallelism:
-        set_parallel_manager(world_size, rank)
-        initialize_sequence_parallel_group()
-
-
-def initialize_sequence_parallel_group():
-    """Initialize the sequence parallel group."""
-    world_size = int(os.getenv("WORLD_SIZE", '1'))
-    ranks = range(0, world_size)
-    group = dist.new_group(ranks)
-    global PARALLEL_MANAGER
-    PARALLEL_MANAGER.sp_group = group
+        set_parallel_manager(world_size, rank, dist.group.WORLD)
