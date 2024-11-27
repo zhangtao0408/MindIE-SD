@@ -84,8 +84,8 @@ class TestVideoAutoencoder(unittest.TestCase):
 
         config = VideoAutoencoderConfig(from_pretrained="test_models/vae", set_patch_parallel=False)
         vae = VideoAutoencoder(config)
-        torch.save(vae.state_dict(), "test_models/vae/model.pth")
-        os.chmod("test_models/vae/model.pth", MODELDATA_FILE_PERMISSION)
+        save_file(vae.state_dict(), "test_models/vae/model.safetensors")
+        os.chmod("test_models/vae/model.safetensors", MODELDATA_FILE_PERMISSION)
     
     def test_from_pretrained(self):
         sub_folder = "test_models/vae"
