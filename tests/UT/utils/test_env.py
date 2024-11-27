@@ -19,12 +19,13 @@ import sys
 import unittest
 import logging
 from unittest.mock import MagicMock
-from mindiesd.utils.env import EnvVar, parser_env_to_dict, VALID_LOG_LEVELS
 
 sys.path.append('../')
 sys.modules['torch_npu'] = MagicMock()
 sys.modules['torch_npu'].npu.get_device_name.return_value = 'Ascend'
 sys.modules['torch_npu'].__spec__ = "None"
+
+from mindiesd.utils.env import EnvVar, parser_env_to_dict, VALID_LOG_LEVELS
 
 
 MINDIE_LOG_LEVEL = "MINDIE_LOG_LEVEL"
