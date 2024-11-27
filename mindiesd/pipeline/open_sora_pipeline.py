@@ -49,18 +49,16 @@ def check_call_input(output_type, prompts, seed):
     if not (isinstance(prompts, list) and all(isinstance(item, str) for item in prompts)):
         raise ParametersInvalid("The input prompts type must be a list of strings.")
     if not isinstance(seed, int):
-        raise ParametersInvalid("Input seed must be an instance of int")
+        raise ParametersInvalid("The input seed type must be an instance of int.")
     if not isinstance(output_type, str):
-        raise ParametersInvalid("Input output_type must be an instance of string")
+        raise ParametersInvalid("The input output_type type must be an instance of strings.")
     if len(prompts) != 1:
         raise ParametersInvalid(f"The length of prompts must be 1, but got {len(prompts)}.")
     if len(prompts[0]) == 0 or len(prompts[0]) >= MAX_PROMPT_LENGTH:
         raise ParametersInvalid(
             f"The length of th0 prompts should be (0, {MAX_PROMPT_LENGTH}), but got {len(prompts[0])}.")
-    if seed < 0:
-        raise ParametersInvalid(f"Input seed should be a non-negative integer, but got {seed}.")
-    elif seed > MAX_SEED:
-        raise ParametersInvalid(f"Input seed should be less than or equal to {MAX_SEED}, but got {seed}.")
+    if seed < 0 or seed > MAX_SEED:
+        raise ParametersInvalid(f"The value of seed should be [0, {MAX_SEED}], but got {seed}.")
     if output_type not in target_output_type:
         raise ParametersInvalid(f"The output_type:{output_type} not in target_output_type:{target_output_type}.")
 

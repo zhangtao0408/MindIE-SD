@@ -127,14 +127,13 @@ class TestOpenSoraPipeline12(unittest.TestCase):
         scheduler = MagicMock(spec=RFlowScheduler)
 
         pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
-        expected_error_key = "The input seed must be a non-negative integer"
+        expected_error_key = "The value of seed should be"
         with self.assertRaises(Exception) as context:
             prompts = ["test promptes"]
             seed1 = -5
             result = pipe(prompts, seed=seed1)
         self.assertIn(expected_error_key, str(context.exception))
 
-        expected_error_key = "The input seed must be less than or equal to 2**64"
         with self.assertRaises(Exception) as context:
             prompts = ["test promptes"]
             seed2 = 2**64 + 1
@@ -149,7 +148,7 @@ class TestOpenSoraPipeline12(unittest.TestCase):
         scheduler = MagicMock(spec=RFlowScheduler)
 
         pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
-        expected_error_key = "The input output_type1 type must be an instance of strings"
+        expected_error_key = "The input output_type type must be an instance of strings"
         with self.assertRaises(Exception) as context:
             prompts = ["test promptes"]
             output_type1 = ["latent", "thwc"]
@@ -170,7 +169,7 @@ class TestOpenSoraPipeline12(unittest.TestCase):
         scheduler = MagicMock(spec=RFlowScheduler)
 
         pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
-        expected_error_key = "The input output_type must be latent or thwc"
+        expected_error_key = "not in target_output_type"
         with self.assertRaises(Exception) as context:
             prompts = ["test promptes"]
             output_type = "test output_type"
