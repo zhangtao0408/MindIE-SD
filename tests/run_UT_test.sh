@@ -29,4 +29,4 @@ ${python_command} -m coverage xml -o ${current_directory}/UT/coverage.xml
 
 ${python_command} ${current_directory}/scripts/unittest_summary.py ${current_directory}/UT/run_UT.log
 
-pytest ./UT --junit-xml=${current_directory}/UT/final.xml
+pytest ${current_directory}/UT --junit-xml=${current_directory}/UT/final.xml
