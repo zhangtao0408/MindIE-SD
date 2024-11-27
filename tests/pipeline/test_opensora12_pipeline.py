@@ -100,21 +100,19 @@ class TestOpenSoraPipeline12(unittest.TestCase):
         scheduler = MagicMock(spec=RFlowScheduler)
 
         pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
+        prompts = ["test_prompts"]
         expected_error_key = "The input seed type must be an instance of int"
         with self.assertRaises(Exception) as context:
-            prompts = ["test promptes"]
             seed1 = "42"
             result = pipe(prompts, seed=seed1)
         self.assertIn(expected_error_key, str(context.exception))
 
         with self.assertRaises(Exception) as context:
-            prompts = ["test promptes"]
             seed2 = 42.0
             result = pipe(prompts, seed=seed2)
         self.assertIn(expected_error_key, str(context.exception))
 
         with self.assertRaises(Exception) as context:
-            prompts = ["test promptes"]
             seed3 = [42]
             result = pipe(prompts, seed=seed3)
         self.assertIn(expected_error_key, str(context.exception))
@@ -127,15 +125,14 @@ class TestOpenSoraPipeline12(unittest.TestCase):
         scheduler = MagicMock(spec=RFlowScheduler)
 
         pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
+        prompts = ["test_prompts"]
         expected_error_key = "The value of seed should be"
         with self.assertRaises(Exception) as context:
-            prompts = ["test promptes"]
             seed1 = -5
             result = pipe(prompts, seed=seed1)
         self.assertIn(expected_error_key, str(context.exception))
 
         with self.assertRaises(Exception) as context:
-            prompts = ["test promptes"]
             seed2 = 2**64 + 1
             result = pipe(prompts, seed=seed2)
         self.assertIn(expected_error_key, str(context.exception))
@@ -148,15 +145,14 @@ class TestOpenSoraPipeline12(unittest.TestCase):
         scheduler = MagicMock(spec=RFlowScheduler)
 
         pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
+        prompts = ["test_prompts"]
         expected_error_key = "The input output_type type must be an instance of strings"
         with self.assertRaises(Exception) as context:
-            prompts = ["test promptes"]
             output_type1 = ["latent", "thwc"]
             result = pipe(prompts, output_type=output_type1)
         self.assertIn(expected_error_key, str(context.exception))
 
         with self.assertRaises(Exception) as context:
-            prompts = ["test promptes"]
             output_type2 = 1
             result = pipe(prompts, output_type=output_type2)
         self.assertIn(expected_error_key, str(context.exception))
@@ -169,9 +165,9 @@ class TestOpenSoraPipeline12(unittest.TestCase):
         scheduler = MagicMock(spec=RFlowScheduler)
 
         pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
+        prompts = ["test_prompts"]
         expected_error_key = "not in target_output_type"
         with self.assertRaises(Exception) as context:
-            prompts = ["test promptes"]
             output_type = "test output_type"
             result = pipe(prompts, output_type=output_type)
         self.assertIn(expected_error_key, str(context.exception))
