@@ -19,7 +19,7 @@ from typing import List
 
 import torch
 from mindiesd.schedulers.scheduler_utils import DiffusionScheduler
-from mindiesd.utils import ModelInitError, ParametersInvalid
+from mindiesd.utils import ModelInitError, ParametersInvalid, MAX_NUM_TIMESTEPS, MAX_SAMPLING_STEPS, MAX_GUIDANCE_SCALE
 
 UNIFORM_CONSTANT = "uniform"
 LOGIT_NORMAL_CONSTANT = "logit-normal"
@@ -70,6 +70,8 @@ def validate_step(func):
         # timestamps长度不能小于等于i
         if len(timesteps) <= i:
             raise ParametersInvalid(f'Length of timesteps:{len(timesteps)} must be greater than i:{i}')
+        if guidance_scale > MAX_GUIDANCE_SCALE:
+            raise ParametersInvalid(f'guidance_scale:{guidance_scale} must be greater than {MAX_GUIDANCE_SCALE}')
         return func(self, pred, timesteps, i, noise, guidance_scale)
 
     return wrapper
@@ -90,8 +92,12 @@ def validate_init_params(func):
                                  f"but got {type(num_sampling_steps)}")
         if num_timesteps <= 0:
             raise ModelInitError(f"Initial input num_timesteps:{num_timesteps} must be greater than 0")
+        elif num_timesteps > MAX_NUM_TIMESTEPS:
+            raise ModelInitError(f"Initial input num_timesteps:{num_timesteps} must be less than {MAX_NUM_TIMESTEPS}")
         if num_sampling_steps <= 0:
             raise ModelInitError(f"Initial input num_sampling_steps:{num_sampling_steps} must be greater than 0")
+        elif num_sampling_steps > MAX_SAMPLING_STEPS:
+            raise ModelInitError(f"Initial input num_sampling_steps:{num_sampling_steps} must be less than {MAX_SAMPLING_STEPS}")
         return func(self, num_timesteps, num_sampling_steps)
 
     return wrapper
