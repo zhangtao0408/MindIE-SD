@@ -133,3 +133,15 @@ def all_to_all_with_pad(
         input_ = input_.narrow(gather_dim, 0, input_.size(gather_dim) - gather_pad)
     
     return input_
+
+
+def all_to_all(
+    tensor: torch.Tensor,
+    world_size: int,
+    scatter_dim: int,
+    gather_dim: int,
+    process_group: dist.ProcessGroup = None,
+):
+    if process_group is None:
+        process_group = dist.group.WORLD
+    return _all_to_all_func(tensor, world_size, process_group, scatter_dim, gather_dim)
