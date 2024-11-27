@@ -34,17 +34,17 @@ class TestLog(unittest.TestCase):
         for handler in logger.handlers:
             if handler.__class__ is logging.StreamHandler:
                 handler.stream = self.string_io
-
+    
     def tearDown(self):
         """回退StringIO为正常日志功能"""
         for handler in logger.handlers:
             if handler.__class__ is logging.StreamHandler:
                 handler.stream = sys.stdout
-    
+
     def test_log_inject(self):
         inject_chars = [
-            '\f', '\r', '\b', '\t', '\v', '\n', 
-            '\u000A', '\u000D', '\u000C', '\u000B', 
+            '\f', '\r', '\b', '\t', '\v', '\n',
+            '\u000A', '\u000D', '\u000C', '\u000B',
             '\u0008', '\u007F', '\u0009'
         ]
         for inject in inject_chars:
