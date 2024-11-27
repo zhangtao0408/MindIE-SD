@@ -22,7 +22,7 @@ import torch.distributed as dist
 
 sys.path.append('../')
 from mindiesd.layers.attention import ReconstitutionAttention, SeqParallelAttnProcessor
-from mindiesd.utils.log import logger
+from mindiesd.utils import logger
 
 
 def all_gather(tensor: torch.Tensor):
