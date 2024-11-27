@@ -152,13 +152,13 @@ class TestOpenSoraPipeline12(unittest.TestCase):
         with self.assertRaises(Exception) as context:
             prompts = ["test promptes"]
             output_type1 = ["latent", "thwc"]
-            result = pipe(prompts, seed=output_type1)
+            result = pipe(prompts, output_type=output_type1)
         self.assertIn(expected_error_key, str(context.exception))
 
         with self.assertRaises(Exception) as context:
             prompts = ["test promptes"]
             output_type2 = 1
-            result = pipe(prompts, seed=output_type2)
+            result = pipe(prompts, output_type=output_type2)
         self.assertIn(expected_error_key, str(context.exception))
 
     def test_output_type_value_invalid(self):
@@ -173,7 +173,7 @@ class TestOpenSoraPipeline12(unittest.TestCase):
         with self.assertRaises(Exception) as context:
             prompts = ["test promptes"]
             output_type = "test output_type"
-            result = pipe(prompts, seed=output_type)
+            result = pipe(prompts, output_type=output_type)
         self.assertIn(expected_error_key, str(context.exception))
 
 
