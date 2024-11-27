@@ -1,6 +1,6 @@
-# !/usr/bin/env python
+#!/usr/bin/env python
 # coding=utf-8
-# Copyright 2024 Huawei Technologies Co., Ltd
+# Copyright(C) 2024. Huawei Technologies Co.,Ltd. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -16,17 +16,18 @@
 
 
 import logging
+import torch.nn as nn
 from ..utils import is_npu_available
 
 
 def compile_pipe(pipe, cfg=None):
     if is_npu_available():
         device = 'npu'
-        if hasattr(pipe, "text_encoder"):
+        if hasattr(pipe, "text_encoder") and isinstance(pipe.text_encoder, nn.Module):
             pipe.text_encoder.to(device)
-        if hasattr(pipe, "transformer"):
+        if hasattr(pipe, "transformer") and isinstance(pipe.transformer, nn.Module):
             pipe.transformer.to(device)
-        if hasattr(pipe, "vae"):
+        if hasattr(pipe, "vae") and isinstance(pipe.vae, nn.Module):
             pipe.vae.to(device)
         return pipe
     else:

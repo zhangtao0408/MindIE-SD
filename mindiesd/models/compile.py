@@ -1,4 +1,6 @@
-# Copyright 2024 Huawei Technologies Co., Ltd
+#!/usr/bin/env python
+# coding=utf-8
+# Copyright(C) 2024. Huawei Technologies Co.,Ltd. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,10 +14,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import torch
 import torch.nn as nn
 from .registry import registry
-from ..utils.log import logger
+from ..utils.logs.logging import logger
 
 
 def compile_model(module: nn.Module, cfg=None):

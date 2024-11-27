@@ -217,6 +217,7 @@ class TestAttentionLayer(unittest.TestCase):
                 attention_mask: Optional[torch.Tensor] = None,
                 **kwargs,
             ) -> torch.Tensor:
+                logger.debug("Runing the %s.__call__ method", type(self).__name__)
                 # 自定义attention计算流，此处使用简单的计算类比
                 return hidden_states + custom_inputs
         
@@ -255,9 +256,9 @@ class TestAttentionLayer(unittest.TestCase):
         attn.to("npu")
 
         hidden_states = torch.randn([1, 1024, 16, 72], dtype=torch.float32).to("npu")
-        with self.assertRaises(ValueError):
+        with self.assertRaises(Exception):
             attn.forward(hidden_states)
-        with self.assertRaises(ValueError):
+        with self.assertRaises(Exception):
             attn.forward(None)
 
     def test_joint_attention(self):

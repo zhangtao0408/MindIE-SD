@@ -13,21 +13,20 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+import functools
 
-import os
 import numpy as np
 import torch
 import torch.nn as nn
+from einops import rearrange
 
-from mindiesd.layers.utils import rearrange
-
+from mindiesd.config_utils import ConfigMixin
+from mindiesd.layers.activation import approx_gelu
 from mindiesd.layers.attention import Attention, MultiHeadCrossAttention
 from mindiesd.layers.embedding import CaptionEmbedder, PatchEmbed3D, PositionEmbedding2D, SizeEmbedder, \
     TimestepEmbedder, RotaryEmbedding
-from mindiesd.layers.activation import approx_gelu
-from mindiesd.layers.norm import AdaLayerNorm
 from mindiesd.layers.mlp import Mlp
-from mindiesd.models.parallel_mgr import get_sequence_parallel_group
+from mindiesd.layers.norm import AdaLayerNorm
 from mindiesd.models.comm import (
     all_to_all_with_pad,
     get_spatial_pad,
@@ -38,7 +37,83 @@ from mindiesd.models.comm import (
     gather_sequence,
 )
 from mindiesd.models.model_utils import DiffusionModel
-from mindiesd.config_utils import ConfigMixin
+from mindiesd.models.parallel_mgr import get_sequence_parallel_group
+
+from ..utils import ConfigError, ParametersInvalid
+
+
+def check_init_params(func):
+    @functools.wraps(func)
+    def wrapper(self, config):
+        # Define expected parameter types and names
+        expected_params = {
+            'input_size': (tuple, list),
+            'in_channels': int,
+            'caption_channels': int,
+            'enable_flash_attn': bool,
+            'enable_sequence_parallelism': bool,
+            'use_cache': bool,
+            'cache_interval': int,
+            'cache_start': int,
+            'num_cache_layer': int,
+            'cache_start_steps': int
+        }
+
+        # 检查68行中STDiT3Config中的值是否符合类型，不符合发挥TypeError
+        for param_name, param_type in expected_params.items():
+            if not isinstance(getattr(config, param_name), param_type):
+                raise ConfigError(
+                    f'Parameter:{param_name} must be of type:{param_type}, but got {type(getattr(config, param_name))}')
+
+        # 检查int是否都是大于0的
+        for param_name in ['in_channels', 'caption_channels', 'cache_interval', 'cache_start', 'num_cache_layer',
+                           'cache_start_steps']:
+            if getattr(config, param_name) <= 0:
+                raise ConfigError(
+                    f'Parameter:{param_name} must be greater than 0, but got {getattr(config, param_name)}')
+        return func(self, config)
+
+    return wrapper
+
+
+def check_forward_params(func):
+    @functools.wraps(func)
+    def wrapper(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0, **kwargs):
+        param_types = {
+            "x": torch.Tensor,
+            "timestep": torch.Tensor,
+            "y": torch.Tensor,
+            "mask": (torch.Tensor, type(None)),
+            "x_mask": (torch.Tensor, type(None)),
+            "fps": (torch.Tensor, int, float, type(None)),
+            "height": (torch.Tensor, type(None)),
+            "width": (torch.Tensor, type(None)),
+            "t_idx": int
+        }
+
+        for param_name, expected_type in param_types.items():
+            param_value = locals()[param_name]
+            if not isinstance(param_value, expected_type):
+                raise ParametersInvalid(f"{param_name} must be of type {expected_type}, but get {type(param_value)}")
+
+        if x.dim() != 5:
+            raise ParametersInvalid(f"x must be a 5D tensor, but got {x.dim()}")
+        if timestep.dim() != 1:
+            raise ParametersInvalid(f"The dimension of timestep must be a 1D tensor, but got {timestep.dim()}")
+        if y.dim() != 4:
+            raise ParametersInvalid(f"y must be a 4D tensor, but got {y.dim()}")
+        if mask is not None and mask.dim() != 2:
+            raise ParametersInvalid(f"mask must be a 2D tensor or None, but got {mask.dim()}")
+        if x_mask is not None and x_mask.dim() != 2:
+            raise ParametersInvalid(f"x_mask must be a 2D tensor or None, but got {x_mask.dim()}")
+        if height is not None and height.dim() != 1:
+            raise ParametersInvalid(f"height must be a 1D tensor or None, but got {height.dim()}")
+        if width is not None and width.dim() != 1:
+            raise ParametersInvalid(f"width must be a 1D tensor or None, but got {width.dim()}")
+
+        return func(self, x, timestep, y, mask, x_mask, fps, height, width, t_idx, **kwargs)
+
+    return wrapper
 
 
 class STDiT3Config(ConfigMixin):
@@ -47,15 +122,15 @@ class STDiT3Config(ConfigMixin):
     def __init__(
             self,
             input_size=(None, None, None),
-            in_channels=4,
-            caption_channels=4096,
-            enable_flash_attn=True,
-            enable_sequence_parallelism=False,
-            use_cache=True,
-            cache_interval=2,
-            cache_start=3,
-            num_cache_layer=13,
-            cache_start_steps=5,
+            in_channels: int = 4,
+            caption_channels: int = 4096,
+            enable_flash_attn: bool = True,
+            enable_sequence_parallelism: bool = False,
+            use_cache: bool = True,
+            cache_interval: int = 2,
+            cache_start: int = 3,
+            num_cache_layer: int = 13,
+            cache_start_steps: int = 5,
     ):
         super().__init__()
 
@@ -74,7 +149,6 @@ class STDiT3Config(ConfigMixin):
         self.pred_sigma = True
         self.model_max_length = 300
         self.qk_norm = True
-        self.enable_layernorm_kernel = False
         self.only_train_temporal = False
         self.freeze_y_embedder = False
         self.skip_y_embedder = False
@@ -105,10 +179,10 @@ class T2IFinalLayer(nn.Module):
 
     def t_mask_select(self, x_mask, x, masked_x, t, s):
         # x: [B, (T, S), C], mased_x: [B, (T, S), C], x_mask: [B, T]
-        x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
-        masked_x = rearrange(masked_x, "B (T S) C -> B T S C", t=t, s=s)
+        x = rearrange(x, "b (t s) c -> b t s c", t=t, s=s)
+        masked_x = rearrange(masked_x, "b (t s) c -> b t s c", t=t, s=s)
         x = torch.where(x_mask[:, :, None, None], x, masked_x)
-        x = rearrange(x, "B T S C -> B (T S) C")
+        x = rearrange(x, "b t s c -> b (t s) c")
         return x
 
     def forward(self, x, t, x_mask=None, t0=None, t_s=(None, None)):
@@ -139,7 +213,6 @@ class STDiT3Block(nn.Module):
             qk_norm=False,
             temporal=False,
             enable_flash_attn=False,
-            enable_layernorm_kernel=False,
             enable_sequence_parallelism=False,
     ):
         super().__init__()
@@ -170,14 +243,12 @@ class STDiT3Block(nn.Module):
 
     def t_mask_select(self, x_mask, x, masked_x, t, s):
         # x: [B, (T, S), C], mased_x: [B, (T, S), C], x_mask: [B, T]
-        x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
-        masked_x = rearrange(masked_x, "B (T S) C -> B T S C", t=t, s=s)
+        x = rearrange(x, "b (t s) c -> b t s c", t=t, s=s)
+        masked_x = rearrange(masked_x, "b (t s) c -> b t s c", t=t, s=s)
         x = torch.where(x_mask[:, :, None, None], x, masked_x)
-        x = rearrange(x, "B T S C -> B (T S) C")
+        x = rearrange(x, "b t s c -> b (t s) c")
         return x
 
-    # (mask) text mask  (x_mask) temporal mask (t0) t with timestep=0
-    # (number_pixel_patches) number of pixel patches
     def forward(
             self, x, y, t, mask=None, x_mask=None, t0=None, number_frames=None, number_pixel_patches=None
     ):
@@ -204,18 +275,18 @@ class STDiT3Block(nn.Module):
             if self.enable_sequence_parallelism:
                 x_m, number_pixel_patches, number_frames = self.dynamic_switch(
                     x_m, number_pixel_patches, number_frames, temporal_to_spatial=True)
-            x_m = rearrange(x_m, "B (T S) C -> (B S) T C", t=number_frames, s=number_pixel_patches)
+            x_m = rearrange(x_m, "b (t s) c -> (b s) t c", t=number_frames, s=number_pixel_patches)
             x_m = self.attn(x_m)
-            x_m = rearrange(x_m, "(B S) T C -> B (T S) C", t=number_frames, s=number_pixel_patches)
+            x_m = rearrange(x_m, "(b s) t c -> b (t s) c", t=number_frames, s=number_pixel_patches)
             # because x_mask split on the dim 1 
             if self.enable_sequence_parallelism:
                 x_m, number_pixel_patches, number_frames = self.dynamic_switch(
                     x_m, number_pixel_patches, number_frames, temporal_to_spatial=False)
 
         else:
-            x_m = rearrange(x_m, "B (T S) C -> (B T) S C", t=number_frames, s=number_pixel_patches)
+            x_m = rearrange(x_m, "b (t s) c -> (b t) s c", t=number_frames, s=number_pixel_patches)
             x_m = self.attn(x_m)
-            x_m = rearrange(x_m, "(B T) S C -> B (T S) C", t=number_frames, s=number_pixel_patches)
+            x_m = rearrange(x_m, "(b t) s c -> b (t s) c", t=number_frames, s=number_pixel_patches)
 
         # modulate attention
         x_m_s = gate_msa * x_m
@@ -259,7 +330,7 @@ class STDiT3Block(nn.Module):
             scatter_pad = get_temporal_pad()
             gather_pad = get_spatial_pad()
 
-        x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
+        x = rearrange(x, "b (t s) c -> b t s c", t=t, s=s)
 
         x = all_to_all_with_pad(
             x,
@@ -272,16 +343,18 @@ class STDiT3Block(nn.Module):
 
         new_s, new_t = x.shape[2], x.shape[1]
 
-        x = rearrange(x, "B T S C -> B (T S) C", t=new_t, s=new_s)
+        x = rearrange(x, "b t s c -> b (t s) c", t=new_t, s=new_s)
         return x, new_s, new_t
 
 
 class STDiT3(DiffusionModel):
     config_class = STDiT3Config
-    weigths_name = 'model.pth'
+    weigths_name = 'model.safetensors'
 
+    @check_init_params
     def __init__(self, config):
         super().__init__(config)
+
         self.pred_sigma = config.pred_sigma
         self.in_channels = config.in_channels
         self.out_channels = config.in_channels * 2 if config.pred_sigma else config.in_channels
@@ -294,7 +367,6 @@ class STDiT3(DiffusionModel):
 
         # computation related
         self.enable_flash_attn = config.enable_flash_attn
-        self.enable_layernorm_kernel = config.enable_layernorm_kernel
         self.enable_sequence_parallelism = config.enable_sequence_parallelism
 
         # input size related
@@ -325,10 +397,10 @@ class STDiT3(DiffusionModel):
 
         self._init_cache(config)
 
+    @check_forward_params
     def forward(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0, **kwargs):
 
         dtype = self.x_embedder.proj.weight.dtype
-        x_shape0_b = x.size(0)
         x = x.to(dtype)
         timestep = timestep.to(dtype)
         y = y.to(dtype)
@@ -337,7 +409,7 @@ class STDiT3(DiffusionModel):
         _, _, tx, hx, wx = x.size()
         x_shape0_t, x_shape1_h, x_shape2_w = self._get_dynamic_size(x)
         s_hw = x_shape1_h * x_shape2_w
-        resolution_sq = (height[0].item() * width[0].item()) ** 0.5
+        resolution_sq = (height[0].to(torch.float32).item() * width[0].to(torch.float32).item()) ** 0.5
         scale = resolution_sq / self.input_sq_size
 
         # === get pos embed ===
@@ -352,7 +424,7 @@ class STDiT3(DiffusionModel):
         # === get x embed ===
         x = self._get_x_embed(x, pos_emb, x_shape0_t, s_hw)
 
-        x = rearrange(x, "B T S C -> B (T S) C", t=x_shape0_t, s=s_hw)
+        x = rearrange(x, "b t s c -> b (t s) c", t=x_shape0_t, s=s_hw)
 
         x = self._forward_blocks(x, y, x_mask, x_shape0_t, s_hw, y_lens, t_mlp, t0_mlp, t_idx)
 
@@ -389,10 +461,9 @@ class STDiT3(DiffusionModel):
                     mlp_ratio=config.mlp_ratio,
                     qk_norm=config.qk_norm,
                     enable_flash_attn=config.enable_flash_attn,
-                    enable_layernorm_kernel=config.enable_layernorm_kernel,
                     enable_sequence_parallelism=config.enable_sequence_parallelism,
                 )
-                for i in range(config.depth)
+                for _ in range(config.depth)
             ]
         )
 
@@ -405,12 +476,11 @@ class STDiT3(DiffusionModel):
                     mlp_ratio=config.mlp_ratio,
                     qk_norm=config.qk_norm,
                     enable_flash_attn=config.enable_flash_attn,
-                    enable_layernorm_kernel=config.enable_layernorm_kernel,
                     enable_sequence_parallelism=config.enable_sequence_parallelism,
                     temporal=True,
                     rope=self.rope.rotate_queries_or_keys,
                 )
-                for i in range(config.depth)
+                for _ in range(config.depth)
             ]
         )
 
@@ -456,7 +526,7 @@ class STDiT3(DiffusionModel):
         x_shape2_t = x_shape2_t // self.patch_size[0]
         x_shape3_h = x_shape3_h // self.patch_size[1]
         x_shape4_w = x_shape4_w // self.patch_size[2]
-        return (x_shape2_t, x_shape3_h, x_shape4_w)
+        return x_shape2_t, x_shape3_h, x_shape4_w
 
     def _get_t_embed(self, x, timestep, fps, x_mask):
         x_shape0_b = x.size(0)
@@ -474,7 +544,7 @@ class STDiT3(DiffusionModel):
 
     def _get_x_embed(self, x, pos_emb, t, s):
         x = self.x_embedder(x)  # [B, N, C]
-        x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
+        x = rearrange(x, "b (t s) c -> b t s c", t=t, s=s)
         x = x + pos_emb
         return x
 
@@ -511,15 +581,15 @@ class STDiT3(DiffusionModel):
 
     def _forward_blocks(self, x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp, t_idx):
         # === if dsp parallel, split x across T ===
-        if self.enable_sequence_parallelism: 
+        if self.enable_sequence_parallelism:
             set_temporal_pad(t)
             set_spatial_pad(s)
-            x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
+            x = rearrange(x, "b (t s) c -> b t s c", t=t, s=s)
             x = split_sequence(
                 x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
             )
             t = x.shape[1]
-            x = rearrange(x, "B T S C -> B (T S) C", t=t, s=s)
+            x = rearrange(x, "b t s c -> b (t s) c", t=t, s=s)
             if x_mask is not None:
                 x_mask = split_sequence(
                     x_mask, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
@@ -545,15 +615,15 @@ class STDiT3(DiffusionModel):
             # infer [cache_end, num_blocks)
             x = self._forward_blocks_range(x, y, x_mask, t, s, y_lens, t_mlp, t0_mlp,
                                            cache_end, num_blocks)
-            
+
         # === if dsp parallel, gather x across T ===
         if self.enable_sequence_parallelism:
-            x = rearrange(x, "B (T S) C -> B T S C", t=t, s=s)
+            x = rearrange(x, "b (t s) c -> b t s c", t=t, s=s)
             x = gather_sequence(
                 x, get_sequence_parallel_group(), dim=1, pad=get_temporal_pad()
             )
             t, s = x.shape[1], x.shape[2]
-            x = rearrange(x, "B T S C -> B (T S) C", t=t, s=s)
+            x = rearrange(x, "b t s c -> b (t s) c", t=t, s=s)
 
         return x
 

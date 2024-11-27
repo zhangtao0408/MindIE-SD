@@ -14,7 +14,22 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import logging
+from enum import Enum, auto
+import torch_npu
 
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+
+class NPUDevice(Enum):
+    UNDEFINED = auto()
+    A2 = auto()
+    Duo = auto()
+
+
+def get_npu_device() -> NPUDevice:
+    # 默认获取当前设备信息
+    soc = torch_npu.npu.get_device_name()
+    if "310" in soc:
+        return NPUDevice.Duo
+    elif "910" in soc:
+        return NPUDevice.A2
+    else:
+        return NPUDevice.UNDEFINED

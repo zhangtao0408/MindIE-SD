@@ -14,13 +14,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import html
-import os
-import re
-from pprint import pformat
 from typing import Tuple, List
+import logging
 
-import ftfy
 import torch
 import torch_npu
 from tqdm import tqdm
@@ -34,14 +30,34 @@ from ..utils import (
     merge_prompt, prepare_multi_resolution_info, split_prompt, is_npu_available)
 from ..models import STDiT3, VideoAutoencoder
 from ..schedulers import RFlowScheduler
+from ..utils import ParametersInvalid, ModelInitError
 
 torch.npu.config.allow_internal_format = False
 NUM_FRAMES = 'num_frames'
 
-BAD_PUNCT_REGEX = re.compile(
-    r"[" + "#®•©™&@·º½¾¿¡§~" + "\)" + "\(" + "\]" +
-    "\[" + "\}" + "\{" + "\|" + "\\" + "\/" + "\*" + r"]{1,}"
-)  # noqa
+
+target_image_size = [(720, 1280), (512, 512)]
+target_num_frames = [32, 128]
+target_fps = [8]
+target_output_type = ["latent", "thwc"]
+target_dtype = [torch.bfloat16, torch.float16]
+MAX_PROMPT_LENGTH = 1024 # the limits of open-sora1.2
+
+
+def check_call_input(output_type, prompts, seed):
+    if not (isinstance(prompts, list) and all(isinstance(item, str) for item in prompts)):
+        raise ParametersInvalid("The input prompts type must be a list of strings.")
+    if not isinstance(seed, int):
+        raise ParametersInvalid("Input seed must be an instance of int")
+    if len(prompts) != 1:
+        raise ParametersInvalid(f"The length of prompts must be 1, but got {len(prompts)}.")
+    if output_type not in target_output_type:
+        raise ParametersInvalid(f"The output_type:{output_type} not in target_output_type:{target_output_type}.")
+    if seed < 0:
+        raise ParametersInvalid(f"Input seed should be a non-negative integer, but got {seed}.")
+    if len(prompts[0]) == 0 or len(prompts[0]) >= MAX_PROMPT_LENGTH:
+        raise ParametersInvalid(
+            f"The length of th0 prompts should be (0, {MAX_PROMPT_LENGTH}), but got {len(prompts[0])}.")
 
 
 class OpenSoraPipeline12(OpenSoraPipeline):
@@ -70,10 +86,11 @@ class OpenSoraPipeline12(OpenSoraPipeline):
 
         self.dtype = dtype
         self.text_encoder.to(self.dtype)
+        self._check_init_input()
 
     @torch.no_grad()
-    def __call__(self, prompts=None, seed=42, output_type="latent"):
-
+    def __call__(self, prompts, seed=42, output_type="latent"):
+        check_call_input(output_type, prompts, seed)
         stream = torch_npu.npu.Stream(self.device)
 
         with torch_npu.npu.stream(stream):
@@ -139,6 +156,28 @@ class OpenSoraPipeline12(OpenSoraPipeline):
         else:
             return all_videos
 
+    def _check_init_input(self):
+        type_checks = {
+            "text_encoder": T5EncoderModel,
+            "transformer": STDiT3,
+            "vae": VideoAutoencoder,
+            "scheduler": RFlowScheduler
+        }
+        if self.dtype not in (torch.float16, torch.bfloat16):
+            raise ParametersInvalid(f"The parameter dtype be torch.float16 or torch.bfloat16")
+        for attr, expected_type in type_checks.items():
+            if not isinstance(getattr(self, attr), expected_type):
+                raise ModelInitError(f"{attr} must be an instance of {expected_type.name}")
+        value_checks = {
+            "num_frames": (self.num_frames, target_num_frames),
+            "image_size": (self.image_size, target_image_size),
+            "fps": (self.fps, target_fps),
+            "dtype": (self.dtype, target_dtype)
+        }
+        for attr, (val, target_vals) in value_checks.items():
+            if val not in target_vals:
+                raise ModelInitError(f"{attr} must be expected target of {target_vals}")
+
     def _video_write(self, x):
         x = [x[0][0]]
         x = torch.cat(x, dim=1)
@@ -148,10 +187,6 @@ class OpenSoraPipeline12(OpenSoraPipeline):
         x.sub_(low).div_(max(high - low, 1e-5))
         x = x.mul(255).add_(0.5).clamp_(0, 255).permute(1, 2, 3, 0).to("cpu", torch.uint8)
         return x
-
-    def _find_tensor_attributes(self, module: torch.nn.Module) -> List[Tuple[str, Tensor]]:
-        tuples = [(k, v) for k, v in module.__dict__.items() if torch.is_tensor(v)]
-        return tuples
 
     def _retrieve_timesteps(self, z, additional_args=None, ):
         # prepare timesteps
@@ -241,7 +276,6 @@ class OpenSoraPipeline12(OpenSoraPipeline):
         return text_encoder_res
 
     def _encode_prompt(self, prompts, text_encoder):
-        loop = 1
         cfg_aes = 6.5
         cfg_flow = None
         cfg_camera_motion = None
@@ -259,7 +293,7 @@ class OpenSoraPipeline12(OpenSoraPipeline):
                 batched_prompt_segment_list.append(prompt_segment_list)
                 batched_loop_idx_list.append(loop_idx_list)
 
-            # 1. append score
+            # append score
             for idx, prompt_segment_list in enumerate(batched_prompt_segment_list):
                 batched_prompt_segment_list[idx] = append_score_to_prompts(
                     prompt_segment_list,
@@ -268,11 +302,7 @@ class OpenSoraPipeline12(OpenSoraPipeline):
                     camera_motion=cfg_camera_motion,
                 )
 
-            # 3. clean prompt with T5
-            for idx, prompt_segment_list in enumerate(batched_prompt_segment_list):
-                batched_prompt_segment_list[idx] = [self._text_preprocessing(prompt) for prompt in prompt_segment_list]
-
-            # 4. merge to obtain the final prompt
+            # merge to obtain the final prompt
             batch_prompts = []
             for prompt_segment_list, loop_idx_list in zip(batched_prompt_segment_list, batched_loop_idx_list):
                 batch_prompts.append(merge_prompt(prompt_segment_list, loop_idx_list))
@@ -282,139 +312,3 @@ class OpenSoraPipeline12(OpenSoraPipeline):
             text_encoder_res_list.append(self._extract_text_res(batch_prompts_loop, text_encoder))
 
         return text_encoder_res_list
-
-    def _basic_clean(self, text):
-        text = ftfy.fix_text(text)
-        text = html.unescape(html.unescape(text))
-        return text.strip()
-
-    def _clean_caption(self, caption):
-        import urllib.parse as ul
-
-        from bs4 import BeautifulSoup
-
-        caption = str(caption)
-        caption = ul.unquote_plus(caption)
-        caption = caption.strip().lower()
-        caption = re.sub("<person>", "person", caption)
-        # urls:
-        caption = re.sub(
-            r"\b((?:https?:(?:\/{1,3}|[a-zA-Z0-9%])|[a-zA-Z0-9.\-]+ \
-            [.](?:com|co|ru|net|org|edu|gov|it)[\w/-]*\b\/?(?!@)))",  # noqa
-            "",
-            caption,
-        )  # regex for urls
-        caption = re.sub(
-            r"\b((?:www:(?:\/{1,3}|[a-zA-Z0-9%])|[a-zA-Z0-9.\-]+ \
-            [.](?:com|co|ru|net|org|edu|gov|it)[\w/-]*\b\/?(?!@)))",  # noqa
-            "",
-            caption,
-        )  # regex for urls
-        # html:
-        caption = BeautifulSoup(caption, features="html.parser").text
-
-        # @<nickname>
-        caption = re.sub(r"@[\w\d]+\b", "", caption)
-
-        # 31C0—31EF CJK Strokes
-        # 31F0—31FF Katakana Phonetic Extensions
-        # 3200—32FF Enclosed CJK Letters and Months
-        # 3300—33FF CJK Compatibility
-        # 3400—4DBF CJK Unified Ideographs Extension A
-        # 4DC0—4DFF Yijing Hexagram Symbols
-        # 4E00—9FFF CJK Unified Ideographs
-        caption = re.sub(r"[\u31c0-\u31ef]+", "", caption)
-        caption = re.sub(r"[\u31f0-\u31ff]+", "", caption)
-        caption = re.sub(r"[\u3200-\u32ff]+", "", caption)
-        caption = re.sub(r"[\u3300-\u33ff]+", "", caption)
-        caption = re.sub(r"[\u3400-\u4dbf]+", "", caption)
-        caption = re.sub(r"[\u4dc0-\u4dff]+", "", caption)
-        caption = re.sub(r"[\u4e00-\u9fff]+", "", caption)
-        #######################################################
-
-        # все виды тире / all types of dash --> "-"
-        caption = re.sub(
-            # noqa
-            r"[\u002D\u058A\u05BE\u1400\u1806\u2010-" +
-            "\u2015\u2E17\u2E1A\u2E3A\u2E3B\u2E40\u301C\u3030\u30A0\uFE31\uFE32\uFE58\uFE63\uFF0D]+",
-            "-",
-            caption,
-        )
-
-        # кавычки к одному стандарту
-        caption = re.sub(r"[`´«»“”¨]", '"', caption)
-        caption = re.sub(r"[‘’]", "'", caption)
-
-        # &quot;
-        caption = re.sub(r"&quot;?", "", caption)
-        # &amp
-        caption = re.sub(r"&amp", "", caption)
-
-        # ip adresses:
-        caption = re.sub(r"\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}", " ", caption)
-
-        # article ids:
-        caption = re.sub(r"\d:\d\d\s+$", "", caption)
-
-        # \n
-        caption = re.sub(r"\\n", " ", caption)
-
-        # "#123"
-        caption = re.sub(r"#\d{1,3}\b", "", caption)
-        # "#12345.."
-        caption = re.sub(r"#\d{5,}\b", "", caption)
-        # "123456.."
-        caption = re.sub(r"\b\d{6,}\b", "", caption)
-        # filenames:
-        caption = re.sub(r"[\S]+\.(?:png|jpg|jpeg|bmp|webp|eps|pdf|apk|mp4)", "", caption)
-
-        #
-        caption = re.sub(r"[\"\']{2,}", r'"', caption)  # """AUSVERKAUFT"""
-        caption = re.sub(r"[\.]{2,}", r" ", caption)  # """AUSVERKAUFT"""
-
-        caption = re.sub(BAD_PUNCT_REGEX, r" ", caption)  # ***AUSVERKAUFT***, #AUSVERKAUFT
-        caption = re.sub(r"\s+\.\s+", r" ", caption)  # " . "
-
-        # this-is-my-cute-cat / this_is_my_cute_cat
-        regex2 = re.compile(r"(?:\-|\_)")
-        if len(re.findall(regex2, caption)) > 3:
-            caption = re.sub(regex2, " ", caption)
-
-        caption = self._basic_clean(caption)
-
-        caption = re.sub(r"\b[a-zA-Z]{1,3}\d{3,15}\b", "", caption)  # jc6640
-        caption = re.sub(r"\b[a-zA-Z]+\d+[a-zA-Z]+\b", "", caption)  # jc6640vc
-        caption = re.sub(r"\b\d+[a-zA-Z]+\d+\b", "", caption)  # 6640vc231
-
-        caption = re.sub(r"(worldwide\s+)?(free\s+)?shipping", "", caption)
-        caption = re.sub(r"(free\s)?download(\sfree)?", "", caption)
-        caption = re.sub(r"\bclick\b\s(?:for|on)\s\w+", "", caption)
-        caption = re.sub(r"\b(?:png|jpg|jpeg|bmp|webp|eps|pdf|apk|mp4)(\simage[s]?)?", "", caption)
-        caption = re.sub(r"\bpage\s+\d+\b", "", caption)
-
-        caption = re.sub(r"\b\d*[a-zA-Z]+\d+[a-zA-Z]+\d+[a-zA-Z\d]*\b", r" ", caption)  # j2d1a2a...
-
-        caption = re.sub(r"\b\d+\.?\d*[xх×]\d+\.?\d*\b", "", caption)
-
-        caption = re.sub(r"\b\s+\:\s+", r": ", caption)
-        caption = re.sub(r"(\D[,\./])\b", r"\1 ", caption)
-        caption = re.sub(r"\s+", " ", caption)
-
-        caption.strip()
-
-        caption = re.sub(r"^[\"\']([\w\W]+)[\"\']$", r"\1", caption)
-        caption = re.sub(r"^[\'\_,\-\:;]", r"", caption)
-        caption = re.sub(r"[\'\_,\-\:\-\+]$", r"", caption)
-        caption = re.sub(r"^\.\S+$", "", caption)
-
-        return caption.strip()
-
-    def _text_preprocessing(self, text, use_text_preprocessing: bool = True):
-        if use_text_preprocessing:
-            # The exact text cleaning as was in the training stage:
-            text = self._clean_caption(text)
-            text = self._clean_caption(text)
-            return text
-        else:
-            return text.lower().strip()
-

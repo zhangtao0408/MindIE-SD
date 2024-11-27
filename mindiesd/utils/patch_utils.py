@@ -14,16 +14,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# This source code is licensed under the license found in the
-# LICENSE file in the root directory of this source tree.
-# --------------------------------------------------------
-# References:
-# DistVAE : https://github.com/xdit-project/DistVAE/blob/main/distvae/modules/patch_utils.py
-# --------------------------------------------------------
-
 import torch
 import torch.nn as nn
-from torch.nn import functional as F
 import torch.distributed as dist
 
 
@@ -53,7 +45,6 @@ class Depatchify(nn.Module):
         self.world_size = dist.get_world_size()
 
     def forward(self, patch_hidden_state, dim, is_overlap):
-        patch_shape = list(patch_hidden_state.shape)
         if is_overlap:
             overlap = self.rank % 2
             start_idx = overlap

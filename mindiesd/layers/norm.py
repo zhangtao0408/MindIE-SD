@@ -22,9 +22,8 @@ from torch.nn import init
 import torch_npu
 from torch.nn.parameter import Parameter
 import torch.distributed as dist
-from mindiesd.layers.utils import rearrange
 from mindiesd.utils.utils import is_npu_available
-from ..utils.log import logger
+from ..utils import ParametersInvalid
 
 
 def get_normalization_helper(norm_type: str, norm_dim: int, eps: float = 1e-5):
@@ -36,9 +35,7 @@ def get_normalization_helper(norm_type: str, norm_dim: int, eps: float = 1e-5):
         case 'llama_rms_norm':
             return LlamaRMSNorm(norm_dim, eps=eps)
         case _:
-            error_msg = "`norm_type` is not supported!"
-            logger.error(error_msg)
-            raise ValueError(error_msg)
+            raise ParametersInvalid(f"Unsupported norm_type:{norm_type}.")
 
 
 class AdaLayerNorm(nn.Module):
@@ -103,7 +100,7 @@ class PatchGroupNorm3d(nn.Module):
         if self.affine:
             self.init_weight_bias()
         else:
-            self.register_parameter()
+            self.init_register_parameter()
 
         self.reset_parameters()
 
@@ -117,7 +114,7 @@ class PatchGroupNorm3d(nn.Module):
         self.weight = Parameter(torch.empty(self.num_channels, self.factory_kwargs))
         self.bias = Parameter(torch.empty(self.num_channels, self.factory_kwargs))
 
-    def register_parameter(self):
+    def init_register_parameter(self):
         self.register_parameter('weight', None)
         self.register_parameter('bias', None)
 

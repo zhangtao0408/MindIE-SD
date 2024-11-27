@@ -18,23 +18,21 @@ import os
 import json
 import inspect
 from typing import Dict, Tuple
-from .utils.log import logger
+from .utils import logger, ParametersInvalid
+from .utils import file_utils
 
 
 class ConfigMixin:
     config_name = None
-    
+
     @classmethod
     def load_config(cls, model_path, **kwargs) -> Tuple[Dict, Dict]:
         if cls.config_name is None:
-            logger.error("config_name is not defined.")
-            raise ValueError("config_name is not defined.")
-        
-        config_path = os.path.join(model_path, cls.config_name)
-        if not (os.path.exists(config_path) and os.path.isfile(config_path)):
-            logger.error("%s is not found in %s!", cls.config_name, model_path)
-            raise ValueError("%s is not found in %s!" % (cls.config_name, model_path))
+            raise ParametersInvalid("Attr config_name is none.")
 
+        model_path = file_utils.standardize_path(model_path)
+        file_utils.check_dir_safety(model_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
+        config_path = os.path.join(model_path, cls.config_name)
         config_dict = _load_json_dict(config_path)
 
         # get all required parameters
@@ -60,6 +58,7 @@ class ConfigMixin:
 
 
 def _load_json_dict(config_path):
-    with open(config_path, "r", encoding="utf-8") as reader:
+    with file_utils.safe_open(config_path, "r", encoding="utf-8", 
+                              permission_mode=file_utils.CONFIG_FILE_PERMISSION) as reader:
         data = reader.read()
     return json.loads(data, strict=False)

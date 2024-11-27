@@ -9,3 +9,7 @@ mindiesd/__pycache__/
 mindiesd.egg-info/
 *.pyc
 kernel_meta/
+
+# test files
+tests/test_file/
+*.pth

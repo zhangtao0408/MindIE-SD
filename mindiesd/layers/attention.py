@@ -16,17 +16,8 @@
 
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
-# --------------------------------------------------------
-# References:
-# PixArt: https://github.com/PixArt-alpha/PixArt-alpha
-# Latte:  https://github.com/Vchitect/Latte
-# DiT:    https://github.com/facebookresearch/DiT/tree/main
-# GLIDE:  https://github.com/openai/glide-text2im
-# MAE:    https://github.com/facebookresearch/mae/blob/main/models_mae.py
-# --------------------------------------------------------
 
 import math
-import logging
 import inspect
 from typing import Optional, Tuple
 
@@ -37,12 +28,10 @@ import torch_npu
 
 from .norm import get_normalization_helper, LlamaRMSNorm
 from .embedding import get_embedding_helper
+from .flash_attention import npu_flash_attn_func
 from ..utils.utils import is_npu_available
 from ..models.comm import all_to_all
-
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
-MAX_TOKENS = 2147483647
+from ..utils import ParametersInvalid, ConfigError
 
 
 class Attention(nn.Module):
@@ -58,7 +47,8 @@ class Attention(nn.Module):
     ) -> None:
         super().__init__()
         if dimension % num_heads != 0:
-            logger.warning("dimension should be divisible by num_heads")
+            raise ParametersInvalid(f"Input dimension:{dimension} should be divisible by num_heads:{num_heads}.")
+
         self.dimension = dimension
         self.num_heads = num_heads
         self.head_dim = dimension // num_heads
@@ -74,30 +64,15 @@ class Attention(nn.Module):
         if rope is not None:
             self.rope = True
             self.rotary_emb = rope
+        self.scale = 1.0 / math.sqrt(self.head_dim)
 
     def t_flash_attention(self, q, k, v):
-        x = torch_npu.npu_fusion_attention(
-            q, k, v, self.num_heads, input_layout="BNSD",
-            pse=None,
-            scale=self.scale,
-            pre_tockens=MAX_TOKENS,
-            next_tockens=MAX_TOKENS,
-            keep_prob=1.,
-            sync=False,
-            inner_precise=0,
-        )[0]
-
+        x = npu_flash_attn_func(q, k, v, scale=self.scale)
         x = x.transpose(1, 2)
         return x
 
     def s_flash_attention(self, q, k, v):
-        x = torch_npu.npu_prompt_flash_attention(
-            q, k, v, num_heads=self.num_heads,
-            input_layout="BNSD",
-            scale_value=1.0 / math.sqrt(self.head_dim),
-            pre_tokens=MAX_TOKENS,
-            next_tokens=MAX_TOKENS,
-            sparse_mode=0)
+        x = npu_flash_attn_func(q, k, v, scale=self.scale)
         x = x.transpose(1, 2)
         return x
 
@@ -132,18 +107,8 @@ class Attention(nn.Module):
                 else:
                     x = self.s_flash_attention(q, k, v)
             else:
-                from flash_attn import flash_attn_func
-
-                # (B, #heads, N, #dim) -> (B, N, #heads, #dim)
-                q = q.permute(0, 2, 1, 3)
-                k = k.permute(0, 2, 1, 3)
-                v = v.permute(0, 2, 1, 3)
-                x = flash_attn_func(
-                    q,
-                    k,
-                    v,
-                    softmax_scale=self.scale,
-                )
+                raise ConfigError(
+                    f"Unsupported configuration: NPU available: {is_npu_available()}.")
         else:
             x = self.no_fused_flash_attention(q, k, v)
 
@@ -158,8 +123,12 @@ class Attention(nn.Module):
 class MultiHeadCrossAttention(nn.Module):
     def __init__(self, d_model, num_heads):
         super(MultiHeadCrossAttention, self).__init__()
+        if num_heads <= 0:
+            raise ParametersInvalid(f"Input num_heads should be greater than zero, but got {num_heads}.")
+        if d_model <= 0:
+            raise ParametersInvalid(f"Input d_model should be greater than zero, but got {d_model}.")
         if d_model % num_heads != 0:
-            logger.warning("d_model must be divisible by num_heads")
+            raise ParametersInvalid(f"Input d_model:{d_model} must be divisible by num_heads:{num_heads}.")
 
         self.d_model = d_model
         self.num_heads = num_heads
@@ -168,50 +137,27 @@ class MultiHeadCrossAttention(nn.Module):
         self.q_linear = nn.Linear(d_model, d_model)
         self.kv_linear = nn.Linear(d_model, d_model * 2)
         self.proj = nn.Linear(d_model, d_model)
+        self.scale = 1.0 / math.sqrt(self.head_dim)
 
     def forward(self, x, cond, mask=None):
         # query/value: img tokens; key: condition; mask: if padding tokens
-        x_shape0_b, x_shape1_n, x_shape2_c = x.shape  # 2,32400,1152
+        x_shape0_b, x_shape1_n, x_shape2_c = x.shape
 
         if is_npu_available() and x.dtype in [torch.float16, torch.bfloat16]:
-            q = self.q_linear(x).view(-1, self.num_heads, self.head_dim)
-            kv = self.kv_linear(cond).view(-1, 2, self.num_heads, self.head_dim)
-            k, v = kv.unbind(1)
-
-            actual_seq_qlen = []
-            actual_seq_kvlen = []
-            if mask is not None:
-                ans = 0
-                for _ in range(x_shape0_b):
-                    ans += x_shape1_n
-                    actual_seq_qlen.append(ans)
-                ans = 0
-                for m in mask:
-                    ans += m
-                    actual_seq_kvlen.append(ans)
-
-            x = torch_npu.npu_fusion_attention(
-                q, k, v, self.num_heads, input_layout="TND",
-                pse=None,
-                scale=1.0 / math.sqrt(self.head_dim),
-                pre_tockens=MAX_TOKENS,
-                next_tockens=MAX_TOKENS,
-                actual_seq_qlen=tuple(actual_seq_qlen),
-                actual_seq_kvlen=tuple(actual_seq_kvlen),
-                keep_prob=1.,
-                sparse_mode=0,
-            )[0]
-        else:
-            q = self.q_linear(x).view(1, -1, self.num_heads, self.head_dim)
-            kv = self.kv_linear(cond).view(1, -1, 2, self.num_heads, self.head_dim)
+            q = self.q_linear(x).view(x_shape0_b, x_shape1_n, self.num_heads, self.head_dim)
+            kv = self.kv_linear(cond).view(x_shape0_b, -1, 2, self.num_heads, self.head_dim)
             k, v = kv.unbind(2)
+            q = q.transpose(1, 2)
+            k = k.transpose(1, 2)
+            v = v.transpose(1, 2)
 
-            attn_bias = None
-            if mask is not None:
-                attn_bias = xformers.ops.fmha.BlockDiagonalMask.from_seqlens([x_shape1_n] * x_shape0_b, mask)
-            x = xformers.ops.memory_efficient_attention(q, k, v, attn_bias=attn_bias)
+            x = npu_flash_attn_func(q, k, v, scale=self.scale)
+            x = x.transpose(1, 2)
+        else:
+            raise ConfigError(
+                    f"Unsupported configuration: NPU available: {is_npu_available()}.")
 
-        x = x.view(x_shape0_b, -1, x_shape2_c)
+        x = x.reshape(x_shape0_b, -1, x_shape2_c)
         x = self.proj(x)
         return x
 
@@ -279,8 +225,7 @@ class ReconstitutionAttention(nn.Module):
 
         self.num_heads = num_heads
         if head_dim <= 0:
-            logger.error("`head_dim` must be greater than 0.")
-            raise ValueError("`head_dim` must be greater than 0.")
+            raise ParametersInvalid(f"Input head_dim should be greater than zero, but got {head_dim}.")
         self.head_dim = head_dim
 
         self.is_cross_attention = cross_attention_dim is not None
@@ -383,14 +328,12 @@ class AttnProcessor:
         **kwargs,
     ) -> torch.Tensor:
         if hidden_states is None:
-            logger.error("`hidden_states` can not be None.")
-            raise ValueError("`hidden_states` can not be None.")
+            raise ParametersInvalid("Input hidden_states should not be none.")
 
         # only support BNC now.
-        if hidden_states.ndim != 3: # 3: BNC.
-            logger.error("`hidden_states` dim must be 3, but got %d", hidden_states.ndim)
-            raise ValueError(f"`hidden_states` dim must be 3, but got {hidden_states.ndim}")
-        
+        if hidden_states.ndim != 3: # 3: BNC
+            raise ParametersInvalid(f"The dimensions of hidden_states should be 3, but got {hidden_states.ndim}")
+
         batch_size = hidden_states.shape[0]
         
         if attn.group_norm is not None:

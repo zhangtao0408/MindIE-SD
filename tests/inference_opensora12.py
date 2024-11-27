@@ -128,7 +128,7 @@ def infer(args):
         prompts = args.prompts
     else:
         lines_list = []
-        with open('./tests/t2v_soze.txt', 'r') as file:
+        with open('./tests/t2v_sora.txt', 'r') as file:
             for line in file:
                 line = line.strip()
                 lines_list.append(line)
@@ -142,7 +142,7 @@ def infer(args):
     pipe = OpenSoraPipeline12.from_pretrained(model_path=args.path,
                                               num_frames=args.num_frames, image_size=args.image_size, fps=args.fps,
                                               enable_sequence_parallelism=args.enable_sequence_parallelism,
-                                              dtype=torch.bfloat16)
+                                              dtype=dtype)
     pipe = compile_pipe(pipe)
 
     for i in range(loops):
