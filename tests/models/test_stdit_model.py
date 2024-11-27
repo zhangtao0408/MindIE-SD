@@ -202,6 +202,23 @@ class TestDiffusionModel(unittest.TestCase):
             test_model = None
             torch.npu.empty_cache()
         self.assertIsNone(test_model)
+    
+    @torch.no_grad()
+    def test_default_param_none(self):
+        x = torch.randn([2, 4, 9, 90, 160], dtype=torch.bfloat16)
+        timestep = torch.randint(0, 1000, [2], dtype=torch.float32)
+        y = torch.randn([2, 1, 300, 4096], dtype=torch.bfloat16)
+        device = NPU
+        self.model.to(device).eval()
+        x = x.to(device)
+        y = y.to(device)
+        timestep = timestep.to(device)
+        fps = None
+        height = None
+        width = None
+        result = self.model.forward(x, timestep, y, fps=fps, width=width, height=height).reshape(1, -1)
+        result = self.model.forward(x, timestep, y).reshape(1, -1)
+        self.assertIsInstance(result, torch.Tensor)
 
 
 if __name__ == '__main__':

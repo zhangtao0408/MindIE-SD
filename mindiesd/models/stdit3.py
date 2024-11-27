@@ -14,6 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 import functools
+from typing import Tuple
 
 import numpy as np
 import torch
@@ -38,8 +39,11 @@ from mindiesd.models.comm import (
 )
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.models.parallel_mgr import get_sequence_parallel_group
+from mindiesd.utils import ConfigError, ParametersInvalid
 
-from ..utils import ConfigError, ParametersInvalid
+
+MAX_IN_CHANNELS = 4
+MAX_CAPTIOIN_CHANNELS = 4096
 
 
 def check_init_params(func):
@@ -59,18 +63,26 @@ def check_init_params(func):
             'cache_start_steps': int
         }
 
-        # 检查68行中STDiT3Config中的值是否符合类型，不符合发挥TypeError
+        # 检查STDiT3Config中的值是否符合类型，不符合发挥TypeError
         for param_name, param_type in expected_params.items():
             if not isinstance(getattr(config, param_name), param_type):
                 raise ConfigError(
-                    f'Parameter:{param_name} must be of type:{param_type}, but got {type(getattr(config, param_name))}')
-
-        # 检查int是否都是大于0的
-        for param_name in ['in_channels', 'caption_channels', 'cache_interval', 'cache_start', 'num_cache_layer',
-                           'cache_start_steps']:
-            if getattr(config, param_name) <= 0:
+                    f'Parameter:{param_name} must be of type:{param_type}, but got {type(getattr(config, param_name))}'
+                )
+        
+        # Define expected parameter targets
+        expected_targets = {
+            'in_channels': MAX_IN_CHANNELS,
+            'caption_channels': MAX_CAPTIOIN_CHANNELS
+        }
+        
+        # 检查STDiT3Config中的值是否都在目标范围
+        for param_name, param_target in expected_targets.items():
+            if getattr(config, param_name) < 1 or getattr(config, param_name) > param_target:
                 raise ConfigError(
-                    f'Parameter:{param_name} must be greater than 0, but got {getattr(config, param_name)}')
+                    f"Parameter:{param_name} must be in {[1, param_target]}, but got {getattr(config, param_name)}"
+                )
+
         return func(self, config)
 
     return wrapper
@@ -85,7 +97,7 @@ def check_forward_params(func):
             "y": torch.Tensor,
             "mask": (torch.Tensor, type(None)),
             "x_mask": (torch.Tensor, type(None)),
-            "fps": (torch.Tensor, int, float, type(None)),
+            "fps": (torch.Tensor, type(None)),
             "height": (torch.Tensor, type(None)),
             "width": (torch.Tensor, type(None)),
             "t_idx": int
@@ -111,6 +123,13 @@ def check_forward_params(func):
         if width is not None and width.dim() != 1:
             raise ParametersInvalid(f"width must be a 1D tensor or None, but got {width.dim()}")
 
+        if fps is None:
+            fps = torch.tensor([8], device=x.device)
+        if height is None:
+            height = torch.tensor([720], device=x.device)
+        if width is None:
+            width = torch.tensor([1280], device=x.device)
+
         return func(self, x, timestep, y, mask, x_mask, fps, height, width, t_idx, **kwargs)
 
     return wrapper
@@ -121,7 +140,7 @@ class STDiT3Config(ConfigMixin):
 
     def __init__(
             self,
-            input_size=(None, None, None),
+            input_size: Tuple[int, int, int] = (None, None, None),
             in_channels: int = 4,
             caption_channels: int = 4096,
             enable_flash_attn: bool = True,
@@ -139,27 +158,11 @@ class STDiT3Config(ConfigMixin):
         self.caption_channels = caption_channels
         self.enable_flash_attn = enable_flash_attn
         self.enable_sequence_parallelism = enable_sequence_parallelism
-
-        self.input_sq_size = 512
-        self.patch_size = (1, 2, 2)
-        self.hidden_size = 1152
-        self.depth = 28
-        self.num_heads = 16
-        self.mlp_ratio = 4.0
-        self.pred_sigma = True
-        self.model_max_length = 300
-        self.qk_norm = True
-        self.only_train_temporal = False
-        self.freeze_y_embedder = False
-        self.skip_y_embedder = False
-
         self.use_cache = use_cache
         self.cache_interval = cache_interval
         self.cache_start = cache_start
         self.num_cache_layer = num_cache_layer
         self.cache_start_steps = cache_start_steps
-
-        super().__init__()
 
 
 class T2IFinalLayer(nn.Module):
@@ -355,24 +358,24 @@ class STDiT3(DiffusionModel):
     def __init__(self, config):
         super().__init__(config)
 
-        self.pred_sigma = config.pred_sigma
+        self.pred_sigma = True
         self.in_channels = config.in_channels
-        self.out_channels = config.in_channels * 2 if config.pred_sigma else config.in_channels
+        self.out_channels = config.in_channels * 2 if self.pred_sigma else config.in_channels
 
         # model size related
-        self.depth = config.depth
-        self.mlp_ratio = config.mlp_ratio
-        self.hidden_size = config.hidden_size
-        self.num_heads = config.num_heads
+        self.depth = 28
+        self.mlp_ratio = 4.0
+        self.hidden_size = 1152
+        self.num_heads = 16
 
         # computation related
         self.enable_flash_attn = config.enable_flash_attn
         self.enable_sequence_parallelism = config.enable_sequence_parallelism
 
         # input size related
-        self.patch_size = config.patch_size
-        self.input_sq_size = config.input_sq_size
-        self.pos_embed = PositionEmbedding2D(config.hidden_size)
+        self.patch_size = (1, 2, 2)
+        self.input_sq_size = 512
+        self.pos_embed = PositionEmbedding2D(self.hidden_size)
         self.rope = RotaryEmbedding(dim=self.hidden_size // self.num_heads)
 
         # embedding
@@ -381,24 +384,26 @@ class STDiT3(DiffusionModel):
         self._init_blocks(config)
 
         # final layer
-        self.final_layer = T2IFinalLayer(config.hidden_size, np.prod(self.patch_size), self.out_channels)
+        self.final_layer = T2IFinalLayer(self.hidden_size, np.prod(self.patch_size), self.out_channels)
 
         self._initialize_weights()
-        if config.only_train_temporal:
-            for param in self.parameters():
-                param.requires_grad = False
-            for block in self.temporal_blocks:
-                for param in block.parameters():
-                    param.requires_grad = True
-
-        if config.freeze_y_embedder:
-            for param in self.y_embedder.parameters():
-                param.requires_grad = False
 
         self._init_cache(config)
 
     @check_forward_params
-    def forward(self, x, timestep, y, mask=None, x_mask=None, fps=None, height=None, width=None, t_idx=0, **kwargs):
+    def forward(
+        self, 
+        x: torch.Tensor, 
+        timestep: torch.Tensor, 
+        y: torch.Tensor, 
+        mask: torch.Tensor = None, 
+        x_mask: torch.Tensor = None, 
+        fps: torch.Tensor = None, 
+        height: torch.Tensor = None, 
+        width: torch.Tensor = None, 
+        t_idx: int = 0, 
+        **kwargs
+    ) -> torch.Tensor:
 
         dtype = self.x_embedder.proj.weight.dtype
         x = x.to(dtype)
@@ -437,18 +442,18 @@ class STDiT3(DiffusionModel):
         return x
 
     def _init_embedding(self, config):
-        self.x_embedder = PatchEmbed3D(config.patch_size, config.in_channels, config.hidden_size)
-        self.t_embedder = TimestepEmbedder(config.hidden_size)
+        self.x_embedder = PatchEmbed3D(self.patch_size, config.in_channels, self.hidden_size)
+        self.t_embedder = TimestepEmbedder(self.hidden_size)
         self.fps_embedder = SizeEmbedder(self.hidden_size)
         self.t_block = nn.Sequential(
             nn.SiLU(),
-            nn.Linear(config.hidden_size, 6 * config.hidden_size, bias=True),
+            nn.Linear(self.hidden_size, 6 * self.hidden_size, bias=True),
         )
         self.y_embedder = CaptionEmbedder(
             in_channels=config.caption_channels,
-            hidden_size=config.hidden_size,
+            hidden_size=self.hidden_size,
             act_layer=approx_gelu,
-            token_num=config.model_max_length,
+            token_num=300,
         )
 
     def _init_blocks(self, config):
@@ -456,14 +461,14 @@ class STDiT3(DiffusionModel):
         self.spatial_blocks = nn.ModuleList(
             [
                 STDiT3Block(
-                    hidden_size=config.hidden_size,
-                    num_heads=config.num_heads,
-                    mlp_ratio=config.mlp_ratio,
-                    qk_norm=config.qk_norm,
+                    hidden_size=self.hidden_size,
+                    num_heads=self.num_heads,
+                    mlp_ratio=self.mlp_ratio,
+                    qk_norm=True,
                     enable_flash_attn=config.enable_flash_attn,
                     enable_sequence_parallelism=config.enable_sequence_parallelism,
                 )
-                for _ in range(config.depth)
+                for _ in range(self.depth)
             ]
         )
 
@@ -471,16 +476,16 @@ class STDiT3(DiffusionModel):
         self.temporal_blocks = nn.ModuleList(
             [
                 STDiT3Block(
-                    hidden_size=config.hidden_size,
-                    num_heads=config.num_heads,
-                    mlp_ratio=config.mlp_ratio,
-                    qk_norm=config.qk_norm,
+                    hidden_size=self.hidden_size,
+                    num_heads=self.num_heads,
+                    mlp_ratio=self.mlp_ratio,
+                    qk_norm=True,
                     enable_flash_attn=config.enable_flash_attn,
                     enable_sequence_parallelism=config.enable_sequence_parallelism,
                     temporal=True,
                     rope=self.rope.rotate_queries_or_keys,
                 )
-                for _ in range(config.depth)
+                for _ in range(self.depth)
             ]
         )
 
@@ -549,12 +554,8 @@ class STDiT3(DiffusionModel):
         return x
 
     def _get_y_embed(self, y, mask):
-        if self.config.skip_y_embedder:
-            y_lens = mask
-            if isinstance(y_lens, torch.Tensor):
-                y_lens = y_lens.long().tolist()
-        else:
-            y, y_lens = self._encode_text(y, mask)
+        y, y_lens = self._encode_text(y, mask)
+
         return y, y_lens
 
     def _encode_text(self, y, mask=None):
