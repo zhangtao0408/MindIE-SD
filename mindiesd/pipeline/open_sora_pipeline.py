@@ -32,7 +32,7 @@ from ..models import STDiT3, VideoAutoencoder
 from ..schedulers import RFlowScheduler
 from ..utils import ParametersInvalid, ModelInitError
 
-torch.npu.config.allow_internal_format = False
+torch_npu.npu.config.allow_internal_format = False
 NUM_FRAMES = 'num_frames'
 
 
