@@ -73,7 +73,8 @@ def validate_step(func):
         if len(timesteps) <= i:
             raise ParametersInvalid(f'Length of timesteps:{len(timesteps)} must be greater than i:{i}')
         if guidance_scale > MAX_GUIDANCE_SCALE:
-            raise ParametersInvalid(f'guidance_scale:{guidance_scale} must be greater than {MAX_GUIDANCE_SCALE}')
+            raise ParametersInvalid(f'guidance_scale:{guidance_scale}'
+                                    f'must be less than or equal to {MAX_GUIDANCE_SCALE}')
         return func(self, pred, timesteps, i, noise, guidance_scale)
 
     return wrapper
