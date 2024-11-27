@@ -21,6 +21,7 @@ import torch
 import numpy as np
 
 IMG_FPS = 8
+MAX_SEED = 2**64
 
 
 def is_npu_available():
