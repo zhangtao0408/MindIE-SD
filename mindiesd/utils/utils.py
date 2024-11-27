@@ -25,6 +25,7 @@ MAX_NUM_TIMESTEPS = 1000
 MAX_SAMPLING_STEPS = 330
 MAX_GUIDANCE_SCALE = 10.0
 
+
 def is_npu_available():
     "Checks if `torch_npu` is installed and potentially if a NPU is in the environment"
     if importlib.util.find_spec("torch") is None or importlib.util.find_spec("torch_npu") is None:
