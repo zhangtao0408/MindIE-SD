@@ -58,7 +58,7 @@ class TestLog(unittest.TestCase):
     def test_log_repetitive_space(self):
         error_log = "test" + "  " * 10 + "logs!"
         logger.info(error_log)
-        self.assertNotIn(" ", self.string_io.getvalue().rstrip('\n'))
+        self.assertNotIn("  ", self.string_io.getvalue().rstrip('\n'))
         # 清空StringIO
         self.string_io.truncate(0)
         self.string_io.seek(0)
