@@ -48,16 +48,6 @@ def get_embedding_helper(embedding_type: str, embdding_dim: int):
 
 
 class PatchEmbed3D(nn.Module):
-    """
-    Video to Patch Embedding.
-    Args:
-        patch_size (tuple[int, int, int]): Patch token size. Default: (2,4,4).
-        in_chans (int): Number of input video channels. Default: 3.
-        embed_dim (int): Number of linear projection output channels. Default: 96.
-        norm_layer (nn.Module, optional): Normalization layer. Default: None.
-    Adapted Models: Open-Sora
-    """
-
     def __init__(
             self,
             patch_size=(2, 4, 4),
@@ -66,6 +56,16 @@ class PatchEmbed3D(nn.Module):
             norm_layer=None,
             flatten=True,
     ):
+        """
+        Video to Patch Embedding.
+        Args:
+            patch_size (tuple[int, int, int]): Patch token size. Default: (2,4,4).
+            in_chans (int): Number of input video channels. Default: 3.
+            embed_dim (int): Number of linear projection output channels. Default: 96.
+            norm_layer (nn.Module, optional): Normalization layer. Default: None.
+        Adapted Models: Open-Sora
+        """
+        
         super().__init__()
         self.patch_size = patch_size
         self.flatten = flatten
@@ -106,16 +106,6 @@ class PatchEmbed3D(nn.Module):
 
 
 class PatchEmbed2D(nn.Module):
-    """
-    2D Image to Patch Embedding but with video.
-    Args:
-        patch_size (int): Patch token size. Default: 16.
-        in_chans (int): Number of input video channels. Default: 3.
-        embed_dim (int): Number of linear projection output channels. Default: 768.
-        bias (bool): If true, use bias.
-    Adapted Models: Open-Sora-Plan
-    """
-
     def __init__(
         self,
         patch_size=16,
@@ -123,6 +113,16 @@ class PatchEmbed2D(nn.Module):
         embed_dim=768,
         bias=True,
     ):
+        """
+        2D Image to Patch Embedding but with video.
+        Args:
+            patch_size (int): Patch token size. Default: 16.
+            in_chans (int): Number of input video channels. Default: 3.
+            embed_dim (int): Number of linear projection output channels. Default: 768.
+            bias (bool): If true, use bias.
+        Adapted Models: Open-Sora-Plan
+        """
+
         super().__init__()
         self.proj = nn.Conv2d(
             in_channels,
@@ -183,17 +183,6 @@ def cal_1d_sincos_embed(
 
 
 class SinCosPositionEmbed1D(nn.Module):
-    """
-    Create 1d sinusoidal embeddings.
-    Args:
-        embed_dim (int): The dimension of the embeddings.
-        step (int): The step of frequences.
-        flip (bool): If true, return [cos, cos, ..., sin, sin], else return [sin, sin ..., cos, cos].
-        max_period (int): Controls the minimum frequency of the embeddings.
-        cache1d (bool): If true, use cache.
-        size (int): The size of cache.
-    """
-
     def __init__(
         self,
         embed_dim: int,
@@ -203,6 +192,17 @@ class SinCosPositionEmbed1D(nn.Module):
         cache1d: bool = True,
         size: int = 128
     ):
+        """
+        Create 1d sinusoidal embeddings.
+        Args:
+            embed_dim (int): The dimension of the embeddings.
+            step (int): The step of frequences.
+            flip (bool): If true, return [cos, cos, ..., sin, sin], else return [sin, sin ..., cos, cos].
+            max_period (int): Controls the minimum frequency of the embeddings.
+            cache1d (bool): If true, use cache.
+            size (int): The size of cache.
+        """
+        
         super().__init__()
         self.embed_dim = embed_dim
         self.step = step
@@ -241,18 +241,18 @@ class SinCosPositionEmbed1D(nn.Module):
 
 
 class TimestepEmbedder(SinCosPositionEmbed1D):
-    """
-    Embeds scalar timesteps into vector representations.
-    Args:
-        hidden_size (int): Number of linear projection output channels.
-        frequency_embedding_size (int): Number of frequency embedding size. Default: 256.
-        flip (bool): If true, return [cos, cos, ..., sin, sin], else return [sin, sin ..., cos, cos].
-        cache1d (bool): If true, use cache.
-        size (int): The size of cache.
-    Adapted Models: Open-Sora, HunyuanDit, SD3
-    """
-
     def __init__(self, hidden_size, frequency_embedding_size=256, flip=True, cache1d=True, size=128):
+        """
+        Embeds scalar timesteps into vector representations.
+        Args:
+            hidden_size (int): Number of linear projection output channels.
+            frequency_embedding_size (int): Number of frequency embedding size. Default: 256.
+            flip (bool): If true, return [cos, cos, ..., sin, sin], else return [sin, sin ..., cos, cos].
+            cache1d (bool): If true, use cache.
+            size (int): The size of cache.
+        Adapted Models: Open-Sora, HunyuanDit, SD3
+        """
+        
         super().__init__(frequency_embedding_size, flip=flip, cache1d=cache1d, size=size)
         self.mlp = nn.Sequential(
             nn.Linear(frequency_embedding_size, hidden_size, bias=True),
@@ -269,18 +269,18 @@ class TimestepEmbedder(SinCosPositionEmbed1D):
 
 
 class SizeEmbedder(SinCosPositionEmbed1D):
-    """
-    Embeds scalar size into vector representations.
-    Args:
-        hidden_size (int): Number of linear projection output channels.
-        frequency_embedding_size (int): Number of frequency embedding size. Default: 256.
-        flip (bool): If true, return [cos, cos, ..., sin, sin], else return [sin, sin ..., cos, cos].
-        cache1d (bool): If true, use cache.
-        size (int): The size of cache.
-    Adapted Models: Open-Sora
-    """
-
     def __init__(self, hidden_size, frequency_embedding_size=256, flip=True, cache1d=True, size=128):
+        """
+        Embeds scalar size into vector representations.
+        Args:
+            hidden_size (int): Number of linear projection output channels.
+            frequency_embedding_size (int): Number of frequency embedding size. Default: 256.
+            flip (bool): If true, return [cos, cos, ..., sin, sin], else return [sin, sin ..., cos, cos].
+            cache1d (bool): If true, use cache.
+            size (int): The size of cache.
+        Adapted Models: Open-Sora
+        """
+        
         super().__init__(frequency_embedding_size, flip=flip, cache1d=cache1d, size=size)
         self.mlp = nn.Sequential(
             nn.Linear(frequency_embedding_size, hidden_size, bias=True),
@@ -314,16 +314,17 @@ class SizeEmbedder(SinCosPositionEmbed1D):
 
 
 class CombinedTimestepTextProjEmbeddings(SinCosPositionEmbed1D):
-    """
-    Args:
-        embedding_dim (int): Number of frequency embedding size.
-        pooled_projection_dim (int): Number of pooled projection channels.
-        flip (bool): If true, return [cos, cos, ..., sin, sin], else return [sin, sin ..., cos, cos].
-        cache1d (bool): If true, use cache.
-        size (int): The size of cache.
-    Adapted Models: SD3
-    """
     def __init__(self, embedding_dim, pooled_projection_dim, flip=True, cache1d=True, size=128):
+        """
+        Args:
+            embedding_dim (int): Number of frequency embedding size.
+            pooled_projection_dim (int): Number of pooled projection channels.
+            flip (bool): If true, return [cos, cos, ..., sin, sin], else return [sin, sin ..., cos, cos].
+            cache1d (bool): If true, use cache.
+            size (int): The size of cache.
+        Adapted Models: SD3
+        """
+        
         super().__init__(embed_dim=256, flip=flip, cache1d=cache1d, size=size)
 
         self.timestep_embedder = Mlp(
