@@ -126,15 +126,10 @@ class TestOpenSoraPipeline12(unittest.TestCase):
 
         pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
         prompts = ["test_prompts"]
-        expected_error_key = "The value of seed should be"
+        expected_error_key = "Input seed should be a non-negative integer"
         with self.assertRaises(Exception) as context:
-            seed1 = -5
-            result = pipe(prompts, seed=seed1)
-        self.assertIn(expected_error_key, str(context.exception))
-
-        with self.assertRaises(Exception) as context:
-            seed2 = 2**64 + 1
-            result = pipe(prompts, seed=seed2)
+            seed = -5
+            result = pipe(prompts, seed=seed)
         self.assertIn(expected_error_key, str(context.exception))
 
     def test_output_type_type_invalid(self):

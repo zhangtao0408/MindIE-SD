@@ -31,7 +31,6 @@ from ..utils import (
 from ..models import STDiT3, VideoAutoencoder
 from ..schedulers import RFlowScheduler
 from ..utils import ParametersInvalid, ModelInitError
-from ..utils.utils import MAX_SEED
 
 torch.npu.config.allow_internal_format = False
 NUM_FRAMES = 'num_frames'
@@ -57,8 +56,8 @@ def check_call_input(output_type, prompts, seed):
     if len(prompts[0]) == 0 or len(prompts[0]) >= MAX_PROMPT_LENGTH:
         raise ParametersInvalid(
             f"The length of th0 prompts should be (0, {MAX_PROMPT_LENGTH}), but got {len(prompts[0])}.")
-    if seed < 0 or seed > MAX_SEED:
-        raise ParametersInvalid(f"The value of seed should be [0, {MAX_SEED}], but got {seed}.")
+    if seed < 0:
+        raise ParametersInvalid(f"Input seed should be a non-negative integer, but got {seed}.")
     if output_type not in target_output_type:
         raise ParametersInvalid(f"The output_type:{output_type} not in target_output_type:{target_output_type}.")
 
@@ -92,7 +91,7 @@ class OpenSoraPipeline12(OpenSoraPipeline):
         self._check_init_input()
 
     @torch.no_grad()
-    def __call__(self, prompts, seed=42, output_type="latent"):
+    def __call__(self, prompts: List[str], seed: int = 42, output_type: str = "latent"):
         check_call_input(output_type, prompts, seed)
         stream = torch_npu.npu.Stream(self.device)
 
