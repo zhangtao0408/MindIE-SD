@@ -21,9 +21,6 @@ import torch
 import numpy as np
 
 IMG_FPS = 8
-MAX_NUM_TIMESTEPS = 1000
-MAX_SAMPLING_STEPS = 330
-MAX_GUIDANCE_SCALE = 10.0
 
 
 def is_npu_available():
