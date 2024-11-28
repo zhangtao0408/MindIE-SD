@@ -19,7 +19,6 @@
 
 import functools
 import math
-from math import pi
 from typing import Literal, Union, Optional
 
 import torch
@@ -28,9 +27,9 @@ import torch.nn.functional as F
 from torch import nn, einsum, broadcast_tensors, Tensor
 from einops import rearrange
 
-from .mlp import Mlp
-from ..utils.utils import exists, default
-from ..utils import logger, ParametersInvalid, ModelExecError, ModelInitError
+from mindiesd.utils.utils import exists, default
+from mindiesd.layers.mlp import Mlp
+from mindiesd.utils import ParametersInvalid, ModelExecError, ModelInitError
 
 
 LANG_FREQS = 'lang'
@@ -49,13 +48,14 @@ def get_embedding_helper(embedding_type: str, embdding_dim: int):
 
 
 class PatchEmbed3D(nn.Module):
-    """Video to Patch Embedding.
-
+    """
+    Video to Patch Embedding.
     Args:
-        patch_size (int): Patch token size. Default: (2,4,4).
+        patch_size (tuple[int, int, int]): Patch token size. Default: (2,4,4).
         in_chans (int): Number of input video channels. Default: 3.
         embed_dim (int): Number of linear projection output channels. Default: 96.
-        norm_layer (nn.Module, optional): Normalization layer. Default: None
+        norm_layer (nn.Module, optional): Normalization layer. Default: None.
+    Adapted Models: Open-Sora
     """
 
     def __init__(
@@ -80,75 +80,208 @@ class PatchEmbed3D(nn.Module):
             self.norm = None
 
     def forward(self, x):
-        """Forward function."""
         # padding
         _, _, x_shape2_d, x_shape3_h, x_shape4_w = x.size()
-        if x_shape4_w % self.patch_size[2] != 0:
-            x = F.pad(x, (0, self.patch_size[2] - x_shape4_w % self.patch_size[2]))
-        if x_shape3_h % self.patch_size[1] != 0:
-            x = F.pad(x, (0, 0, 0, self.patch_size[1] - x_shape3_h % self.patch_size[1]))
-        if x_shape2_d % self.patch_size[0] != 0:
-            x = F.pad(x, (0, 0, 0, 0, 0, self.patch_size[0] - x_shape2_d % self.patch_size[0]))
-
-        x = self.proj(x)  # (B C T H W)
+        re_w = x_shape4_w % self.patch_size[2]
+        if re_w != 0:
+            x = F.pad(x, (0, self.patch_size[2] - re_w))
+        re_h = x_shape3_h % self.patch_size[1]
+        if re_h != 0:
+            x = F.pad(x, (0, 0, 0, self.patch_size[1] - re_h))
+        re_d = x_shape2_d % self.patch_size[0]
+        if re_d != 0:
+            x = F.pad(x, (0, 0, 0, 0, 0, self.patch_size[0] - re_d))
+        
+        # embedding
+        # (B, in_chans, D, H, W) -> (B, embed_dim, D//patch_size[0], H//patch_size[1], W//patch_size[2])
+        x = self.proj(x)
         if self.norm is not None:
-            x_shape2_d, x_size_3, x_sie_4 = x.size(2), x.size(3), x.size(4)
+            x_size_d, x_size_h, x_size_w = x.size(2), x.size(3), x.size(4)
             x = x.flatten(2).transpose(1, 2)
             x = self.norm(x)
-            x = x.transpose(1, 2).view(-1, self.embed_dim, x_shape2_d, x_size_3, x_sie_4)
+            x = x.transpose(1, 2).view(-1, self.embed_dim, x_size_d, x_size_h, x_size_w)
         if self.flatten:
-            x = x.flatten(2).transpose(1, 2)  # BCTHW -> BNC
+            x = x.flatten(2).transpose(1, 2)  # (B, embed_dim, x_size_d, x_size_h, x_size_w) -> (B, N, embed_dim)
         return x
 
 
-class TimestepEmbedder(nn.Module):
+class PatchEmbed2D(nn.Module):
     """
-    Embeds scalar timesteps into vector representations.
+    2D Image to Patch Embedding but with video.
+    Args:
+        patch_size (int): Patch token size. Default: 16.
+        in_chans (int): Number of input video channels. Default: 3.
+        embed_dim (int): Number of linear projection output channels. Default: 768.
+        bias (bool): If true, use bias.
+    Adapted Models: Open-Sora-Plan
     """
 
-    def __init__(self, hidden_size, frequency_embedding_size=256):
+    def __init__(
+        self,
+        patch_size=16,
+        in_channels=3,
+        embed_dim=768,
+        bias=True,
+    ):
         super().__init__()
+        self.proj = nn.Conv2d(
+            in_channels,
+            embed_dim, 
+            kernel_size=(patch_size, patch_size),
+            stride=(patch_size, patch_size),
+            bias=bias
+        )
+
+    def forward(self, x):
+        b, _, _, _, _ = x.shape
+        x = rearrange(x, 'b c t h w -> (b t) c h w')
+        x = self.proj(x)
+        x = rearrange(x, '(b t) c h w -> b (t h w) c', b=b)
+        return x
+    
+
+def cal_1d_sincos_embed(
+        items: torch.Tensor,
+        embed_dim: int,
+        max_period: int = 10000,
+        step: int = 1,
+        flip: bool = False
+    ):
+    """
+    Calculate 1d sinusoidal embeddings.
+    Args:
+        items (torch.Tensor): Items includes N indices. Must be a 1D tensor (N,).
+        embed_dim (int): The dimension of the embeddings.
+        max_period (int): Controls the minimum frequency of the embeddings.
+        step (int): The step of frequences.
+        flip (bool): If true, return [cos, cos, ..., sin, sin], else return [sin, sin ..., cos, cos].
+    Return:
+        embed (torch.Tensor): An (N, embed_dim//step) tensor of item embeddings.
+    """
+
+    if not isinstance(embed_dim, int) or embed_dim <= 0:
+        raise ParametersInvalid(f"Embed_dim should be a positive integer, but receive {embed_dim}.")
+    if step not in [1, 2]:
+        raise ParametersInvalid(f"Step must be in [1, 2], but receive {step}.")
+    if embed_dim % (2 * step) != 0:
+        raise ParametersInvalid(f"Embed_dim must be divisible by {2 * step}, but receive {embed_dim}.")
+
+    half_of_dim = embed_dim // 2
+    # generate frequency vectors
+    freqs = torch.arange(start=0, end=half_of_dim, step=step, dtype=torch.float32, device=items.device)
+    freqs = torch.exp(-math.log(max_period) * freqs / half_of_dim)  # (embed_dim//(2*step))
+    # (N, 1) * (1, embed_dim//(2*step)) -> (N, embed_dim//(2*step))
+    freqs = items[:, None].float() * freqs[None, :]
+    cos, sin = torch.cos(freqs), torch.sin(freqs)
+    # (N, embed_dim//step)
+    if flip:
+        embed = torch.cat([cos, sin], dim=-1)
+    else:
+        embed = torch.cat([sin, cos], dim=-1)
+        
+    return embed
+
+
+class SinCosPositionEmbed1D(nn.Module):
+    """
+    Create 1d sinusoidal embeddings.
+    Args:
+        embed_dim (int): The dimension of the embeddings.
+        step (int): The step of frequences.
+        flip (bool): If true, return [cos, cos, ..., sin, sin], else return [sin, sin ..., cos, cos].
+        max_period (int): Controls the minimum frequency of the embeddings.
+        cache1d (bool): If true, use cache.
+        size (int): The size of cache.
+    """
+
+    def __init__(
+        self,
+        embed_dim: int,
+        step: int = 1,
+        flip: bool = False,
+        max_period: int = 10000,
+        cache1d: bool = True,
+        size: int = 128
+    ):
+        super().__init__()
+        self.embed_dim = embed_dim
+        self.step = step
+        self.flip = flip
+        self.max_period = max_period
+        self.cache1d = cache1d
+        self.size = size
+        if self.cache1d:
+            items = torch.arange(self.size)
+            # (size, embed_dim//step)
+            embed = cal_1d_sincos_embed(items, self.embed_dim, self.max_period, self.step, self.flip)
+            self.register_buffer("embed", embed, persistent=False)
+        else:
+            self.embed = None
+    
+    def get_1d_sincos_embed(self, items: torch.Tensor):
+        """
+        Calculate 1d sinusoidal embeddings.
+        Args:
+            items (torch.Tensor): Items includes N indices. Must be a 1D tensor (N,).
+        Return:
+            embed (torch.Tensor): An (N, embed_dim//step) tensor of item embeddings.
+        """
+
+        if len(items.shape) != 1:
+            raise ParametersInvalid(f"Items should be a 1D tensor, but receive a {len(items.shape)}D tensor.")
+
+        items_max = torch.max(items)
+        dytpes = [torch.int, torch.long]
+        if self.cache1d and items_max < self.size and items.dtype in dytpes:
+            embed = self.embed[items]
+        else:
+            embed = cal_1d_sincos_embed(items, self.embed_dim, self.max_period, self.step, self.flip)
+        
+        return embed
+
+
+class TimestepEmbedder(SinCosPositionEmbed1D):
+    """
+    Embeds scalar timesteps into vector representations.
+    Args:
+        hidden_size (int): Number of linear projection output channels.
+        frequency_embedding_size (int): Number of frequency embedding size. Default: 256.
+        flip (bool): If true, return [cos, cos, ..., sin, sin], else return [sin, sin ..., cos, cos].
+        cache1d (bool): If true, use cache.
+        size (int): The size of cache.
+    Adapted Models: Open-Sora, HunyuanDit, SD3
+    """
+
+    def __init__(self, hidden_size, frequency_embedding_size=256, flip=True, cache1d=True, size=128):
+        super().__init__(frequency_embedding_size, flip=flip, cache1d=cache1d, size=size)
         self.mlp = nn.Sequential(
             nn.Linear(frequency_embedding_size, hidden_size, bias=True),
             nn.SiLU(),
             nn.Linear(hidden_size, hidden_size, bias=True),
         )
-        self.frequency_embedding_size = frequency_embedding_size
-
-    @staticmethod
-    def timestep_embedding(t, dim, max_period=10000):
-        """
-        Create sinusoidal timestep embeddings.
-        :param t: a 1-D Tensor of N indices, one per batch element.
-                          These may be fractional.
-        :param dim: the dimension of the output.
-        :param max_period: controls the minimum frequency of the embeddings.
-        :return: an (N, D) Tensor of positional embeddings.
-        """
-        half = dim // 2
-        freqs = torch.exp(-math.log(max_period) * torch.arange(start=0, end=half, dtype=torch.float32) / half)
-        freqs = freqs.to(device=t.device)
-        args = t[:, None].float() * freqs[None]
-        embedding = torch.cat([torch.cos(args), torch.sin(args)], dim=-1)
-        if dim % 2:
-            embedding = torch.cat([embedding, torch.zeros_like(embedding[:, :1])], dim=-1)
-        return embedding
-
+    
     def forward(self, t, dtype):
-        t_freq = self.timestep_embedding(t, self.frequency_embedding_size)
+        t_freq = self.get_1d_sincos_embed(t)
         if t_freq.dtype != dtype:
             t_freq = t_freq.to(dtype)
         t_emb = self.mlp(t_freq)
         return t_emb
 
 
-class SizeEmbedder(TimestepEmbedder):
+class SizeEmbedder(SinCosPositionEmbed1D):
     """
-    Embeds scalar timesteps into vector representations.
+    Embeds scalar size into vector representations.
+    Args:
+        hidden_size (int): Number of linear projection output channels.
+        frequency_embedding_size (int): Number of frequency embedding size. Default: 256.
+        flip (bool): If true, return [cos, cos, ..., sin, sin], else return [sin, sin ..., cos, cos].
+        cache1d (bool): If true, use cache.
+        size (int): The size of cache.
+    Adapted Models: Open-Sora
     """
 
-    def __init__(self, hidden_size, frequency_embedding_size=256):
-        super().__init__(hidden_size=hidden_size, frequency_embedding_size=frequency_embedding_size)
+    def __init__(self, hidden_size, frequency_embedding_size=256, flip=True, cache1d=True, size=128):
+        super().__init__(frequency_embedding_size, flip=flip, cache1d=cache1d, size=size)
         self.mlp = nn.Sequential(
             nn.Linear(frequency_embedding_size, hidden_size, bias=True),
             nn.SiLU(),
@@ -173,11 +306,47 @@ class SizeEmbedder(TimestepEmbedder):
                     f"but got {s.shape[0]} and {bs}")
         b, dims = s.shape[0], s.shape[1]
         s = s.reshape(b * dims)
-        s_freq = self.timestep_embedding(s, self.frequency_embedding_size).to(self.dtype)
+        s_freq = self.get_1d_sincos_embed(s).to(self.dtype)
         s_emb = self.mlp(s_freq)
         s_emb = s_emb.view(b, dims, self.outdim)
         s_emb = s_emb.view(b, dims * self.outdim)
         return s_emb
+
+
+class CombinedTimestepTextProjEmbeddings(SinCosPositionEmbed1D):
+    """
+    Args:
+        embedding_dim (int): Number of frequency embedding size.
+        pooled_projection_dim (int): Number of pooled projection channels.
+        flip (bool): If true, return [cos, cos, ..., sin, sin], else return [sin, sin ..., cos, cos].
+        cache1d (bool): If true, use cache.
+        size (int): The size of cache.
+    Adapted Models: SD3
+    """
+    def __init__(self, embedding_dim, pooled_projection_dim, flip=True, cache1d=True, size=128):
+        super().__init__(embed_dim=256, flip=flip, cache1d=cache1d, size=size)
+
+        self.timestep_embedder = Mlp(
+            features_in=256,
+            features_hidden=embedding_dim,
+            features_out=embedding_dim,
+            act_layer=nn.SiLU,
+        )
+        self.text_embedder = Mlp(
+            features_in=pooled_projection_dim,
+            features_hidden=embedding_dim,
+            features_out=embedding_dim,
+            act_layer=nn.SiLU,
+        )
+
+    def forward(self, timestep, pooled_projection):
+        embedding = self.get_1d_sincos_embed(timestep)
+        timesteps_emb = self.timestep_embedder(embedding.to(dtype=pooled_projection.dtype))  # (N, D)
+
+        pooled_projections = self.text_embedder(pooled_projection)
+        conditioning = timesteps_emb + pooled_projections
+
+        return conditioning
 
 
 class CaptionEmbedder(nn.Module):
@@ -290,7 +459,7 @@ class RotaryEmbedding(nn.Module):
         elif freqs_for == 'lang':
             freqs = 1. / (theta ** (torch.arange(0, dim, 2)[:(dim // 2)].float() / dim))
         elif freqs_for == 'pixel':
-            freqs = torch.linspace(1., max_freq / 2, dim // 2) * pi
+            freqs = torch.linspace(1., max_freq / 2, dim // 2) * math.pi
         elif freqs_for == 'constant':
             freqs = torch.ones(num_freqs).float()
         else:
@@ -497,20 +666,24 @@ class ReconstitutionRotaryEmbedding:
         return x
 
     def apply_rotary_emb(self, freqs, t, start_index=0, scale=1., seq_dim=-2):
+        freqs_cos = freqs[0]
+        freqs_sin = freqs[1]
         if t.ndim == 3:
             seq_len = t.shape[seq_dim]
-            freqs = freqs[-seq_len:].to(t)
+            freqs_cos = freqs_cos[-seq_len:].to(t)
+            freqs_sin = freqs_sin[-seq_len:].to(t)
 
-        rot_dim = freqs.shape[-1]
+        rot_dim = freqs_cos.shape[-1]
         end_index = start_index + rot_dim
+
         if rot_dim > t.shape[-1]:
             raise ModelExecError(
                 f"Feature dimension:{t.shape[-1]} is not of sufficient size:{rot_dim} to rotate in all the positions.")
 
         t_left, t, t_right = t[..., :start_index], t[..., start_index:end_index], t[..., end_index:]
 
-        cos = freqs.cos() * scale
-        sin = freqs.sin() * scale
+        cos = freqs_cos * scale
+        sin = freqs_sin * scale
         t = (t * cos) + (self.rotate_half(t) * sin)
 
         return torch.cat((t_left, t, t_right), dim=-1)
@@ -527,17 +700,19 @@ class ReconstitutionRotaryEmbedding:
         freqs = torch.repeat_interleave(freqs, repeats=2, dim=-1)
         return freqs
     
-    def __call__(self, t, seq_dim=None, offset=0):
+    def __call__(self, t, freqs=None, seq_dim=None, offset=0):
         # 进入这个函数
         seq_dim = default(seq_dim, self.default_seq_dim)
 
         device, dtype, seq_len = t.device, t.dtype, t.shape[seq_dim]
 
-        freqs = self.get_freqs(
-            self.get_seq_pos(seq_len, device=device, dtype=dtype, offset=offset),
-            seq_len=seq_len,
-            offset=offset
-        )
+        if freqs is None:
+            freqs = self.get_freqs(
+                self.get_seq_pos(seq_len, device=device, dtype=dtype, offset=offset),
+                seq_len=seq_len,
+                offset=offset
+            )
+            freqs = (freqs.cos(), freqs.sin())
 
         if seq_dim == -3:
             freqs = rearrange(freqs, 'n d -> n 1 d')
