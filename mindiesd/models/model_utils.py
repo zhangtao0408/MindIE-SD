@@ -24,8 +24,7 @@ from ..config_utils import ConfigMixin
 from ..utils import file_utils
 from ..utils import ModelInitError
 
-DIFFUSER_SAFETENSORS_WEIGHTS_NAME = ["diffusion_pytorch_model.safetensors.index.json","diffusion_pytorch_model.safetensors", 
-                                     "model.safetensors", "model.pth"]
+DIFFUSER_SAFETENSORS_WEIGHTS_NAME = "diffusion_pytorch_model.safetensors"
 WEIGHTS_NAME = "diffusion_pytorch_model.bin"
 
 
@@ -83,19 +82,13 @@ class DiffusionModel(nn.Module):
         file_utils.check_dir_safety(model_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
 
         if not issubclass(cls.config_class, ConfigMixin):
-            raise ValueError("config_class is not subclass of ConfigMixin.")
+            raise ModelInitError("config_class is not subclass of ConfigMixin.")
         
-        if not cls.weigths_name or not isinstance(cls.weigths_name, (list, str)):
-            raise ValueError("`weigths_name` is not correctly defined."
-                             f"`weigths_name` should be defined as list or str")
-        if isinstance(cls.weigths_name, list) and len(cls.weigths_name) > 0:
-            for name in cls.weigths_name:
-                path = os.path.join(model_path, name)
-                if os.path.exists(path):
-                    weight_file = path
-                    break
-        if isinstance(cls.weigths_name, str):
-            weight_file = os.path.join(model_path, cls.weigths_name)
+        if not cls.weigths_name or not isinstance(cls.weigths_name, str):
+            raise ModelInitError("`weigths_name` is not correctly defined."
+                             f"`weigths_name` should be defined as str")
+
+        weight_file = os.path.join(model_path, cls.weigths_name)
         return weight_file
     
     @classmethod
