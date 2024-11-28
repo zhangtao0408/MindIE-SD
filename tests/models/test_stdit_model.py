@@ -217,7 +217,6 @@ class TestDiffusionModel(unittest.TestCase):
         height = None
         width = None
         result = self.model.forward(x, timestep, y, fps=fps, width=width, height=height).reshape(1, -1)
-        result = self.model.forward(x, timestep, y).reshape(1, -1)
         self.assertIsInstance(result, torch.Tensor)
 
 
