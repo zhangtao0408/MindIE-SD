@@ -93,9 +93,6 @@ class TestRFlowScheduler(unittest.TestCase):
 
 
 class TestValidateAddNoise(unittest.TestCase):
-    def setUp(self):
-        self.scheduler = RFlowScheduler(num_timesteps=500, num_sampling_steps=20)
-
     @validate_add_noise
     def add_noise(self, original_samples, noise, timesteps):
         return original_samples + noise
@@ -159,15 +156,7 @@ class TestValidateAddNoise(unittest.TestCase):
 
 class TestValidateStep(unittest.TestCase):
     def setUp(self):
-        self.rflowscheduler = RFlowScheduler(1000, 30)
-
-    @validate_step
-    def step(self, pred: torch.Tensor,
-             timesteps: List[float],
-             i: int,
-             noise: torch.Tensor,
-             guidance_scale: float = 7.0):
-        pass
+        self.rflowscheduler = RFlowScheduler(num_timesteps=1000, num_sampling_steps=30)
 
     def test_invalid_pred_type(self):
         pred = [1.0, 1.0, 1.0, 1.0, 1.0]
