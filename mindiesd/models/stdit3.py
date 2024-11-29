@@ -123,13 +123,6 @@ def check_forward_params(func):
         if width is not None and width.dim() != 1:
             raise ParametersInvalid(f"width must be a 1D tensor or None, but got {width.dim()}")
 
-        if fps is None:
-            fps = torch.tensor([8], device=x.device)
-        if height is None:
-            height = torch.tensor([720], device=x.device)
-        if width is None:
-            width = torch.tensor([1280], device=x.device)
-
         return func(self, x, timestep, y, mask, x_mask, fps, height, width, t_idx, **kwargs)
 
     return wrapper
@@ -409,6 +402,13 @@ class STDiT3(DiffusionModel):
         x = x.to(dtype)
         timestep = timestep.to(dtype)
         y = y.to(dtype)
+
+        if fps is None:
+            fps = torch.tensor([8], device=x.device)
+        if height is None:
+            height = torch.tensor([720], device=x.device)
+        if width is None:
+            width = torch.tensor([1280], device=x.device)
 
         # get shape
         _, _, tx, hx, wx = x.size()
