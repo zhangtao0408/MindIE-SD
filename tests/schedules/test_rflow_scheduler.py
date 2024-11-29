@@ -155,6 +155,9 @@ class TestValidateAddNoise(unittest.TestCase):
 
 
 class TestValidateStep(unittest.TestCase):
+    def setUp(self):
+        self.rflowscheduler = RFlowScheduler(1000, 30)
+
     @validate_step
     def step(self, pred: torch.Tensor,
              timesteps: List[float],
@@ -171,7 +174,7 @@ class TestValidateStep(unittest.TestCase):
         guidance_scale = 7.0
 
         with self.assertRaises(ParametersInvalid):
-            self.step(pred, timesteps, i, noise, guidance_scale)
+            self.rflowscheduler.step(pred, timesteps, i, noise, guidance_scale)
 
     def test_invalid_pred_dim(self):
         pred = torch.randn(3, 3, 3, 3)
@@ -181,7 +184,7 @@ class TestValidateStep(unittest.TestCase):
         guidance_scale = 7.0
 
         with self.assertRaises(ParametersInvalid):
-            self.step(pred, timesteps, i, noise, guidance_scale)
+            self.rflowscheduler.step(pred, timesteps, i, noise, guidance_scale)
 
     def test_invalid_timesteps_type(self):
         pred = torch.randn(3, 3, 3, 3, 3)
@@ -191,7 +194,7 @@ class TestValidateStep(unittest.TestCase):
         guidance_scale = 7.0
 
         with self.assertRaises(ParametersInvalid):
-            self.step(pred, timesteps, i, noise, guidance_scale)
+            self.rflowscheduler.step(pred, timesteps, i, noise, guidance_scale)
     
     def test_invalid_timesteps_dim(self):
         pred = torch.randn(3, 3, 3, 3, 3)
@@ -201,7 +204,7 @@ class TestValidateStep(unittest.TestCase):
         guidance_scale = 7.0
 
         with self.assertRaises(ParametersInvalid):
-            self.step(pred, timesteps, i, noise, guidance_scale)
+            self.rflowscheduler.step(pred, timesteps, i, noise, guidance_scale)
 
     def test_invalid_i_type(self):
         pred = torch.randn(3, 3, 3, 3, 3)
@@ -211,7 +214,7 @@ class TestValidateStep(unittest.TestCase):
         guidance_scale = 7.0
 
         with self.assertRaises(ParametersInvalid):
-            self.step(pred, timesteps, i, noise, guidance_scale)
+            self.rflowscheduler.step(pred, timesteps, i, noise, guidance_scale)
     
     def test_invalid_i_range(self):
         pred = torch.randn(3, 3, 3, 3, 3)
@@ -221,7 +224,7 @@ class TestValidateStep(unittest.TestCase):
         guidance_scale = 7.0
 
         with self.assertRaises(ParametersInvalid):
-            self.step(pred, timesteps, i, noise, guidance_scale)
+            self.rflowscheduler.step(pred, timesteps, i, noise, guidance_scale)
 
     def test_invalid_noise_type(self):
         pred = torch.randn(3, 3, 3, 3, 3)
@@ -231,7 +234,7 @@ class TestValidateStep(unittest.TestCase):
         guidance_scale = 7.0
 
         with self.assertRaises(ParametersInvalid):
-            self.step(pred, timesteps, i, noise, guidance_scale)
+            self.rflowscheduler.step(pred, timesteps, i, noise, guidance_scale)
 
     def test_invalid_guidance_scale_type(self):
         pred = torch.randn(3, 3, 3, 3, 3)
@@ -241,7 +244,7 @@ class TestValidateStep(unittest.TestCase):
         guidance_scale = 7.0
 
         with self.assertRaises(ParametersInvalid):
-            self.step(pred, timesteps, i, noise, guidance_scale)
+            self.rflowscheduler.step(pred, timesteps, i, noise, guidance_scale)
 
 
 if __name__ == '__main__':
