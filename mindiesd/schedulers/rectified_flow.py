@@ -45,7 +45,8 @@ def validate_add_noise(func):
         if not isinstance(timesteps, torch.Tensor):
             raise ParametersInvalid(f"Input timesteps must be a torch.Tensor, but got {type(timesteps)}")
         if original_samples.dim() != 5:
-            raise ParametersInvalid(f"The dimension of original_samples must be a 5D tensor, but got {original_samples.dim()}")
+            raise ParametersInvalid(f"The dimension of original_samples must be a 5D tensor, "
+                                    f"but got {original_samples.dim()}")
         if noise.dim() != 5:
             raise ParametersInvalid(f"The dimension of noise must be a 5D tensor, but got {noise.dim()}")
         if timesteps.dim() != 1:
