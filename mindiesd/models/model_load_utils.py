@@ -22,7 +22,7 @@ import safetensors.torch
 SAFETENSORS_EXTENSION = "safetensors"
 EMA_STATE_DICT = "ema_state_dict"
 STATE_DICT = "state_dict"
-CPU ="cpu"
+CPU = "cpu"
 
 
 def load_state_dict(model_path):

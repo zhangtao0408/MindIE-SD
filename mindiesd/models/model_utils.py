@@ -128,12 +128,12 @@ def weight_switch(weights, prefix_key, new_weight, old_weight):
         weights[prefix_key + new_weight] = weights.pop(prefix_key + old_weight)
 
 
-def get_attn_weight(weights, prefix_key, cross_attention, FUSE=True):
+def get_attn_weight(weights, prefix_key, cross_attention, fuse=True):
     cache_weights = {}
     # If self attention, fuse the qkv, crcoss attention fuse the kv
     qkv = ["q", "k", "v"] if not cross_attention else ["k", "v"]
     for wb in ["weight", "bias"]:
-        if FUSE:
+        if fuse:
             weight_name = [prefix_key + f'to_{i}.' + wb for i in qkv]
             conds = [w in weights for w in weight_name]
             # If weights do not contain all the q,k,v, put them in the cache_weights
@@ -147,7 +147,7 @@ def get_attn_weight(weights, prefix_key, cross_attention, FUSE=True):
                 qkv_weight = [] 
                 for w in weight_name:
                     qkv_weight.append(weights.pop(w))
-                weights[prefix_key + "".join(qkv) + "_proj." + wb] = torch.cat(qkv_weight, dim= 0)
+                weights[prefix_key + "".join(qkv) + "_proj." + wb] = torch.cat(qkv_weight, dim=0)
         else:
             for q in qkv:
                 weight_switch(weights, prefix_key, q + '_proj.' + wb, f'to_{q}.' + wb)
