@@ -17,12 +17,10 @@
 import os
 import sys
 import unittest
+import importlib
 from unittest.mock import MagicMock
 
 sys.path.append('../')
-from mindiesd.utils import (ParametersInvalid, ConfigError,
-    TorchError, ModelInitError, ModelExecError)
-
 sys.modules['torch_npu'] = MagicMock()
 sys.modules['torch_npu'].npu.get_device_name.return_value = 'Ascend'
 sys.modules['torch_npu'].__spec__ = "None"
@@ -30,38 +28,48 @@ sys.modules['torch_npu'].__spec__ = "None"
 
 class TestException(unittest.TestCase):
     def test_parameter_exception(self):
+        lib = importlib.import_module('mindiesd.utils')
+        parameters_invalid = getattr(lib, 'ParametersInvalid')
         value_string = "Test parameter exception!"
 
         with self.assertRaises(Exception, msg="not raise") as context: 
-            raise ParametersInvalid(value_string)
+            raise parameters_invalid(value_string)
         self.assertEqual(str(context.exception), "[MIE07E000001] Parameters invalid. " + value_string)
     
     def test_config_exception(self):
+        lib = importlib.import_module('mindiesd.utils')
+        config_error = getattr(lib, 'ConfigError')
         value_string = "Test config exception!"
 
         with self.assertRaises(Exception, msg="not raise") as context: 
-            raise ConfigError(value_string)
+            raise config_error(value_string)
         self.assertEqual(str(context.exception), "[MIE07E000002] Config parameter err. " + value_string)
     
     def test_torch_exception(self):
+        lib = importlib.import_module('mindiesd.utils')
+        torch_error = getattr(lib, 'TorchError')
         value_string = "Test torch exception!"
 
         with self.assertRaises(Exception, msg="not raise") as context: 
-            raise TorchError(value_string)
+            raise torch_error(value_string)
         self.assertEqual(str(context.exception), "[MIE07E000003] Torch exec err. " + value_string)
     
     def test_model_init_exception(self):
+        lib = importlib.import_module('mindiesd.utils')
+        modelinit_error = getattr(lib, 'ModelInitError')
         value_string = "Test model init exception!"
 
         with self.assertRaises(Exception, msg="not raise") as context: 
-            raise ModelInitError(value_string)
+            raise modelinit_error(value_string)
         self.assertEqual(str(context.exception), "[MIE07E000004] Model init err. " + value_string)
     
     def test_model_exec_exception(self):
+        lib = importlib.import_module('mindiesd.utils')
+        modelexec_error = getattr(lib, 'ModelExecError')
         value_string = "Test model exec exception!"
 
         with self.assertRaises(Exception, msg="not raise") as context: 
-            raise ModelExecError(value_string)
+            raise modelexec_error(value_string)
         self.assertEqual(str(context.exception), "[MIE07E000005] Model exec err. " + value_string)
 
 
