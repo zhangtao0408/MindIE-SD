@@ -384,13 +384,11 @@ class SeqParallelAttnProcessor:
     ) -> torch.Tensor:
         # sequence parallel cannot use `rope` and `groupnorm`
         if hidden_states is None:
-            logger.error("`hidden_states` can not be None.")
-            raise ValueError("`hidden_states` can not be None.")
+            raise ParametersInvalid("Input hidden_states should not be none.")
 
         # only support BNC now.
-        if hidden_states.ndim != 3: # 3: BNC.
-            logger.error("`hidden_states` dim must be 3, but got %d", hidden_states.ndim)
-            raise ValueError(f"`hidden_states` dim must be 3, but got {hidden_states.ndim}")
+        if hidden_states.ndim != 3: # 3: BNC
+            raise ParametersInvalid(f"The dimensions of hidden_states should be 3, but got {hidden_states.ndim}")
         
         batch_size = hidden_states.shape[0]
         sp_group = dist.get_world_size()
