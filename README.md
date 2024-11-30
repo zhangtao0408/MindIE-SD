@@ -137,10 +137,7 @@ https://huggingface.co/PixArt-alpha/pixart_sigma_sdxlvae_T5_diffusers/tree/main
 ```
 pip install -r requirements.txt
 ```
-安装colossalai。 colossalai0.4.4 版本会自动安装高版本torch, 所以要单独安装。
-```
-pip install colossalai==0.4.4 --no-deps
-```
+
 ### 3.3 单卡性能测试
 设置权重路径
 ```shell

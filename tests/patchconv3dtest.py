@@ -21,9 +21,9 @@ import torch
 import torch_npu
 import torch.distributed as dist
 from torch import nn
-import colossalai
 from mindiesd.utils.patch_utils import Patchify, Depatchify
 from mindiesd.layers.conv import PatchConv3d
+from mindiesd.models.parallel_mgr import init_parallel_env
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -85,7 +85,7 @@ def performance_test(hidden_state, rank, convs, patch_convs):
 
 def main():
     set_seed()
-    colossalai.launch_from_torch()
+    init_parallel_env(True)
     rank = dist.get_rank()
     torch.device('npu', rank)
 

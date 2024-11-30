@@ -17,26 +17,26 @@
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
 
+import os 
+
+import torch_npu
 import torch.distributed as dist
-from colossalai.cluster.process_group_mesh import ProcessGroupMesh
-from torch.distributed import ProcessGroup
-
-PARALLEL_MANAGER = None
 
 
-class ParallelManager(ProcessGroupMesh):
-    def __init__(self, sp_size, sp_axis):
-        super().__init__(sp_size)
-        self.sp_size = sp_size
-        self.sp_axis = sp_axis
-        self.sp_group: ProcessGroup = self.get_group_along_axis(sp_axis)
-        self.sp_rank = dist.get_rank(self.sp_group)
-        self.enable_sp = sp_size > 1
+class ParallelManager():
+    def __init__(self, world_size=1, rank=0, group=None):
+        self.sp_size = world_size
+        self.sp_group = group
+        self.enable_sp = world_size > 1
+        self.rank = rank
 
 
-def set_parallel_manager(sp_size, sp_axis):
+PARALLEL_MANAGER = ParallelManager()
+
+
+def set_parallel_manager(world_size, rank, group):
     global PARALLEL_MANAGER
-    PARALLEL_MANAGER = ParallelManager(sp_size, sp_axis)
+    PARALLEL_MANAGER = ParallelManager(world_size, rank, group)
 
 
 def get_sequence_parallel_group():
@@ -47,13 +47,21 @@ def get_sequence_parallel_size():
     return PARALLEL_MANAGER.sp_size
 
 
-def get_sequence_parallel_rank():
-    return PARALLEL_MANAGER.sp_rank
-
-
-def use_sequence_parallel():
+def get_sequence_parallel_state():
     return PARALLEL_MANAGER.enable_sp
 
 
-def get_parallel_manager():
-    return PARALLEL_MANAGER
+def get_sequence_parallel_rank():
+    return PARALLEL_MANAGER.rank
+
+
+def init_parallel_env(enable_sequence_parallelism):
+    rank = int(os.getenv('RANK', 0))
+    world_size = int(os.getenv('WORLD_SIZE', 1))
+    torch_npu.npu.set_device(rank)
+    dist.init_process_group(
+        backend='hccl', init_method='env://', 
+        world_size=world_size, rank=rank
+        )
+    if enable_sequence_parallelism:
+        set_parallel_manager(world_size, rank, dist.group.WORLD)
