@@ -39,8 +39,13 @@ class DiffusionModel(nn.Module):
     @classmethod
     def from_pretrained(cls, model_path, **kwargs):
         dtype = kwargs.pop('dtype', None) # get dtype from kwargs
-        weights_path = cls._get_weight_file(model_path)
-        is_sharded = str(weights_path).endswith(".index.json")
+        model_path = file_utils.standardize_path(model_path)
+        file_utils.check_dir_safety(model_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
+        if not issubclass(cls.config_class, ConfigMixin):
+            raise ModelInitError("config_class is not subclass of ConfigMixin.")
+        weight_file = os.path.join(model_path, cls.weigths_name)
+        
+        is_sharded = weights_path.endswith(".index.json")
         # 1. check weights_path and weight file
 
         if not is_sharded:
@@ -74,23 +79,7 @@ class DiffusionModel(nn.Module):
         if dtype is not None:
             model.to(dtype)
         return model
-    
-    @classmethod
-    def _get_weight_file(cls, model_path):
-                # 1. check model_path and weights_path
-        model_path = file_utils.standardize_path(model_path)
-        file_utils.check_dir_safety(model_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
-
-        if not issubclass(cls.config_class, ConfigMixin):
-            raise ModelInitError("config_class is not subclass of ConfigMixin.")
         
-        if not cls.weigths_name or not isinstance(cls.weigths_name, str):
-            raise ModelInitError("`weigths_name` is not correctly defined."
-                             f"`weigths_name` should be defined as str")
-
-        weight_file = os.path.join(model_path, cls.weigths_name)
-        return weight_file
-    
     @classmethod
     def _load_model(cls, model, weights_path, is_sharded):
         if not is_sharded:
@@ -131,35 +120,35 @@ class DiffusionModel(nn.Module):
                 self.load_state_dict(state_dict, strict=False)
                 return state_dict.keys()
 
-    def weight_switch(self, weights, prefix_key, new_weight, old_weight):
-        if prefix_key + old_weight in weights:
-            weights[prefix_key + new_weight] = weights.pop(prefix_key + old_weight)
+def weight_switch(weights, prefix_key, new_weight, old_weight):
+    if prefix_key + old_weight in weights:
+        weights[prefix_key + new_weight] = weights.pop(prefix_key + old_weight)
 
-    def get_attn_weight(self, weights, prefix_key, cross_attention, FUSE=True):
-        cache_weights={}
-        # If self attention, fuse the qkv, crcoss attention fuse the kv
-        qkv = ["q", "k", "v"] if not cross_attention else ["k", "v"]
-        for wb in ["weight", "bias"]:
-            if FUSE:
-                weight_name = [prefix_key + f'to_{i}.' + wb for i in qkv]
-                conds = [w in weights for w in weight_name]
-                # If weights do not contain all the q,k,v, put them in the cache_weights
-                # And the cache_weights will be added in the next shard weights
-                if not all(conds) and any(conds):
-                    for w in weight_name:
-                        if w in weights:
-                            cache_weights[w] = weights.pop(w)
-                # weights contain all the q k v weight
-                if all(conds):
-                    qkv_weight = [] 
-                    for w in weight_name:
-                        qkv_weight.append(weights.pop(w))
-                    weights[prefix_key + "".join(qkv) + "_proj." + wb] = torch.cat(qkv_weight, dim= 0 )
-            else:
-                for q in qkv:
-                    self.weight_switch(weights, prefix_key, q + '_proj.' + wb, f'to_{q}.' + wb)
-            if cross_attention:
-                self.weight_switch(weights, prefix_key, 'q_proj.' + wb, 'to_q.' + wb)
-            # switch out linear
-            self.weight_switch(weights, prefix_key, 'out_proj.' + wb, 'to_out.0.' + wb)
-        return cache_weights
+def get_attn_weight(weights, prefix_key, cross_attention, FUSE=True):
+    cache_weights={}
+    # If self attention, fuse the qkv, crcoss attention fuse the kv
+    qkv = ["q", "k", "v"] if not cross_attention else ["k", "v"]
+    for wb in ["weight", "bias"]:
+        if FUSE:
+            weight_name = [prefix_key + f'to_{i}.' + wb for i in qkv]
+            conds = [w in weights for w in weight_name]
+            # If weights do not contain all the q,k,v, put them in the cache_weights
+            # And the cache_weights will be added in the next shard weights
+            if not all(conds) and any(conds):
+                for w in weight_name:
+                    if w in weights:
+                        cache_weights[w] = weights.pop(w)
+            # weights contain all the q k v weight
+            if all(conds):
+                qkv_weight = [] 
+                for w in weight_name:
+                    qkv_weight.append(weights.pop(w))
+                weights[prefix_key + "".join(qkv) + "_proj." + wb] = torch.cat(qkv_weight, dim= 0 )
+        else:
+            for q in qkv:
+                weight_switch(weights, prefix_key, q + '_proj.' + wb, f'to_{q}.' + wb)
+        if cross_attention:
+            weight_switch(weights, prefix_key, 'q_proj.' + wb, 'to_q.' + wb)
+        # switch out linear
+        weight_switch(weights, prefix_key, 'out_proj.' + wb, 'to_out.0.' + wb)
+    return cache_weights
