@@ -93,7 +93,7 @@ class DiffusionModel(nn.Module):
     def _load_model(cls, model, weights_path, is_sharded):
         if not is_sharded:
             state_dict = load_state_dict(weights_path)
-            model._load_weights(state_dict)
+            model.load_weights(state_dict)
         else:
             need_key = set(model.state_dict().keys())
             state_dict = {}
@@ -101,7 +101,7 @@ class DiffusionModel(nn.Module):
             for weight_file in weights_path:
                 state_dict = load_state_dict(weight_file)
                 state_dict.update(cache)
-                res = model._load_weights(state_dict)
+                res = model.load_weights(state_dict)
                 if res :
                     if isinstance(res, tuple):
                         loaded_keys, cache = res
@@ -113,7 +113,7 @@ class DiffusionModel(nn.Module):
                 raise ModelInitError(f"The weight miss key: {need_key}")
         return model
 
-    def _load_weights(self, state_dict, shard=False):
+    def load_weights(self, state_dict, shard=False):
         with torch.no_grad():
             if not shard:
                 self.load_state_dict(state_dict)
