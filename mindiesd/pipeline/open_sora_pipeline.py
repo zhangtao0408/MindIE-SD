@@ -168,7 +168,7 @@ class OpenSoraPipeline12(OpenSoraPipeline):
         }
         for attr, expected_type in type_checks.items():
             if not isinstance(getattr(self, attr), expected_type):
-                raise ModelInitError(f"{attr} must be an instance of {expected_type.name}")
+                raise ModelInitError(f"{attr} must be an instance of {expected_type.__name__}")
         value_checks = {
             "num_frames": (self.num_frames, target_num_frames),
             "image_size": (self.image_size, target_image_size),
