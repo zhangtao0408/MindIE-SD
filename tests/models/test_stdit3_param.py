@@ -62,7 +62,7 @@ class TestCheckForwardParams(unittest.TestCase):
         y = torch.randn(1, 2, 3, 4)
         mask = torch.randn(1, 2)
         x_mask = torch.randn(1, 2)
-        fps = 30
+        fps = torch.tensor([30])
         height = torch.randn(1)
         width = torch.randn(1)
         t_idx = 0
@@ -78,7 +78,7 @@ class TestCheckForwardParams(unittest.TestCase):
         y = torch.randn(1, 2, 3, 4)
         mask = torch.randn(1, 2)
         x_mask = torch.randn(1, 2)
-        fps = 30
+        fps = torch.tensor([30])
         height = torch.randn(1)
         width = torch.randn(1)
         t_idx = 0
@@ -92,7 +92,7 @@ class TestCheckForwardParams(unittest.TestCase):
         y = torch.randn(1, 2, 3, 4)
         mask = torch.randn(1, 2)
         x_mask = torch.randn(1, 2)
-        fps = 30
+        fps = torch.tensor([30])
         height = torch.randn(1)
         width = torch.randn(1)
         t_idx = 0
@@ -106,7 +106,7 @@ class TestCheckForwardParams(unittest.TestCase):
         y = torch.randn(1, 2, 3)
         mask = torch.randn(1, 2)
         x_mask = torch.randn(1, 2)
-        fps = 30
+        fps = torch.tensor([30])
         height = torch.randn(1)
         width = torch.randn(1)
         t_idx = 0
@@ -120,7 +120,7 @@ class TestCheckForwardParams(unittest.TestCase):
         y = torch.randn(1, 2, 3, 4)
         mask = torch.randn(1, 2, 3)
         x_mask = torch.randn(1, 2)
-        fps = 30
+        fps = torch.tensor([30])
         height = torch.randn(1)
         width = torch.randn(1)
         t_idx = 0
@@ -134,7 +134,7 @@ class TestCheckForwardParams(unittest.TestCase):
         y = torch.randn(1, 2, 3, 4)
         mask = torch.randn(1, 2)
         x_mask = torch.randn(1, 2, 3)
-        fps = 30
+        fps = torch.tensor([30])
         height = torch.randn(1)
         width = torch.randn(1)
         t_idx = 0
@@ -148,7 +148,7 @@ class TestCheckForwardParams(unittest.TestCase):
         y = torch.randn(1, 2, 3, 4)
         mask = torch.randn(1, 2)
         x_mask = torch.randn(1, 2)
-        fps = 30
+        fps = torch.tensor([30])
         height = torch.randn(1, 2)
         width = torch.randn(1)
         t_idx = 0
@@ -162,7 +162,7 @@ class TestCheckForwardParams(unittest.TestCase):
         y = torch.randn(1, 2, 3, 4)
         mask = torch.randn(1, 2)
         x_mask = torch.randn(1, 2)
-        fps = 30
+        fps = torch.tensor([30])
         height = torch.randn(1)
         width = torch.randn(1, 2)
         t_idx = 0
@@ -190,7 +190,7 @@ class TestCheckForwardParams(unittest.TestCase):
         y = torch.randn(1, 2, 3, 4)
         mask = torch.randn(1, 2)
         x_mask = torch.randn(1, 2)
-        fps = 30
+        fps = torch.tensor([30])
         height = torch.randn(1)
         width = torch.randn(1)
         t_idx = "0"

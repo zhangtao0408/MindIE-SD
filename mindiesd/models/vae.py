@@ -22,17 +22,18 @@ from functools import wraps
 
 import torch
 import torch.nn as nn
-from diffusers.models import AutoencoderKL, AutoencoderKLTemporalDecoder
-
-from mindiesd.utils.patch_utils import Patchify, Depatchify
-from mindiesd.models.vae_temporal import vae_temporal_sd, CausalConv3d
+from diffusers.models import AutoencoderKL
+from mindiesd.config_utils import ConfigMixin
 from mindiesd.layers.conv import PatchConv3d, Conv3dAdapter
 from mindiesd.layers.norm import PatchGroupNorm3d, GroupNorm3dAdapter
 from mindiesd.layers.utils import rearrange_flatten_t, rearrange_unflatten_t
-
 from mindiesd.models.model_utils import DiffusionModel
-from mindiesd.config_utils import ConfigMixin
+from mindiesd.models.vae_temporal import vae_temporal_sd, CausalConv3d
 from mindiesd.utils import file_utils, ParametersInvalid, ModelInitError, ConfigError
+from mindiesd.utils.patch_utils import Patchify, Depatchify
+
+VAE_TARGET_NUM_FRAMES = [32, 128]
+VAE_TARGET_IMAGE_SIZE = [(720, 1280), (512, 512)]
 
 
 def check_init_params(func):
@@ -46,6 +47,8 @@ def check_init_params(func):
             'scale': tuple,
             'set_patch_parallel': bool
         }
+        if not isinstance(config, VideoAutoencoderConfig):
+            raise ConfigError(f"Input config must be {VideoAutoencoderConfig.__name__}")
         for param_name, param_type in expected_params.items():
             if not isinstance(getattr(config, param_name), param_type):
                 raise ConfigError(f"Initial parameter {param_name} in the config must be of"
@@ -62,8 +65,11 @@ def check_get_latent_size(func):
             raise ParametersInvalid(f"Input type of input_size:{type(input_size)} must be a tuple")
         if len(input_size) != 3:
             raise ParametersInvalid(f"Input length of input_size:{len(input_size)} must be 3")
-        if not all(size > 0 for size in input_size):
-            raise ParametersInvalid(f"Input input_size:{input_size} must be greater than 0")
+        if input_size[0] not in VAE_TARGET_NUM_FRAMES:
+            raise ParametersInvalid(f"Input input_size[0]:{input_size[0]} must be in {VAE_TARGET_NUM_FRAMES}")
+        if (input_size[1], input_size[2]) not in VAE_TARGET_IMAGE_SIZE:
+            raise ParametersInvalid(
+                f"Input input_size[1:]:{(input_size[1], input_size[2])} must be in {VAE_TARGET_IMAGE_SIZE}")
         return func(self, input_size)
 
     return wrapper
@@ -78,8 +84,8 @@ def check_decode(func):
             raise ParametersInvalid(f"Input type of num_frames:{type(num_frames)} must be an int")
         if z.dim() != 5:
             raise ParametersInvalid(f"The dimension of input z must be 5, but got {z.ndim}")
-        if num_frames <= 0:
-            raise ParametersInvalid(f"Input num_frames:{num_frames} must be greater than 0")
+        if num_frames not in VAE_TARGET_NUM_FRAMES:
+            raise ParametersInvalid(f"Input num_frames:{num_frames} must be in {VAE_TARGET_NUM_FRAMES}")
         return func(self, z, num_frames)
 
     return wrapper
@@ -177,8 +183,8 @@ class VideoAutoencoderConfig(ConfigMixin):
     ):
         file_utils.check_path_is_none(from_pretrained)
         from_pretrained = os.path.join(from_pretrained, "vae_2d")
-        vae_2d = dict(from_pretrained=from_pretrained, 
-                      subfolder="vae", 
+        vae_2d = dict(from_pretrained=from_pretrained,
+                      subfolder="vae",
                       micro_batch_size=4)
         self.vae_2d = vae_2d
         self.freeze_vae_2d = False

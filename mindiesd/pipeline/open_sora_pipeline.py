@@ -32,7 +32,7 @@ from ..models import STDiT3, VideoAutoencoder
 from ..schedulers import RFlowScheduler
 from ..utils import ParametersInvalid, ModelInitError
 
-torch.npu.config.allow_internal_format = False
+torch_npu.npu.config.allow_internal_format = False
 NUM_FRAMES = 'num_frames'
 
 
@@ -48,16 +48,18 @@ def check_call_input(output_type, prompts, seed):
     if not (isinstance(prompts, list) and all(isinstance(item, str) for item in prompts)):
         raise ParametersInvalid("The input prompts type must be a list of strings.")
     if not isinstance(seed, int):
-        raise ParametersInvalid("Input seed must be an instance of int")
+        raise ParametersInvalid("The input seed type must be an instance of int.")
+    if not isinstance(output_type, str):
+        raise ParametersInvalid("The input output_type type must be an instance of strings.")
     if len(prompts) != 1:
         raise ParametersInvalid(f"The length of prompts must be 1, but got {len(prompts)}.")
-    if output_type not in target_output_type:
-        raise ParametersInvalid(f"The output_type:{output_type} not in target_output_type:{target_output_type}.")
-    if seed < 0:
-        raise ParametersInvalid(f"Input seed should be a non-negative integer, but got {seed}.")
     if len(prompts[0]) == 0 or len(prompts[0]) >= MAX_PROMPT_LENGTH:
         raise ParametersInvalid(
             f"The length of th0 prompts should be (0, {MAX_PROMPT_LENGTH}), but got {len(prompts[0])}.")
+    if seed < 0:
+        raise ParametersInvalid(f"Input seed should be a non-negative integer, but got {seed}.")
+    if output_type not in target_output_type:
+        raise ParametersInvalid(f"The output_type:{output_type} not in target_output_type:{target_output_type}.")
 
 
 class OpenSoraPipeline12(OpenSoraPipeline):
@@ -89,7 +91,7 @@ class OpenSoraPipeline12(OpenSoraPipeline):
         self._check_init_input()
 
     @torch.no_grad()
-    def __call__(self, prompts, seed=42, output_type="latent"):
+    def __call__(self, prompts: List[str], seed: int = 42, output_type: str = "latent"):
         check_call_input(output_type, prompts, seed)
         stream = torch_npu.npu.Stream(self.device)
 
@@ -159,12 +161,11 @@ class OpenSoraPipeline12(OpenSoraPipeline):
     def _check_init_input(self):
         type_checks = {
             "text_encoder": T5EncoderModel,
+            "tokenizer": AutoTokenizer,
             "transformer": STDiT3,
             "vae": VideoAutoencoder,
             "scheduler": RFlowScheduler
         }
-        if self.dtype not in (torch.float16, torch.bfloat16):
-            raise ParametersInvalid(f"The parameter dtype be torch.float16 or torch.bfloat16")
         for attr, expected_type in type_checks.items():
             if not isinstance(getattr(self, attr), expected_type):
                 raise ModelInitError(f"{attr} must be an instance of {expected_type.name}")
