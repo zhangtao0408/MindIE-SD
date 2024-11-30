@@ -21,11 +21,11 @@ import logging
 from unittest.mock import MagicMock
 
 sys.path.append('../')
+from mindiesd.utils.logs.logging import logger, MAX_LOG_STRING_LEN
+
 sys.modules['torch_npu'] = MagicMock()
 sys.modules['torch_npu'].npu.get_device_name.return_value = 'Ascend'
 sys.modules['torch_npu'].__spec__ = "None"
-
-from mindiesd.utils.logs.logging import logger, MAX_LOG_STRING_LEN
 
 
 class TestLog(unittest.TestCase):

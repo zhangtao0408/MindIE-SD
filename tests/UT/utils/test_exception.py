@@ -20,12 +20,12 @@ import unittest
 from unittest.mock import MagicMock
 
 sys.path.append('../')
+from mindiesd.utils import (ParametersInvalid, ConfigError,
+    TorchError, ModelInitError, ModelExecError)
+
 sys.modules['torch_npu'] = MagicMock()
 sys.modules['torch_npu'].npu.get_device_name.return_value = 'Ascend'
 sys.modules['torch_npu'].__spec__ = "None"
-
-from mindiesd.utils import (ParametersInvalid, ConfigError,
-    TorchError, ModelInitError, ModelExecError)
 
 
 class TestException(unittest.TestCase):
