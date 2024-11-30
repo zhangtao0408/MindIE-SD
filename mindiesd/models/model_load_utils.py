@@ -18,28 +18,25 @@ import os
 import torch
 import safetensors.torch
 
+
 SAFETENSORS_EXTENSION = "safetensors"
+EMA_STATE_DICT = "ema_state_dict"
+STATE_DICT = "state_dict"
+CPU ="cpu"
 
 
 def load_state_dict(model_path):
     name = os.path.basename(model_path).split('.')[-1] # get weights name
     if name.endswith("ckpt"):
-        weight = torch.load(model_path, map_location="cpu")
-        if (
-            "ema_state_dict" in weight
-            and len(weight["ema_state_dict"]) > 0
-            and os.environ.get("NOT_USE_EMA_MODEL", 0) == 0
-        ):
-            weight = weight["ema_state_dict"]
+        weight = torch.load(model_path, map_location=CPU)
+        if (EMA_STATE_DICT in weight):
+            weight = weight[EMA_STATE_DICT]
             weight = {key.replace("module.", ""): value for key, value in weight.items()}
-        elif "state_dict" in weight:
-            if "gen_model" in weight["state_dict"]:
-                weight = weight["state_dict"]["gen_model"]
-            else:
-                weight = weight["state_dict"]
+        elif STATE_DICT in weight:
+            weight = weight[STATE_DICT]
         return weight
     elif name == SAFETENSORS_EXTENSION: # diffuser model use same name
-        return safetensors.torch.load_file(model_path, device="cpu") # first load on cpu
+        return safetensors.torch.load_file(model_path, device=CPU) # first load on cpu
     else:
         # to support hf shard model weights
-        return torch.load(model_path, map_location="cpu") # first load on cpu
+        return torch.load(model_path, map_location=CPU) # first load on cpu

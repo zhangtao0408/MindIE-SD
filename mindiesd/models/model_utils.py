@@ -15,10 +15,11 @@
 # limitations under the License
 
 import os
+import json
 
 import torch
 import torch.nn as nn
-import json
+
 from .model_load_utils import load_state_dict
 from ..config_utils import ConfigMixin
 from ..utils import file_utils
@@ -35,6 +36,14 @@ class DiffusionModel(nn.Module):
     def __init__(self, config):
         super().__init__()
         self.config = config
+
+    @property
+    def dtype(self) -> torch.dtype:
+        return next(self.parameters()).dtype
+
+    @property
+    def device(self):
+        return next(self.parameters()).device
     
     @classmethod
     def from_pretrained(cls, model_path, **kwargs):
@@ -103,29 +112,24 @@ class DiffusionModel(nn.Module):
             if len(need_key) > 0:
                 raise ModelInitError(f"The weight miss key: {need_key}")
         return model
-    
-    @property
-    def dtype(self) -> torch.dtype:
-        return next(self.parameters()).dtype
-
-    @property
-    def device(self):
-        return next(self.parameters()).device
 
     def _load_weights(self, state_dict, shard=False):
         with torch.no_grad():
             if not shard:
                 self.load_state_dict(state_dict)
+                return {}
             else:
                 self.load_state_dict(state_dict, strict=False)
                 return state_dict.keys()
+
 
 def weight_switch(weights, prefix_key, new_weight, old_weight):
     if prefix_key + old_weight in weights:
         weights[prefix_key + new_weight] = weights.pop(prefix_key + old_weight)
 
+
 def get_attn_weight(weights, prefix_key, cross_attention, FUSE=True):
-    cache_weights={}
+    cache_weights = {}
     # If self attention, fuse the qkv, crcoss attention fuse the kv
     qkv = ["q", "k", "v"] if not cross_attention else ["k", "v"]
     for wb in ["weight", "bias"]:
@@ -143,7 +147,7 @@ def get_attn_weight(weights, prefix_key, cross_attention, FUSE=True):
                 qkv_weight = [] 
                 for w in weight_name:
                     qkv_weight.append(weights.pop(w))
-                weights[prefix_key + "".join(qkv) + "_proj." + wb] = torch.cat(qkv_weight, dim= 0 )
+                weights[prefix_key + "".join(qkv) + "_proj." + wb] = torch.cat(qkv_weight, dim= 0)
         else:
             for q in qkv:
                 weight_switch(weights, prefix_key, q + '_proj.' + wb, f'to_{q}.' + wb)
