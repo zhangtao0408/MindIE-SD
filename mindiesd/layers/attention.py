@@ -359,8 +359,7 @@ class AttnProcessor:
         query = attn.position_embedding(query)
         key = attn.position_embedding(key)
 
-        # need replaced by dispatch flash_attention function
-        hidden_states = torch.nn.functional.scaled_dot_product_attention(
+        hidden_states = npu_flash_attn_func(
             query, key, value, attn_mask=attention_mask, scale=attn.scale_value)
         # transform the hidden_states layout from BNSD to BSH
         hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.head_dim)
@@ -418,8 +417,7 @@ class SeqParallelAttnProcessor:
         query = attn.norm_q(query)
         key = attn.norm_k(key)
 
-        # need replaced by dispatch flash_attention function
-        hidden_states = torch.nn.functional.scaled_dot_product_attention(
+        hidden_states = npu_flash_attn_func(
             query, key, value, attn_mask=attention_mask, scale=attn.scale_value)
 
         # transform the hidden_states layout from BNSD to BSND
@@ -471,7 +469,7 @@ class JointAttnProcessor:
         query, key, value = qkv.permute(2, 0, 3, 1, 4).unbind(0) # B S 3 N D -> 3 B N S D -> 3 * B N S D
 
         # need replaced by dispatch flash_attention function
-        hidden_states = torch.nn.functional.scaled_dot_product_attention(
+        hidden_states = npu_flash_attn_func(
             query, key, value, attn_mask=attention_mask, scale=attn.scale_value)
         # transform the hidden_states layout from BNSD to BSH
         hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.head_dim)
