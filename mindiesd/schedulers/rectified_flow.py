@@ -81,8 +81,8 @@ def validate_step(func):
         if len(timesteps) != self.num_sampling_steps:
             raise ParametersInvalid(f"The len of timesteps must be equal to {self.num_sampling_steps}, "
                                     f"but got {len(timesteps)}")
-        if i <= 0 or i >= self.num_sampling_steps:
-            raise ModelInitError(f"Input i: {i} must be in (0, {self.num_sampling_steps})")
+        if i < 0 or i >= self.num_sampling_steps:
+            raise ModelInitError(f"Input i: {i} must be in [0, {self.num_sampling_steps})")
         if noise.dim() != 5:
             raise ParametersInvalid(f"The dimension of noise must be a 5D tensor, but got {noise.dim()}")
         return func(self, pred, timesteps, i, noise, guidance_scale)
