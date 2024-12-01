@@ -161,7 +161,6 @@ class OpenSoraPipeline12(OpenSoraPipeline):
     def _check_init_input(self):
         type_checks = {
             "text_encoder": T5EncoderModel,
-            "tokenizer": AutoTokenizer,
             "transformer": STDiT3,
             "vae": VideoAutoencoder,
             "scheduler": RFlowScheduler
