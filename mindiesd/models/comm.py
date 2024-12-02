@@ -20,9 +20,9 @@
 import logging
 import torch
 import torch.distributed as dist
-from mindiesd.models.parallel_mgr import get_sequence_parallel_size
 
 from ..utils import ParametersInvalid
+from .parallel_mgr import get_sequence_parallel_size, get_sequence_parallel_group
 
 
 def _all_to_all_func(input_, world_size, process_group, scatter_dim=2, gather_dim=1):
@@ -180,5 +180,3 @@ def single_all_to_all(
 
     return output.reshape(
         inp_shape[: gather_dim] + [inp_shape[gather_dim] * sp_size, ] + inp_shape[gather_dim + 1:])
-
-from .parallel_mgr import get_sequence_parallel_size, get_sequence_parallel_group
