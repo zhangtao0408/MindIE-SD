@@ -326,6 +326,26 @@ class LoggerFormatter(logging.Formatter):
         return message
 
 
+def create_directory_with_permissions(real_log_path, permission) -> bool:
+    if not real_log_path.endswith('/'):
+        real_log_path += '/'
+
+    path_parts = real_log_path.split('/')
+    current_path = '/'
+    for part in path_parts:
+        if not part:
+            continue
+        current_path = os.path.join(current_path, part)
+        if os.path.exists(current_path):
+            continue
+        try:
+            os.makedirs(current_path, mode=permission, exist_ok=True)
+        except Exception:
+            logging.warning("Failed to create log directory.")
+            return False
+    return True
+
+
 def init_logger():
     global logger
     log_level = str_to_loglevel(ENV.component_log_level)
@@ -356,22 +376,20 @@ def init_logger():
     real_log_path = ""
     if check_path(log_base_path):
         real_log_path = os.path.realpath(log_base_path)
+    need_add_handler = True
     if real_log_path:
-        if not os.path.exists(real_log_path):
-            os.makedirs(real_log_path)
-        os.chmod(real_log_path, PATH_OWNER_SHIP)
         debug_log_path = os.path.join(real_log_path, "debug")
         if not os.path.exists(debug_log_path):
-            os.mkdir(debug_log_path)
-        os.chmod(debug_log_path, PATH_OWNER_SHIP)
-        file_handler = MindIELogFileHandler(debug_log_path,
-                                            max_file_num=ENV.rotate_max_file_num,
-                                            max_file_size=ENV.rotate_max_file_size*MB,
-                                            rotate_cycle_num=ENV.rotate_cycle_num,
-                                            rotate_cycle=ENV.rotate_cycle)
-        file_handler.setFormatter(formatter)
-        file_handler.setLevel(log_level)
-        logger.addHandler(file_handler)
+            need_add_handler = create_directory_with_permissions(debug_log_path, PATH_OWNER_SHIP)
+        if need_add_handler:
+            file_handler = MindIELogFileHandler(debug_log_path,
+                                                max_file_num=ENV.rotate_max_file_num,
+                                                max_file_size=ENV.rotate_max_file_size*MB,
+                                                rotate_cycle_num=ENV.rotate_cycle_num,
+                                                rotate_cycle=ENV.rotate_cycle)
+            file_handler.setFormatter(formatter)
+            file_handler.setLevel(log_level)
+            logger.addHandler(file_handler)
     else:
         logging.warning("Log file path is invalid or not exist, will not save log to log file!")
     logger.propagate = False

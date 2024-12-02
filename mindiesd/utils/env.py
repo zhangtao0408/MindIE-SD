@@ -47,6 +47,18 @@ def parser_env_to_dict(mindie_log_level, valid_keys=None):
     return log_level
 
 
+def check_string_valid(env_str: str) -> bool:
+    invalid_chars = {
+        '\f', '\r', '\b', '\t', '\v', '\n',
+        '\u000A', '\u000D', '\u000C', '\u000B',
+        '\u0008', '\u007F', '\u0009'
+    }
+    for char in invalid_chars:
+        if char in env_str:
+            return False
+    return True
+
+
 @dataclass
 class EnvVar:
     """
@@ -120,21 +132,38 @@ class EnvVar:
         if len(self.mindie_log_level) > MAX_STRING_LENGTH:
             raise ValueError(f"The length of the environment variable MINDIE_LOG_LEVEL " \
                 f"[{len(self.mindie_log_level)}] is greater than {MAX_STRING_LENGTH}")
+        if not check_string_valid(self.mindie_log_level):
+            raise ValueError(f"The environment variable MINDIE_LOG_LEVEL is invlaid!")
+        
         if len(self.mindie_log_stdout) > MAX_STRING_LENGTH:
             raise ValueError(f"The length of the environment variable MINDIE_LOG_TO_STDOUT" \
                 f"[{len(self.mindie_log_stdout)}]is greater than {MAX_STRING_LENGTH}")
+        if not check_string_valid(self.mindie_log_stdout):
+            raise ValueError(f"The environment variable MINDIE_LOG_TO_STDOUT is invlaid!")
+        
         if len(self.mindie_log_to_file) > MAX_STRING_LENGTH:
             raise ValueError(f"The length of the environment variable MINDIE_LOG_TO_FILE" \
                 f"[{len(self.mindie_log_to_file)}]is greater than {MAX_STRING_LENGTH}")
+        if not check_string_valid(self.mindie_log_to_file):
+            raise ValueError(f"The environment variable MINDIE_LOG_TO_FILE is invlaid!")
+        
         if len(self.mindie_log_path) > MAX_STRING_LENGTH:
             raise ValueError(f"The length of the environment variable MINDIE_LOG_PATH" \
                 f"[{len(self.mindie_log_path)}]is greater than {MAX_STRING_LENGTH}")
+        if not check_string_valid(self.mindie_log_path):
+            raise ValueError(f"The environment variable MINDIE_LOG_PATH is invlaid!")
+
         if len(self.mindie_log_verbose) > MAX_STRING_LENGTH:
             raise ValueError(f"The length of the environment variable MINDIE_LOG_VERBOSE" \
                 f"[{len(self.mindie_log_verbose)}]is greater than {MAX_STRING_LENGTH}")
+        if not check_string_valid(self.mindie_log_verbose):
+            raise ValueError(f"The environment variable MINDIE_LOG_VERBOSE is invlaid!")
+        
         if len(self.mindie_log_rotate) > MAX_STRING_LENGTH:
             raise ValueError(f"The length of the environment variable MINDIE_LOG_ROTATE" \
                 f"[{len(self.mindie_log_rotate)}]is greater than {MAX_STRING_LENGTH}")
+        if not check_string_valid(self.mindie_log_rotate):
+            raise ValueError(f"The environment variable MINDIE_LOG_ROTATE is invlaid!")
 
     def _get_roate_parameter(self, component_log_rotate):
         s_match = re.search(r'-s (\d+)', component_log_rotate) # match '-s 10'
