@@ -19,34 +19,34 @@ from .logs.logging import logger
 
 class ParametersInvalid(Exception):
     def __init__(self, message):
-        self.message = f"[MIE07E000001] Parameters invalid. {message}"
+        self.message = f"[MIE06E000001] Parameters invalid. {message}"
         logger.error(self.message)
         super().__init__(self.message)
 
 
 class ConfigError(Exception):
     def __init__(self, message):
-        self.message = f"[MIE07E000002] Config parameter err. {message}"
+        self.message = f"[MIE06E000002] Config parameter err. {message}"
         logger.error(self.message)
         super().__init__(self.message)
 
 
 class TorchError(Exception):
     def __init__(self, message):
-        self.message = f"[MIE07E000003] Torch exec err. {message}"
+        self.message = f"[MIE06E000003] Torch exec err. {message}"
         logger.error(self.message)
         super().__init__(self.message)
 
 
 class ModelInitError(Exception):
     def __init__(self, message):
-        self.message = f"[MIE07E000004] Model init err. {message}"
+        self.message = f"[MIE06E000004] Model init err. {message}"
         logger.error(self.message)
         super().__init__(self.message)
 
 
 class ModelExecError(Exception):
     def __init__(self, message):
-        self.message = f"[MIE07E000005] Model exec err. {message}"
+        self.message = f"[MIE06E000005] Model exec err. {message}"
         logger.error(self.message)
         super().__init__(self.message)
