@@ -34,7 +34,7 @@ class TestException(unittest.TestCase):
 
         with self.assertRaises(Exception, msg="not raise") as context: 
             raise parameters_invalid(value_string)
-        self.assertEqual(str(context.exception), "[MIE07E000001] Parameters invalid. " + value_string)
+        self.assertEqual(str(context.exception), "[MIE06E000001] Parameters invalid. " + value_string)
     
     def test_config_exception(self):
         lib = importlib.import_module('mindiesd.utils')
@@ -43,7 +43,7 @@ class TestException(unittest.TestCase):
 
         with self.assertRaises(Exception, msg="not raise") as context: 
             raise config_error(value_string)
-        self.assertEqual(str(context.exception), "[MIE07E000002] Config parameter err. " + value_string)
+        self.assertEqual(str(context.exception), "[MIE06E000002] Config parameter err. " + value_string)
     
     def test_torch_exception(self):
         lib = importlib.import_module('mindiesd.utils')
@@ -52,7 +52,7 @@ class TestException(unittest.TestCase):
 
         with self.assertRaises(Exception, msg="not raise") as context: 
             raise torch_error(value_string)
-        self.assertEqual(str(context.exception), "[MIE07E000003] Torch exec err. " + value_string)
+        self.assertEqual(str(context.exception), "[MIE06E000003] Torch exec err. " + value_string)
     
     def test_model_init_exception(self):
         lib = importlib.import_module('mindiesd.utils')
@@ -61,7 +61,7 @@ class TestException(unittest.TestCase):
 
         with self.assertRaises(Exception, msg="not raise") as context: 
             raise modelinit_error(value_string)
-        self.assertEqual(str(context.exception), "[MIE07E000004] Model init err. " + value_string)
+        self.assertEqual(str(context.exception), "[MIE06E000004] Model init err. " + value_string)
     
     def test_model_exec_exception(self):
         lib = importlib.import_module('mindiesd.utils')
@@ -70,7 +70,7 @@ class TestException(unittest.TestCase):
 
         with self.assertRaises(Exception, msg="not raise") as context: 
             raise modelexec_error(value_string)
-        self.assertEqual(str(context.exception), "[MIE07E000005] Model exec err. " + value_string)
+        self.assertEqual(str(context.exception), "[MIE06E000005] Model exec err. " + value_string)
 
 
 if __name__ == '__main__':
