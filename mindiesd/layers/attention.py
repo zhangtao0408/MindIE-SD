@@ -19,15 +19,18 @@
 
 import math
 import inspect
-from typing import Optional
+from typing import Optional, Tuple
 
 import torch
 import torch.nn as nn
+import torch.distributed as dist
+import torch_npu
 
 from .norm import get_normalization_helper, LlamaRMSNorm
 from .embedding import get_embedding_helper
 from .flash_attention import npu_flash_attn_func
 from ..utils.utils import is_npu_available
+from ..models.comm import all_to_all
 from ..utils import ParametersInvalid, ConfigError
 
 
@@ -172,8 +175,12 @@ class ReconstitutionAttention(nn.Module):
         head_dim: int = 64,
         qkv_bias: bool = True,
         out_proj_bias: bool = True,
+        num_norm_groups: Optional[int] = None,
         attention_norm: Optional[str] = None,
         position_embedding: Optional[str] = None,
+        add_proj_dim: Optional[int] = None,
+        add_proj_bias: bool = True,
+        enable_add_out_proj: bool = True,
         scale_attention: bool = True,
         eps: float = 1e-5,
         processor: Optional["AttnProcessor"] = None,
@@ -189,14 +196,24 @@ class ReconstitutionAttention(nn.Module):
                 The number of attention heads used in the multi-head attention layers.
             head_dim (`int`, *optional*, defaults to 64):
                 The number of dims in each head.
-            qkv_bias (`bool`, *optional*, defaults to `False`):
+            qkv_bias (`bool`, *optional*, defaults to `True`):
                 Whether or not the quert, key and value linear layer to contain a bias parameter.
-            out_proj_bias (`bool`, *optional*, defaults to `False`):
+            out_proj_bias (`bool`, *optional*, defaults to `True`):
                 Whether or not the out projection layer to contain a bias parameter.
+            num_norm_groups (`int`, *optional*, defaults to `None`):
+                The number of groups to use for the `GroupNorm` in attention.
+                If `None`, no `GroupNorm` is used.
             attention_norm (`str`, *optional*, defaults to `None`):
-                The type of normalization to use for the attention. Can be `None`, `layer_norm`, or `llama_rms_norm`.
+                The type of normalization to use for the query and key in attention.
+                Can be `None`, `layer_norm`, or `llama_rms_norm`.
             position_embedding (`str`, *optional*, defaults to `None`):
-                The type of position embdding to use for the attention. Can be `None`, `rope`.
+                The type of position embdding to use for the query and key in attention. Can be `None`, `rope`.
+            add_proj_dim (`int`, *optional*, defaults to `None`):
+                The number of channels to use for the additional projections. If `None`, no projection is used.
+            add_proj_bias (`bool`, *optional*, defaults to `True`):
+                Whether or not the additional projection layer to contain a bias parameter.
+            enable_add_out_proj (`bool`, *optional*, defaults to `True`):
+                Whether or not use the additional out projection.
             scale_attention (`bool`, *optional*, defaults to `True`):
                 Set `True` to scale the query @ key result with by `1 / sqrt(head_dim)`.
             eps (`float`, *optional*, defaults to 1e-5):
@@ -215,15 +232,19 @@ class ReconstitutionAttention(nn.Module):
 
         self.scale_value = 1 / math.sqrt(head_dim) if scale_attention else 1.0
 
+        # `hidden_size` is calculated by num_heads * head_dim -> H = N * D
+        hidden_size = num_heads * head_dim
+
+        # Normalize hidden states by group_norm
+        self.group_norm = nn.GroupNorm(num_channels=hidden_size, num_groups=num_norm_groups, eps=eps, affine=True) \
+            if num_norm_groups is not None else None
+
         # Init normalization layer by get_normalization_helper.
         self.norm_q = get_normalization_helper(attention_norm, head_dim, eps)
         self.norm_k = get_normalization_helper(attention_norm, head_dim, eps)
         
         # Init position embedding by get_embedding_helper.
         self.position_embedding = get_embedding_helper(position_embedding, head_dim)
-
-        # hidden_size is calculated by num_heads * head_dim -> H = N * D
-        hidden_size = num_heads * head_dim
 
         # QKVLinear
         if self.is_cross_attention:
@@ -232,8 +253,19 @@ class ReconstitutionAttention(nn.Module):
         else:
             self.qkv_proj = nn.Linear(attention_dim, 3 * hidden_size, bias=qkv_bias)
         
+        # Additional qkv linear for Multi-Modal Diffusion Transformer
+        if add_proj_dim is not None:
+            self.add_qkv_proj = nn.Linear(add_proj_dim, 3 * hidden_size, bias=add_proj_bias) # 3: qkv
+
         # OutLinear
         self.out_proj = nn.Linear(hidden_size, attention_dim, bias=out_proj_bias)
+        
+        # Additional out linear for Multi-Modal Diffusion Transformer
+        if add_proj_dim is not None:
+            # For the last attention layer in Multi-Modal Diffusion Transformer,
+            # no need to calculate the additional out linear
+            self.add_out_proj = nn.Linear(hidden_size, attention_dim, bias=out_proj_bias) \
+                if enable_add_out_proj else nn.Identity()
 
         # Set default processor by AttnProcessor
         attn_processor = processor if processor is not None else AttnProcessor()
@@ -304,17 +336,21 @@ class AttnProcessor:
 
         batch_size = hidden_states.shape[0]
         
+        if attn.group_norm is not None:
+            # In `BSH`, `H` represents channel, so it needs to be transposed.
+            hidden_states = attn.group_norm(hidden_states.transpose(1, 2)).transpose(1, 2)
+
         if attn.is_cross_attention:
             query = attn.q_proj(hidden_states)
+            query = query.reshape(batch_size, -1, attn.num_heads, attn.head_dim).transpose(1, 2) # B S N D -> B N S D
+            
             kv = attn.kv_proj(encoder_hidden_states)
-            key, value = kv.reshape(batch_size, -1, 2, attn.num_heads, attn.head_dim).unbind(2) # B S 2 H
+            kv = kv.reshape(batch_size, -1, 2, attn.num_heads, attn.head_dim)
+            key, value = kv.permute(2, 0, 3, 1, 4).unbind(0) # B S 2 N D -> 2 B N S D -> 2 * B N S D
         else:
             qkv = attn.qkv_proj(hidden_states)
-            query, key, value = qkv.reshape(batch_size, -1, 3, attn.num_heads, attn.head_dim).unbind(2) # B S 3 H
-        query = query.reshape(batch_size, -1, attn.num_heads, attn.head_dim).transpose(1, 2) # BNSD
-        key = key.reshape(batch_size, -1, attn.num_heads, attn.head_dim).transpose(1, 2) # BNSD
-        value = value.reshape(batch_size, -1, attn.num_heads, attn.head_dim).transpose(1, 2) # BNSD
-        
+            qkv = qkv.reshape(batch_size, -1, 3, attn.num_heads, attn.head_dim) # 3: q,k,v
+            query, key, value = qkv.permute(2, 0, 3, 1, 4).unbind(0) # B S 3 N D -> 3 B N S D -> 3 * B N S D
         # norm q and k
         query = attn.norm_q(query)
         key = attn.norm_k(key)
@@ -323,10 +359,120 @@ class AttnProcessor:
         query = attn.position_embedding(query)
         key = attn.position_embedding(key)
 
-        # need replaced by dispatch flash_attention function
-        hidden_states = torch.nn.functional.scaled_dot_product_attention(
+        hidden_states = npu_flash_attn_func(
             query, key, value, attn_mask=attention_mask, scale=attn.scale_value)
         # transform the hidden_states layout from BNSD to BSH
         hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.head_dim)
         hidden_states = attn.out_proj(hidden_states)
         return hidden_states
+
+
+
+class SeqParallelAttnProcessor:
+    """
+    The ulysses sequence parallel for Attention.
+    `hidden_dates` or `encoder_hidden_dates` need to be split before the module runs,
+    and the return result should be gathered after the module ends.
+    """
+    def __call__(
+        self,
+        attn: Attention,
+        hidden_states: torch.Tensor,
+        encoder_hidden_states: Optional[torch.Tensor] = None,
+        attention_mask: Optional[torch.Tensor] = None,
+        **kwargs,
+    ) -> torch.Tensor:
+        # sequence parallel cannot use `rope` and `groupnorm`
+        if hidden_states is None:
+            raise ParametersInvalid("Input hidden_states should not be none.")
+
+        # only support BNC now.
+        if hidden_states.ndim != 3: # 3: BNC
+            raise ParametersInvalid(f"The dimensions of hidden_states should be 3, but got {hidden_states.ndim}")
+        
+        batch_size = hidden_states.shape[0]
+        sp_group = dist.get_world_size()
+        if attn.is_cross_attention:
+            # in cross attention, only query needs to be parallelized.
+            query = attn.q_proj(hidden_states)
+            query = query.reshape(batch_size, -1, attn.num_heads, attn.head_dim)
+            # [B, SUB_S, NUM_HEAD, HEAD_DIM] -> [B, S, NUM_HEAD_PER_DEVICE, HEAD_DIM]
+            query = all_to_all(query, sp_group, scatter_dim=2, gather_dim=1)
+            query = query.transpose(1, 2) # B S N D -> B N S D
+            
+            kv = attn.kv_proj(encoder_hidden_states)
+            kv = kv.reshape(batch_size, -1, 2, attn.num_heads, attn.head_dim)
+            key, value = kv.permute(2, 0, 3, 1, 4).unbind(0) # B S 2 N D -> 2 B N S D -> 2 * B N S D
+        else:
+            qkv = attn.qkv_proj(hidden_states)
+            qkv = qkv.reshape(batch_size, -1, 3, attn.num_heads, attn.head_dim) # 3: q,k,v
+            # [B, SUB_S, 3, NUM_HEAD, HEAD_DIM] -> [B, S, 3, NUM_HEAD_PER_DEVICE, HEAD_DIM]
+            qkv = all_to_all(qkv, sp_group, scatter_dim=3, gather_dim=1)
+
+            query, key, value = qkv.permute(2, 0, 3, 1, 4).unbind(0) # B S 3 N D -> 3 B N S D -> 3 * B N S D
+        
+        # norm q and k
+        query = attn.norm_q(query)
+        key = attn.norm_k(key)
+
+        hidden_states = npu_flash_attn_func(
+            query, key, value, attn_mask=attention_mask, scale=attn.scale_value)
+
+        # transform the hidden_states layout from BNSD to BSND
+        hidden_states = hidden_states.transpose(1, 2)
+        # [B, S, NUM_HEAD_PER_DEVICE, HEAD_DIM]  -> [B, SUB_S, NUM_HEAD, HEAD_DIM]
+        hidden_states = all_to_all(hidden_states, sp_group, scatter_dim=1, gather_dim=2)
+
+        hidden_states = hidden_states.reshape(batch_size, -1, attn.num_heads * attn.head_dim)
+        hidden_states = attn.out_proj(hidden_states)
+        return hidden_states
+
+
+class JointAttnProcessor:
+    """
+    The joint attention processor for Multi-Modal Diffusion Transformer.
+    """
+    def __call__(
+        self,
+        attn: Attention,
+        hidden_states: torch.Tensor,
+        encoder_hidden_states: torch.Tensor,
+        attention_mask: Optional[torch.Tensor] = None,
+        **kwargs,
+    ) -> Tuple[torch.Tensor, torch.Tensor]:
+        if hidden_states is None:
+            raise ParametersInvalid("Input hidden_states should not be none.")
+
+        # only support BNC now.
+        if hidden_states.ndim != 3: # 3: BNC
+            raise ParametersInvalid(f"The dimensions of hidden_states should be 3, but got {hidden_states.ndim}")
+
+        if encoder_hidden_states is None:
+            raise ParametersInvalid("Input encoder_hidden_states should not be none.")
+
+        # only support BNC now.
+        if encoder_hidden_states.ndim != 3: # 3: BNC
+            raise ParametersInvalid(
+                f"The dimensions of encoder_hidden_states should be 3, but got {encoder_hidden_states.ndim}")
+
+        batch_size, seqlen, _ = hidden_states.shape
+        encoder_seqlen = encoder_hidden_states.shape[1]
+
+        # joint attention linear
+        qkv = attn.qkv_proj(hidden_states) 
+        add_qkv = attn.add_qkv_proj(encoder_hidden_states)
+        qkv = torch.cat([qkv, add_qkv], dim=1)
+        qkv = qkv.reshape(batch_size, -1, 3, attn.num_heads, attn.head_dim) # 3: q,k,v
+
+        query, key, value = qkv.permute(2, 0, 3, 1, 4).unbind(0) # B S 3 N D -> 3 B N S D -> 3 * B N S D
+
+        # need replaced by dispatch flash_attention function
+        hidden_states = npu_flash_attn_func(
+            query, key, value, attn_mask=attention_mask, scale=attn.scale_value)
+        # transform the hidden_states layout from BNSD to BSH
+        hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.head_dim)
+        
+        hidden_states, encoder_hidden_states = hidden_states.split([seqlen, encoder_seqlen], dim=1)
+        hidden_states = attn.out_proj(hidden_states)
+        encoder_hidden_states = attn.add_out_proj(encoder_hidden_states)
+        return hidden_states, encoder_hidden_states

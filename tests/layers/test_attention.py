@@ -27,7 +27,7 @@ sys.path.append('./open_sora')
 from opensora.models.layers.blocks import Attention, MultiHeadCrossAttention
 
 sys.path.append('../')
-from mindiesd.layers.attention import ReconstitutionAttention
+from mindiesd.layers.attention import ReconstitutionAttention, JointAttnProcessor
 
 
 logger = logging.getLogger()
@@ -74,6 +74,35 @@ def cross_attention_forward(self, x, cond, mask=None):
     return x
 
 
+def get_attention_weights_from_diffusers(state_dict):
+    weights = state_dict
+
+    def fuse_qkv_linear(weights, org_linear, fuse_linear):
+        to_q_weight = weights.pop(f"{org_linear[0]}.weight")
+        to_k_weight = weights.pop(f"{org_linear[1]}.weight")
+        to_v_weight = weights.pop(f"{org_linear[2]}.weight")
+        weights[f"{fuse_linear}.weight"] = torch.cat([to_q_weight, to_k_weight, to_v_weight], dim=0)
+        if f"{org_linear[0]}.bias" in weights:
+            to_q_bias = weights.pop(f"{org_linear[0]}.bias")
+            to_k_bias = weights.pop(f"{org_linear[1]}.bias")
+            to_v_bias = weights.pop(f"{org_linear[2]}.bias")
+            weights[f"{fuse_linear}.bias"] = torch.cat([to_q_bias, to_k_bias, to_v_bias], dim=0)
+    
+    fuse_qkv_linear(weights, ['to_q', 'to_k', 'to_v'], 'qkv_proj')
+    fuse_qkv_linear(weights, ['add_q_proj', 'add_k_proj', 'add_v_proj'], 'add_qkv_proj')
+    
+    def prefix_linear(weights, org_linear, new_linear):
+        linear_weight = weights.pop(f"{org_linear}.weight")
+        weights[f"{new_linear}.weight"] = linear_weight
+        if f"{org_linear}.bias" in weights:
+            linear_bias = weights.pop(f"{org_linear}.bias")
+            weights[f"{new_linear}.bias"] = linear_bias
+    
+    prefix_linear(weights, 'to_out.0', 'out_proj')
+    prefix_linear(weights, 'to_add_out', 'add_out_proj')
+    return weights
+    
+
 class TestAttentionLayer(unittest.TestCase):
     def setUp(self):
         # 构建Open-Sora中用的SelfAttention模块作为UT的精度基线
@@ -93,6 +122,8 @@ class TestAttentionLayer(unittest.TestCase):
         )
         # 改写cross attention的forward方法(仅替换attention计算部分)以支持CPU计算
         self.cross_attn.forward = types.MethodType(cross_attention_forward, self.cross_attn)
+
+        self.stream = torch_npu.npu.current_stream()
 
     def test_self_attention(self):
         """
@@ -127,7 +158,7 @@ class TestAttentionLayer(unittest.TestCase):
         reconstitution_result = attn(hidden_states.to(device))
         # 基线attention cpu float32推理
         attn_result = self.attn(hidden_states.to(torch.float32))
-
+        self.stream.synchronize()
         # 比较余弦相似度 > 0.99
         csoine_sim = torch.cosine_similarity(
             reconstitution_result.to(torch.float32).reshape(1, -1), attn_result.reshape(1, -1).to(device))[0]
@@ -164,7 +195,8 @@ class TestAttentionLayer(unittest.TestCase):
         # 基线attention cpu float32推理
         attn_result = self.cross_attn(
             hidden_states.to(torch.float32), encoder_hidden_states.to(torch.float32))
-        attn_result = attn_result
+        self.stream.synchronize()
+        
         # 比较余弦相似度 > 0.99
         csoine_sim = torch.cosine_similarity(
             reconstitution_result.to(torch.float32).reshape(1, -1), attn_result.reshape(1, -1).to(device))[0]
@@ -208,7 +240,7 @@ class TestAttentionLayer(unittest.TestCase):
         attn_result = attn.forward(hidden_states, **kwargs)
 
         expect_result = hidden_states + custom_inputs
-
+        self.stream.synchronize()
         self.assertTrue((attn_result == expect_result).all())
 
     def test_invaled_attention_hidden_state(self):
@@ -229,6 +261,46 @@ class TestAttentionLayer(unittest.TestCase):
         with self.assertRaises(Exception):
             attn.forward(None)
 
+    def test_joint_attention(self):
+        from diffusers.models.attention_processor import JointAttnProcessor2_0
+        from diffusers.models.attention_processor import Attention as Attn
+        attn = Attn(
+            query_dim=1152,
+            cross_attention_dim=None,
+            added_kv_proj_dim=1152,
+            dim_head=72,
+            heads=16,
+            out_dim=1152,
+            context_pre_only=False,
+            bias=True,
+            processor=JointAttnProcessor2_0()
+        )
+        sd_attn = ReconstitutionAttention(
+            attention_dim=1152,
+            cross_attention_dim=None,
+            num_heads=16,
+            head_dim=72,
+            add_proj_dim=1152,
+            qkv_bias=True,
+            processor=JointAttnProcessor()
+        )
+        sd_attn.load_state_dict(get_attention_weights_from_diffusers(attn.state_dict()))
+        
+        device = 'npu'
+        attn.to(torch.float16).to(device)
+        sd_attn.to(torch.float16).to(device)
+
+        hidden_states = torch.randn([1, 1024, 1152], dtype=torch.float16).to(device)
+        encoder_hidden_states = torch.randn([1, 240, 1152], dtype=torch.float16).to(device)
+
+        attn_hidden_states, attn_encoder_hidden_states = sd_attn(hidden_states, encoder_hidden_states)
+        expect_hidden_states, expect_encoder_hidden_states = attn(hidden_states, encoder_hidden_states)
+
+        self.assertGreaterEqual(torch.cosine_similarity(attn_hidden_states.reshape(1, -1).to(torch.float32),
+            expect_hidden_states.reshape(1, -1).to(torch.float32)), 0.999)
+        self.assertGreaterEqual(torch.cosine_similarity(attn_encoder_hidden_states.reshape(1, -1).to(torch.float32),
+            expect_encoder_hidden_states.reshape(1, -1).to(torch.float32)), 0.999)
+        
 
 if __name__ == '__main__':
     torch.manual_seed(1234) # 1234: rand seed
