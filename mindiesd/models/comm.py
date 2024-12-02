@@ -140,3 +140,45 @@ def all_to_all(
     if process_group is None:
         process_group = dist.group.WORLD
     return _all_to_all_func(tensor, world_size, process_group, scatter_dim, gather_dim)
+
+
+def all_to_all_sbh(
+    input_: torch.Tensor,
+    scatter_dim: int = 1,
+    gather_dim: int = 0,
+):
+    return single_all_to_all(input_, scatter_dim, gather_dim)
+
+
+def single_all_to_all(
+    input_: torch.Tensor,
+    scatter_dim: int,
+    gather_dim: int,
+):
+
+    sp_size = get_sequence_parallel_size()
+    inp_shape = list(input_.shape)
+    inp_shape[scatter_dim] = inp_shape[scatter_dim] // sp_size
+    if scatter_dim < 1:
+        input_t = input_.reshape(
+            [sp_size, inp_shape[scatter_dim]] + \
+            inp_shape[scatter_dim + 1:]
+        )
+    else:
+        # transpose groups of heads with the seq-len parallel dimension, so that we can scatter them!
+        input_t = input_.reshape(
+            [-1, sp_size, inp_shape[scatter_dim]] + \
+            inp_shape[scatter_dim + 1:]
+        ).transpose(0, 1).contiguous()
+
+    output = torch.empty_like(input_t)
+
+    dist.all_to_all_single(output, input_t, group=get_sequence_parallel_group())
+    # if scattering the seq-dim, transpose the heads back to the original dimension
+    if scatter_dim < 1:
+        output = output.transpose(0, 1).contiguous()
+
+    return output.reshape(
+        inp_shape[: gather_dim] + [inp_shape[gather_dim] * sp_size, ] + inp_shape[gather_dim + 1:])
+
+from .parallel_mgr import get_sequence_parallel_size, get_sequence_parallel_group

@@ -24,14 +24,19 @@ from typing import Optional, Tuple
 import torch
 import torch.nn as nn
 import torch.distributed as dist
+import torch.nn.functional as F
 import torch_npu
+from einops import rearrange, repeat
+
 
 from .norm import get_normalization_helper, LlamaRMSNorm
-from .embedding import get_embedding_helper
+from .embedding import get_embedding_helper, RoPE3D, PositionGetter3D
 from .flash_attention import npu_flash_attn_func
 from ..utils.utils import is_npu_available
 from ..models.comm import all_to_all
 from ..utils import ParametersInvalid, ConfigError
+from ..models.parallel_mgr import get_sequence_parallel_state, get_sequence_parallel_size
+from ..models.comm import all_to_all_sbh
 
 
 class Attention(nn.Module):
@@ -476,3 +481,147 @@ class JointAttnProcessor:
         hidden_states = attn.out_proj(hidden_states)
         encoder_hidden_states = attn.add_out_proj(encoder_hidden_states)
         return hidden_states, encoder_hidden_states
+
+
+class OpenSoraPlanAttnProcessor:
+    r"""
+    Processor for implementing scaled dot-product attention (enabled by default if you're using PyTorch 2.0).
+    """
+
+    def __init__(self, interpolation_scale_thw=(1, 1, 1), 
+                 sparse1d=False, sparse_n=2, sparse_group=False, is_cross_attn=True):
+        self.sparse1d = sparse1d
+        self.sparse_n = sparse_n
+        self.sparse_group = sparse_group
+        self.is_cross_attn = is_cross_attn
+        self.interpolation_scale_thw = interpolation_scale_thw
+        
+        self._init_rope(interpolation_scale_thw)
+
+    def __call__(
+        self,
+        attn,
+        hidden_states: torch.FloatTensor,
+        encoder_hidden_states: Optional[torch.FloatTensor] = None,
+        attention_mask: Optional[torch.FloatTensor] = None,
+        temb: Optional[torch.FloatTensor] = None,
+        frame: int = 8, 
+        height: int = 16, 
+        width: int = 16, 
+        *args,
+        **kwargs,
+    ) -> torch.FloatTensor:
+        _, batch_size, _ = (
+            hidden_states.shape if encoder_hidden_states is None else encoder_hidden_states.shape)
+        if attn.is_cross_attention:
+            query = attn.q_proj(hidden_states)
+            kv = attn.kv_proj(encoder_hidden_states)
+            key, value = kv.chunk(2, dim=-1)
+        else:
+            qkv = attn.qkv_proj(hidden_states)
+            query, key, value = qkv.chunk(3, dim=-1)
+
+        inner_dim = key.shape[-1]
+        head_dim = inner_dim // attn.num_heads
+        fa_head_num = attn.num_heads
+        total_frame = frame
+
+        if get_sequence_parallel_state():
+            sp_size = get_sequence_parallel_size()
+            fa_head_num = attn.num_heads // sp_size
+            total_frame = frame * sp_size
+            # apply all_to_all to gather sequence and split attention heads [s // sp * b, h, d] -> [s * b, h // sp, d]
+            query = all_to_all_sbh(query.view(-1, attn.num_heads, head_dim), scatter_dim=1, gather_dim=0)
+            key = all_to_all_sbh(key.view(-1, attn.num_heads, head_dim), scatter_dim=1, gather_dim=0)
+            value = all_to_all_sbh(value.view(-1, attn.num_heads, head_dim), scatter_dim=1, gather_dim=0)
+        query = query.view(-1, batch_size, fa_head_num, head_dim)
+        key = key.view(-1, batch_size, fa_head_num, head_dim)
+
+        if not self.is_cross_attn:
+            # require the shape of (ntokens x batch_size x nheads x dim)
+            pos_thw = self.position_getter(batch_size, t=total_frame, h=height, w=width, device=query.device)
+
+            query = self.rope(query, pos_thw)
+            key = self.rope(key, pos_thw)
+
+        query = query.view(-1, batch_size, fa_head_num * head_dim)
+        key = key.view(-1, batch_size, fa_head_num * head_dim)
+        value = value.view(-1, batch_size, fa_head_num * head_dim)
+        if self.sparse1d:
+            query, pad_len = self._sparse_1d(query, total_frame, height, width)
+            if self.is_cross_attn:
+                key = self._sparse_1d_kv(key)
+                value = self._sparse_1d_kv(value)
+            else:
+                key, pad_len = self._sparse_1d(key, total_frame, height, width)
+                value, pad_len = self._sparse_1d(value, total_frame, height, width)
+
+        rearrange_method = 's b (h d) -> b h s d'
+        # .contiguous() not need
+        query = rearrange(query, rearrange_method, h=fa_head_num) 
+        key = rearrange(key, rearrange_method, h=fa_head_num)
+        value = rearrange(value, rearrange_method, h=fa_head_num)
+
+        hidden_states = torch_npu.npu_fused_infer_attention_score(query, key, value,
+            atten_mask=attention_mask, input_layout="BNSD", scale=1 / math.sqrt(head_dim),
+            num_heads=fa_head_num)[0]
+
+        hidden_states = rearrange(hidden_states, 'b h s d -> s b (h d)', h=fa_head_num).contiguous()
+
+        if self.sparse1d:
+            hidden_states = self._reverse_sparse_1d(
+                hidden_states, total_frame, height, width, pad_len)
+
+        # [s, b, h // sp * d] -> [s // sp * b, h, d] -> [s // sp, b, h * d]
+        if get_sequence_parallel_state():
+            hidden_states = all_to_all_sbh(hidden_states.reshape(-1, fa_head_num, head_dim),
+                                            scatter_dim=0, gather_dim=1)
+            hidden_states = hidden_states.view(-1, batch_size, inner_dim)
+
+        hidden_states = hidden_states.to(query.dtype)
+        # linear proj
+        hidden_states = attn.out_proj(hidden_states)
+        return hidden_states
+
+    def _init_rope(self, interpolation_scale_thw):
+        self.rope = RoPE3D(interpolation_scale_thw=interpolation_scale_thw)
+        self.position_getter = PositionGetter3D()
+    
+    def _sparse_1d(self, x, frame, height, width):
+        """
+        require the shape of (ntokens x batch_size x dim)
+        """
+        seqlen = x.shape[0]
+        if seqlen != frame * height * width:
+            raise ParametersInvalid(f"x.shape[0] should be equal to frame*height*width")
+        pad_len = 0
+        if seqlen % (self.sparse_n * self.sparse_n) != 0:
+            pad_len = self.sparse_n * self.sparse_n - seqlen % (self.sparse_n * self.sparse_n)
+        if pad_len != 0:
+            x = F.pad(x, (0, 0, 0, 0, 0, pad_len))
+        if not self.sparse_group:
+            x = rearrange(x, '(g k) b d -> g (k b) d', k=self.sparse_n)
+        else:
+            x = rearrange(x, '(n m k) b d -> (n k) (m b) d', m=self.sparse_n, k=self.sparse_n)
+        return x, pad_len
+    
+    def _reverse_sparse_1d(self, x, frame, height, width, pad_len):
+        """
+        require the shape of (ntokens x batch_size x dim)
+        """
+        if x.shape[0] != (frame * height * width + pad_len) // self.sparse_n:
+            raise ParametersInvalid("x.shape[0] should be equal to" 
+                                    f"f{(frame * height * width + pad_len) // self.sparse_n}")
+        if not self.sparse_group:
+            x = rearrange(x, 'g (k b) d -> (g k) b d', k=self.sparse_n)
+        else:
+            x = rearrange(x, '(n k) (m b) d -> (n m k) b d', m=self.sparse_n, k=self.sparse_n)
+        x = x[:frame * height * width, :, :]
+        return x
+    
+    def _sparse_1d_kv(self, x):
+        """
+        require the shape of (ntokens x batch_size x dim)
+        """
+        x = repeat(x, 's b d -> s (k b) d', k=self.sparse_n)
+        return x
