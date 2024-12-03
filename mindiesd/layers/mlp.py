@@ -6,7 +6,7 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#     http://www.apache.org/licenses/LICENSE-2.0
+#     http://www.apache.org/licenses/LICENSE-2.0 
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -19,6 +19,7 @@ from itertools import repeat
 from functools import partial
 
 import torch.nn as nn
+from .activation import get_activation_fn
 
 
 class Mlp(nn.Module):
@@ -42,8 +43,8 @@ class Mlp(nn.Module):
         bias = to_2tuple(bias)
         linear_layer = partial(nn.Conv2d, kernel_size=1) if use_conv else nn.Linear
 
-        self.fc1 = linear_layer(features_in, features_hidden, bias=bias[0])
-        self.act = act_layer()
+        self.fc1 = linear_layer(features_in, features_hidden, bias=bias[0])  
+        self.act = act_layer() if not isinstance(act_layer, str) else get_activation_fn(act_layer) 
         self.norm = norm_layer(features_hidden) if norm_layer is not None else nn.Identity()
         self.fc2 = linear_layer(features_hidden, features_out, bias=bias[1])
 
