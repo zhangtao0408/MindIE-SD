@@ -15,12 +15,15 @@
 # limitations under the License
 
 
+import functools
 import unittest
 import sys
 import math
 from typing import Optional
+import numpy as np
 import torch
 import torch.nn as nn
+from timm.models.layers import to_2tuple
 from einops import repeat, rearrange
 import torch.nn.functional as F
 
@@ -29,7 +32,7 @@ torch_npu.npu.set_device(7)
 
 sys.path.append('../')
 from mindiesd.layers.embedding import RotaryEmbedding, TimestepEmbedder, SizeEmbedder, \
-    CombinedTimestepTextProjEmbeddings
+    CombinedTimestepTextProjEmbeddings, PositionEmbedding2D, PatchEmbed
 from mindiesd.utils import ModelInitError
 
 
@@ -100,6 +103,59 @@ def get_timestep_embedding(
     # zero pad
     if embedding_dim % 2 == 1:
         emb = torch.nn.functional.pad(emb, (0, 1, 0, 0))
+    return emb
+
+
+def get_2d_sincos_pos_embed(
+    embed_dim, grid_size, extra_tokens=0, interpolation_scale=1.0, base_size=16
+):
+    """
+    grid_size: int of the grid height and width return: pos_embed: [grid_size*grid_size, embed_dim] or
+    [1+grid_size*grid_size, embed_dim] (w/ or w/o cls_token)
+    """
+    if isinstance(grid_size, int):
+        grid_size = (grid_size, grid_size)
+
+    grid_h = np.arange(grid_size[0], dtype=np.float32) / (grid_size[0] / base_size) / interpolation_scale
+    grid_w = np.arange(grid_size[1], dtype=np.float32) / (grid_size[1] / base_size) / interpolation_scale
+    grid = np.meshgrid(grid_w, grid_h)  # here w goes first
+    grid = np.stack(grid, axis=0)
+
+    grid = grid.reshape([2, 1, grid_size[1], grid_size[0]])
+    pos_embed = get_2d_sincos_pos_embed_from_grid(embed_dim, grid)
+    return pos_embed
+
+
+def get_2d_sincos_pos_embed_from_grid(embed_dim, grid):
+    if embed_dim % 2 != 0:
+        raise ValueError("embed_dim must be divisible by 2")
+
+    # use half of dimensions to encode grid_h
+    emb_h = get_1d_sincos_pos_embed_from_grid(embed_dim // 2, grid[0])  # (H*W, D/2)
+    emb_w = get_1d_sincos_pos_embed_from_grid(embed_dim // 2, grid[1])  # (H*W, D/2)
+
+    emb = np.concatenate([emb_h, emb_w], axis=1)  # (H*W, D)
+    return emb
+
+
+def get_1d_sincos_pos_embed_from_grid(embed_dim, pos):
+    """
+    embed_dim: output dimension for each position pos: a list of positions to be encoded: size (M,) out: (M, D)
+    """
+    if embed_dim % 2 != 0:
+        raise ValueError("embed_dim must be divisible by 2")
+
+    omega = np.arange(embed_dim // 2, dtype=np.float64)
+    omega /= embed_dim / 2.0
+    omega = 1.0 / 10000**omega  # (D/2,)
+
+    pos = pos.reshape(-1)  # (M,)
+    out = np.einsum("m,d->md", pos, omega)  # (M, D/2), outer product
+
+    emb_sin = np.sin(out)  # (M, D/2)
+    emb_cos = np.cos(out)  # (M, D/2)
+
+    emb = np.concatenate([emb_sin, emb_cos], axis=1)  # (M, D)
     return emb
 
 
@@ -295,6 +351,201 @@ class SD3CombinedTimestepTextProjEmbeddings(nn.Module):
         return conditioning
 
 
+class OpenSoraPositionEmbedding2D(nn.Module):
+    def __init__(self, dim: int) -> None:
+        super().__init__()
+        self.dim = dim
+        assert dim % 4 == 0, "dim must be divisible by 4"
+        half_dim = dim // 2
+        inv_freq = 1.0 / (10000 ** (torch.arange(0, half_dim, 2).float() / half_dim))
+        self.register_buffer("inv_freq", inv_freq, persistent=False)
+    
+    def forward(self, x: torch.Tensor, h: int, w: int, scale: Optional[float] = 1.0):
+        s_hw = h * w
+        base_size = round(s_hw ** 0.5)
+        grid_size = (h, w)
+        return self._get_cached_emb(x, grid_size, base_size, scale)
+    
+    @functools.lru_cache(maxsize=512)
+    def _get_cached_emb(self, x, grid_size, base_size: Optional[int] = None, scale=1.0):
+        device = x.device
+        dtype = x.dtype
+        grid_h = torch.arange(grid_size[0], device=device) / scale
+        grid_w = torch.arange(grid_size[1], device=device) / scale
+        if base_size is not None:
+            grid_h *= base_size / grid_size[0]
+            grid_w *= base_size / grid_size[1]
+        grid_h, grid_w = torch.meshgrid(
+            grid_w,
+            grid_h,
+            indexing="ij",
+        )  # here w goes first
+        grid_h = grid_h.t().reshape(-1)
+        grid_w = grid_w.t().reshape(-1)
+        emb_h = self._get_sin_cos_emb(grid_h)
+        emb_w = self._get_sin_cos_emb(grid_w)
+        return torch.concat([emb_h, emb_w], dim=-1).unsqueeze(0).to(dtype)
+    
+    def _get_sin_cos_emb(self, t: torch.Tensor):
+        out = torch.einsum("i,d->id", t, self.inv_freq)
+        emb_cos = torch.cos(out)
+        emb_sin = torch.sin(out)
+        return torch.cat((emb_sin, emb_cos), dim=-1)
+
+
+class HunyuanDitPatchEmbed(nn.Module):
+    def __init__(
+            self,
+            img_size=224,
+            patch_size=16,
+            in_chans=3,
+            embed_dim=768,
+            norm_layer=None,
+            flatten=True,
+            bias=True,
+    ):
+        super().__init__()
+        if isinstance(img_size, int):
+            img_size = to_2tuple(img_size)
+        elif isinstance(img_size, (tuple, list)) and len(img_size) == 2:
+            img_size = tuple(img_size)
+        else:
+            raise ValueError(f"img_size must be int or tuple/list of length 2. Got {img_size}")
+        patch_size = to_2tuple(patch_size)
+        self.img_size = img_size
+        self.patch_size = patch_size
+        self.grid_size = (img_size[0] // patch_size[0], img_size[1] // patch_size[1])
+        self.num_patches = self.grid_size[0] * self.grid_size[1]
+        self.flatten = flatten
+
+        self.proj = nn.Conv2d(in_chans, embed_dim, kernel_size=patch_size, stride=patch_size, bias=bias)
+        self.norm = norm_layer(embed_dim) if norm_layer else nn.Identity()
+
+    @property
+    def dtype(self):
+        return next(self.parameters()).dtype
+    
+    def forward(self, x):
+        x_dtype = x.dtype
+        x = self.proj(x.to(self.dtype))
+        if self.flatten:
+            x = x.flatten(2).transpose(1, 2)  # BCHW -> BNC
+        x = self.norm(x)
+        return x.to(x_dtype)
+
+
+class SD3PatchEmbed(nn.Module):
+    """2D Image to Patch Embedding with support for SD3 cropping."""
+
+    def __init__(
+        self,
+        height=224,
+        width=224,
+        patch_size=16,
+        in_channels=3,
+        embed_dim=768,
+        layer_norm=False,
+        flatten=True,
+        bias=True,
+        interpolation_scale=1,
+        pos_embed_type="sincos",
+        pos_embed_max_size=None,  # For SD3 cropping
+    ):
+        super().__init__()
+
+        num_patches = (height // patch_size) * (width // patch_size)
+        self.flatten = flatten
+        self.layer_norm = layer_norm
+        self.pos_embed_max_size = pos_embed_max_size
+
+        self.proj = nn.Conv2d(
+            in_channels, embed_dim, kernel_size=(patch_size, patch_size), stride=patch_size, bias=bias
+        )
+        if layer_norm:
+            self.norm = nn.LayerNorm(embed_dim, elementwise_affine=False, eps=1e-6)
+        else:
+            self.norm = None
+
+        self.patch_size = patch_size
+        self.height, self.width = height // patch_size, width // patch_size
+        self.base_size = height // patch_size
+        self.interpolation_scale = interpolation_scale
+
+        # Calculate positional embeddings based on max size or default
+        if pos_embed_max_size:
+            grid_size = pos_embed_max_size
+        else:
+            grid_size = int(num_patches**0.5)
+
+        if pos_embed_type is None:
+            self.pos_embed = None
+        elif pos_embed_type == "sincos":
+            pos_embed = get_2d_sincos_pos_embed(
+                embed_dim, grid_size, base_size=self.base_size, interpolation_scale=self.interpolation_scale
+            )
+            persistent = True if pos_embed_max_size else False
+            self.register_buffer("pos_embed", torch.from_numpy(pos_embed).float().unsqueeze(0), persistent=persistent)
+        else:
+            raise ValueError(f"Unsupported pos_embed_type: {pos_embed_type}")
+
+    @property
+    def dtype(self):
+        return next(self.parameters()).dtype
+    
+    def cropped_pos_embed(self, height, width):
+        """Crops positional embeddings for SD3 compatibility."""
+        if self.pos_embed_max_size is None:
+            raise ValueError("`pos_embed_max_size` must be set for cropping.")
+
+        height = height // self.patch_size
+        width = width // self.patch_size
+        if height > self.pos_embed_max_size:
+            raise ValueError(
+                f"Height ({height}) cannot be greater than `pos_embed_max_size`: {self.pos_embed_max_size}."
+            )
+        if width > self.pos_embed_max_size:
+            raise ValueError(
+                f"Width ({width}) cannot be greater than `pos_embed_max_size`: {self.pos_embed_max_size}."
+            )
+
+        top = (self.pos_embed_max_size - height) // 2
+        left = (self.pos_embed_max_size - width) // 2
+        spatial_pos_embed = self.pos_embed.reshape(1, self.pos_embed_max_size, self.pos_embed_max_size, -1)
+        spatial_pos_embed = spatial_pos_embed[:, top : top + height, left : left + width, :]
+        spatial_pos_embed = spatial_pos_embed.reshape(1, -1, spatial_pos_embed.shape[-1])
+        return spatial_pos_embed
+    
+    def forward(self, latent):
+        if self.pos_embed_max_size is not None:
+            height, width = latent.shape[-2:]
+        else:
+            height, width = latent.shape[-2] // self.patch_size, latent.shape[-1] // self.patch_size
+        latent_dtype = latent.dtype
+        latent = self.proj(latent.to(self.dtype))
+        if self.flatten:
+            latent = latent.flatten(2).transpose(1, 2)  # BCHW -> BNC
+        if self.layer_norm:
+            latent = self.norm(latent)
+        if self.pos_embed is None:
+            return latent.to(latent_dtype)
+        # Interpolate or crop positional embeddings as needed
+        if self.pos_embed_max_size:
+            pos_embed = self.cropped_pos_embed(height, width)
+        else:
+            if self.height != height or self.width != width:
+                pos_embed = get_2d_sincos_pos_embed(
+                    embed_dim=self.pos_embed.shape[-1],
+                    grid_size=(height, width),
+                    base_size=self.base_size,
+                    interpolation_scale=self.interpolation_scale,
+                )
+                pos_embed = torch.from_numpy(pos_embed).float().unsqueeze(0).to(latent.device)
+            else:
+                pos_embed = self.pos_embed
+
+        return (latent + pos_embed).to(latent_dtype)
+    
+
 class TestEmbedding(unittest.TestCase):
     def test_rotary_embedding(self):
         """
@@ -391,6 +642,77 @@ class TestEmbedding(unittest.TestCase):
                     embedding_test = embedding_test.reshape(1, -1).to(torch.float32)
                     embedding = embedding.reshape(1, -1).to(torch.float32)
                     self.assertGreater(torch.cosine_similarity(embedding, embedding_test)[0], 0.999)
+
+    @torch.no_grad()
+    def test_position_embedding2d_opensora(self):
+        '''
+        Test Open-Sora PositionEmbedding2D
+        '''
+        devices = ["npu", "cpu"]
+        dtypes = [torch.bfloat16, torch.float16, torch.float32]
+        grid_sizes = [(64, 32), (224, 224), (320, 180), (256, 256)]
+        for device in devices:
+            for h, w in grid_sizes:
+                for dtype in dtypes:
+                    x = torch.randn([32, 3, 224, 224], dtype=dtype).to(device)
+                    test_positionembedding2d = OpenSoraPositionEmbedding2D(dim=256).to(device)
+                    positionembedding2d = PositionEmbedding2D(dim=256).to(device)
+
+                    embedding_test = test_positionembedding2d(x, h, w)
+                    embedding = positionembedding2d(x, h, w)
+                    self.assertEqual(embedding.shape, embedding_test.shape)
+
+                    embedding_test = embedding_test.reshape(1, -1).to(torch.float32)
+                    embedding = embedding.reshape(1, -1).to(torch.float32)
+                    self.assertGreater(torch.cosine_similarity(embedding, embedding_test)[0], 0.999)
+
+    @torch.no_grad()
+    def test_patch_embed_hunyuan(self):
+        devices = ["npu", "cpu"]
+        shapes = [(32, 3, 224, 224), (16, 3, 512, 512), (64, 3, 256, 512), (128, 3, 320, 180)]
+        dtypes = [torch.bfloat16, torch.float16, torch.float32]
+        for device in devices:
+            for shape in shapes:
+                for dtype in dtypes:
+                    image = torch.randn(shape, dtype=dtype).to(device)
+                    hunyuandit_patchembedder = HunyuanDitPatchEmbed().to(device)
+                    patchembedder = PatchEmbed(pos_embed_type=None).to(device)
+
+                    para_dict = hunyuandit_patchembedder.state_dict()
+                    patchembedder.load_state_dict(para_dict)
+
+                    embedding_test = hunyuandit_patchembedder(image)
+                    embedding = patchembedder(image)
+                    self.assertEqual(embedding.shape, embedding_test.shape)
+
+                    embedding_test = embedding_test.reshape(1, -1).to(torch.float32)
+                    embedding = embedding.reshape(1, -1).to(torch.float32)
+                    self.assertGreater(torch.cosine_similarity(embedding, embedding_test)[0], 0.999)
+    
+    @torch.no_grad()
+    def test_patch_embed_sd3(self):
+        devices = ["npu", "cpu"]
+        shapes = [(32, 3, 224, 224), (16, 3, 512, 512), (64, 3, 256, 512), (128, 3, 320, 180)]
+        dtypes = [torch.bfloat16, torch.float16, torch.float32]
+        sizes = [(224, 224), (256, 256), (512, 512)]
+        for device in devices:
+            for shape in shapes:
+                for dtype in dtypes:
+                    for height, width in sizes:
+                        image = torch.randn(shape, dtype=dtype).to(device)
+                        test_patchembedder = SD3PatchEmbed(height, width).to(device)
+                        patchembedder = PatchEmbed(height, width).to(device)
+
+                        para_dict = test_patchembedder.state_dict()
+                        patchembedder.load_state_dict(para_dict)
+
+                        embedding_test = test_patchembedder(image)
+                        embedding = patchembedder(image)
+                        self.assertEqual(embedding.shape, embedding_test.shape)
+
+                        embedding_test = embedding_test.reshape(1, -1).to(torch.float32)
+                        embedding = embedding.reshape(1, -1).to(torch.float32)
+                        self.assertGreater(torch.cosine_similarity(embedding, embedding_test)[0], 0.999)
 
 
 if __name__ == '__main__':
