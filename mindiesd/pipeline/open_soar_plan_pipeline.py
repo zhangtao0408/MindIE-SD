@@ -77,7 +77,6 @@ class OpenSoraPlanPipeline13(DiffusionPipeline):
         output_type: Optional[str] = "pil",
         guidance_rescale: float = 0.0,
         max_sequence_length: int = 512,
-        device = None
     ):
         # 0. default height and width
         num_frames = num_frames or (self.transformer.config.sample_size_t - 1) * self.vae.vae_scale_factor[0] + 1
