@@ -22,6 +22,7 @@ import numpy as np
 import torch
 
 from ..utils import logger, ParametersInvalid
+from .scheduler_utils import DiffusionScheduler
 
 
 @dataclass
@@ -115,7 +116,7 @@ def rescale_zero_terminal_snr(betas):
     return betas
 
 
-class EulerAncestralDiscreteScheduler():
+class EulerAncestralDiscreteScheduler(DiffusionScheduler):
     """
     Ancestral sampling with Euler method steps.
 
