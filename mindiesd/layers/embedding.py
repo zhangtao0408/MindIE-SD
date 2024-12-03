@@ -19,7 +19,7 @@
 
 import functools
 import math
-from typing import Literal, Union, Optional
+from typing import Literal, Union, Optional, Tuple
 
 import torch
 import torch.nn as nn
@@ -202,7 +202,7 @@ class SinCosPositionEmbed1D(nn.Module):
             cache1d (bool): If true, use cache.
             size (int): The size of cache.
         """
-        
+
         super().__init__()
         self.embed_dim = embed_dim
         self.step = step
@@ -252,7 +252,7 @@ class TimestepEmbedder(SinCosPositionEmbed1D):
             size (int): The size of cache.
         Adapted Models: Open-Sora, HunyuanDit, SD3
         """
-        
+
         super().__init__(frequency_embedding_size, flip=flip, cache1d=cache1d, size=size)
         self.mlp = nn.Sequential(
             nn.Linear(frequency_embedding_size, hidden_size, bias=True),
@@ -324,7 +324,7 @@ class CombinedTimestepTextProjEmbeddings(SinCosPositionEmbed1D):
             size (int): The size of cache.
         Adapted Models: SD3
         """
-        
+
         super().__init__(embed_dim=256, flip=flip, cache1d=cache1d, size=size)
 
         self.timestep_embedder = Mlp(
@@ -380,54 +380,261 @@ class CaptionEmbedder(nn.Module):
         return caption
 
 
-class PositionEmbedding2D(nn.Module):
-    def __init__(self, dim: int) -> None:
-        super().__init__()
-        self.dim = dim
-        if dim % 4 != 0:
-            raise ParametersInvalid(f"Input dim must be divisible by 4, but got {dim}.")
+class SinCosPositionEmbed2D(SinCosPositionEmbed1D):
+    def __init__(
+        self,
+        embed_dim: int = 256,
+        step: int = 1,
+        flip: bool = False,
+        max_period: int = 10000,
+        cache2d: bool = True,
+        grid_size: Union[Tuple[int, int], int] = (224, 224),
+        base_size: Union[int, None] = None,
+        interpolation_scale: float = 1.0,
+        persistent = False,
+    ):  
+        """
+        Create 2d sinusoidal embeddings.
+        Args:
+            embed_dim (int): The dimension of the embeddings.
+            step (int): The step of frequences.
+            flip (bool): If true, return [cos, cos, ..., sin, sin], else return [sin, sin ..., cos, cos].
+            max_period (int): Controls the minimum frequency of the embeddings.
+            cache2d (bood): If true, use cache
+            grid_size (Tuple[int, int] or int): The size of grid.
+            base_size (int or None): The size of basic patches.
+            interpolation_scale (float): The scale parameter.
+            persistent (bool): If true, save the cache in dict.
+        """
+        
+        self.embed_dim = embed_dim
+        self.step = step
+        self.flip = flip
+        self.max_period = max_period
+        self.cache2d = cache2d
+        self.interpolation_scale = interpolation_scale
 
-        half_dim = dim // 2
-        inv_freq = 1.0 / (10000 ** (torch.arange(0, half_dim, 2).float() / half_dim))
-        self.register_buffer("inv_freq", inv_freq, persistent=False)
+        if isinstance(grid_size, int):
+            self.grid_size = (grid_size, grid_size)
+        else:
+            self.grid_size = grid_size
+        if base_size is None:
+            self.base_size = round((self.grid_size[0] * self.grid_size[1]) ** 0.5)
+        else:
+            self.base_size = base_size
+        
+        if not isinstance(self.embed_dim, int) or self.embed_dim <= 0:
+            raise ParametersInvalid(f"Embed_dim should be a positive integer, but receive {self.embed_dim}.")
+        if self.step not in [1, 2]:
+            raise ParametersInvalid(f"Step must be in [1, 2], but receive {self.step}.")
+        if self.embed_dim % (2 * self.step) != 0:
+            raise ParametersInvalid(f"Embed_dim must be divisible by {2 * self.step}, but receive {self.embed_dim}.")
+        
+        self.dim = self.embed_dim // (2 // self.step)
+        super().__init__(self.dim, self.step, self.flip, self.max_period, cache1d=False)
 
-    def forward(self, x: torch.Tensor, h: int, w: int, scale: Optional[float] = 1.0) -> torch.Tensor:
-        s_hw = h * w
-        base_size = round(s_hw ** 0.5)
-        return self._get_cached_emb(x, h, w, scale, base_size)
+        if self.cache2d:
+            pos_embed = self._get_2d_sincos_embed(self.grid_size, self.base_size, self.interpolation_scale)
+            self.register_buffer("pos_embed", pos_embed, persistent=persistent)
+        else:
+            self.pos_embed = None
+
+    def get_2d_sincos_embed(self, grid_size, base_size=None, interpolation_scale=1.0, device="cpu"):
+        """
+        Initialize frequences.
+        Args:
+            grid_size (Tuple[int, int] or int): The size of grid.
+            base_size (int or None): The size of basic patches.
+            interpolation_scale (float): The scale parameter.
+        Return:
+            emb (torch.Tensor): An (1, H*W, embed_dim) tensor of embeddings.
+        """
+        
+        if isinstance(grid_size, int):
+            grid_size = (grid_size, grid_size)
+
+        is_shape_same = grid_size[0] == self.grid_size[0] and grid_size[1] == self.grid_size[1] \
+            and base_size == self.base_size
+        if self.cache2d and is_shape_same and interpolation_scale == self.interpolation_scale:
+            embed = self.pos_embed
+        else:
+            embed = self._get_2d_sincos_embed(grid_size, base_size, interpolation_scale, device)
+
+        return embed
 
     @functools.lru_cache(maxsize=512)
-    def _get_cached_emb(
-            self,
-            x,
-            h: int,
-            w: int,
-            scale: float = 1.0,
-            base_size: Optional[int] = None,
-    ):
-        device = x.device
-        dtype = x.dtype
-        grid_h = torch.arange(h, device=device) / scale
-        grid_w = torch.arange(w, device=device) / scale
-        if base_size is not None:
-            grid_h *= base_size / h
-            grid_w *= base_size / w
-        grid_h, grid_w = torch.meshgrid(
-            grid_w,
-            grid_h,
-            indexing="ij",
-        )  # here w goes first
-        grid_h = grid_h.t().reshape(-1)
-        grid_w = grid_w.t().reshape(-1)
-        emb_h = self._get_sin_cos_emb(grid_h)
-        emb_w = self._get_sin_cos_emb(grid_w)
-        return torch.concat([emb_h, emb_w], dim=-1).unsqueeze(0).to(dtype)
+    def _get_2d_sincos_embed(self, grid_size, base_size, interpolation_scale, device="cpu"):
+        """
+        Initialize frequences.
+        Args:
+            grid_size (Tuple[int, int]): The size of grid.
+            base_size (int or None): The size of basic patches.
+            interpolation_scale (float): The scale parameter.
+        Return:
+            emb (torch.Tensor): An (H*W, embed_dim) tensor of embeddings.
+        """
 
-    def _get_sin_cos_emb(self, t: torch.Tensor):
-        out = torch.einsum("i,d->id", t, self.inv_freq)
-        emb_cos = torch.cos(out)
-        emb_sin = torch.sin(out)
-        return torch.cat((emb_sin, emb_cos), dim=-1)
+        grid_h = torch.arange(grid_size[0], dtype=torch.float32, device=device) / interpolation_scale
+        grid_w = torch.arange(grid_size[1], dtype=torch.float32, device=device) / interpolation_scale
+
+        if base_size is not None:
+            grid_h *= base_size / grid_size[0]
+            grid_w *= base_size / grid_size[1]
+
+        grid_h, grid_w = torch.meshgrid(grid_w, grid_h, indexing="ij")  # here w goes first
+        grid = torch.stack([grid_h.t().reshape(-1), grid_w.t().reshape(-1)], dim=0)  # (2, H*W)
+        emb_h = self.get_1d_sincos_embed(grid[0])  # (H*W, embed_dim//2)
+        emb_w = self.get_1d_sincos_embed(grid[1])  # (H*W, embed_dim//2)
+        emb = torch.cat([emb_h, emb_w], dim=-1)  # (H*W, embed_dim)
+        return emb
+
+
+class PositionEmbedding2D(SinCosPositionEmbed2D):
+    def __init__(self, dim: int):
+        """
+        Embeds position of 2D images into vector representations.
+        Args:
+            dim (int): The dimension of embedding.
+        Adapted Models: Open-Sora
+        """
+        
+        if dim % 4 != 0:
+            raise ParametersInvalid(f"Input dim must be divisible by 4, but got {dim}.")
+        
+        super().__init__(embed_dim=dim, step=2)
+
+    def forward(self, x: torch.Tensor, h: int, w: int, scale: Optional[float]=1.0):
+        grid_size = (h, w)
+        base_size = round((h * w) ** 0.5)
+        embed = self.get_2d_sincos_embed(grid_size, base_size, scale, x.device)
+        return embed.unsqueeze(0).to(x.dtype)
+
+
+class PatchEmbed(SinCosPositionEmbed2D):
+    def __init__(
+        self,
+        height=224,
+        width=224,
+        patch_size=16,
+        in_channels=3,
+        embed_dim=768,
+        layer_norm=False,
+        flatten=True,
+        bias=True,
+        interpolation_scale=1,
+        pos_embed_type="sincos",
+        pos_embed_max_size=None,  # For SD3 cropping
+    ):
+        """
+        2D Image to Patch Embedding with support for position embedding.
+        Args:
+            height (int): Height of images.
+            width (int): Weight of images.
+            patch_size (int): The size of patches.
+            in_channels (int): Number of input image channels.
+            embed_dim (int): Number of linear projection output channels.
+            layer_norm (bool): If true, use layernorm.
+            flatten (bool): If true, flatten the latent.
+            bias (bool): If true, use bias.
+            interpolation_scale: Scale coefficient.
+            pos_embed_type (str): The type of postion embedding.
+            pos_embed_max_size: The size of max postion embedding.
+        Adapted Models: SD3, HuanyuanDit
+        """
+        
+        num_patches = (height // patch_size) * (width // patch_size)
+        self.flatten = flatten
+        self.layer_norm = layer_norm
+        self.pos_embed_max_size = pos_embed_max_size
+        self.patch_size = patch_size
+        self.height, self.width = height // patch_size, width // patch_size
+        self.base_size = height // patch_size
+        self.interpolation_scale = interpolation_scale
+
+        # Calculate positional embeddings based on max size or default
+        if pos_embed_max_size:
+            grid_size = pos_embed_max_size
+        else:
+            grid_size = int(num_patches**0.5)
+
+        if pos_embed_type is None:
+            self.cache2d = False
+        elif pos_embed_type == "sincos":
+            self.cache2d = True
+        else:
+            raise ValueError(f"Unsupported pos_embed_type: {pos_embed_type}")
+
+        super().__init__(
+            embed_dim=embed_dim,
+            step=1,
+            cache2d=self.cache2d,
+            grid_size=grid_size,
+            base_size=self.base_size,
+            interpolation_scale=self.interpolation_scale,
+            persistent=True if pos_embed_max_size else False,
+        )
+
+        self.proj = nn.Conv2d(
+            in_channels, embed_dim, kernel_size=(patch_size, patch_size), stride=patch_size, bias=bias
+        )
+        if layer_norm:
+            self.norm = nn.LayerNorm(embed_dim, elementwise_affine=False, eps=1e-6)
+        else:
+            self.norm = None
+
+    def cropped_pos_embed(self, height, width):
+        """Crops positional embeddings for SD3 compatibility."""
+        if self.pos_embed_max_size is None:
+            raise ParametersInvalid(f"Parameter:`pos_embed_max_size` must be set for cropping.")
+
+        height = height // self.patch_size
+        width = width // self.patch_size
+        if height > self.pos_embed_max_size:
+            raise ParametersInvalid(
+                f"Height ({height}) cannot be greater than `pos_embed_max_size`: {self.pos_embed_max_size}."
+            )
+        if width > self.pos_embed_max_size:
+            raise ParametersInvalid(
+                f"Width ({width}) cannot be greater than `pos_embed_max_size`: {self.pos_embed_max_size}."
+            )
+
+        top = (self.pos_embed_max_size - height) // 2
+        left = (self.pos_embed_max_size - width) // 2
+        spatial_pos_embed = self.pos_embed.reshape(1, self.pos_embed_max_size, self.pos_embed_max_size, -1)
+        spatial_pos_embed = spatial_pos_embed[:, top : top + height, left : left + width, :]
+        spatial_pos_embed = spatial_pos_embed.reshape(1, -1, spatial_pos_embed.shape[-1])
+        return spatial_pos_embed
+    
+    @property
+    def dtype(self):
+        return next(self.parameters()).dtype
+    
+    def forward(self, latent):
+        if self.pos_embed_max_size is not None:
+            height, width = latent.shape[-2:]
+        else:
+            height, width = latent.shape[-2] // self.patch_size, latent.shape[-1] // self.patch_size
+
+        dtype_latent = latent.dtype
+        latent = self.proj(latent.to(self.dtype))
+        if self.flatten:
+            latent = latent.flatten(2).transpose(1, 2)  # BCHW -> BNC
+        if self.layer_norm:
+            latent = self.norm(latent)
+        if self.pos_embed is None:
+            return latent.to(dtype_latent)
+        # Interpolate or crop positional embeddings as needed
+        if self.pos_embed_max_size:
+            pos_embed = self.cropped_pos_embed(height, width)
+        else:
+            pos_embed = self.get_2d_sincos_embed(
+                (height, width), 
+                self.base_size,
+                interpolation_scale=self.interpolation_scale,
+                device=latent.device
+            ).unsqueeze(0)
+
+        return (latent + pos_embed).to(dtype_latent)
 
 
 class RotaryEmbedding(nn.Module):
