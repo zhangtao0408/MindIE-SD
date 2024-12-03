@@ -101,12 +101,12 @@ class DiffusionModel(nn.Module):
             for weight_file in weights_path:
                 state_dict = load_state_dict(weight_file)
                 state_dict.update(cache)
-                res = model.load_weights(state_dict)
-                if res :
-                    if isinstance(res, tuple):
-                        loaded_keys, cache = res
+                loadkey_cache = model.load_weights(state_dict)
+                if loadkey_cache :
+                    if isinstance(loadkey_cache, tuple):
+                        loaded_keys, cache = loadkey_cache
                     else:
-                        loaded_keys = res
+                        loaded_keys = loadkey_cache
                 need_key = need_key.symmetric_difference(set(loaded_keys))
                 
             if len(need_key) > 0:
