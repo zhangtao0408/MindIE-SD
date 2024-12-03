@@ -160,7 +160,8 @@ class EulerAncestralDiscreteScheduler(DiffusionScheduler):
         timestep_spacing: str = "linspace",
         steps_offset: int = 0,
         rescale_betas_zero_snr: bool = False,
-    ):          
+    ):
+        super().__init__()   
         self.config = Config()
         self.config.num_train_timesteps = num_train_timesteps
         self.config.beta_start = beta_start
