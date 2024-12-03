@@ -188,6 +188,7 @@ class TestFileUtils(unittest.TestCase):
 
     def test_check_file_under_dir(self):
         # when the files under dir do not meeet the check requirements
+        os.chmod(self.path_test_under_dir, 0o750)
         os.chmod(self.path_test_under_dir_file, 0o777)
 
         pass_flag = False
@@ -201,6 +202,7 @@ class TestFileUtils(unittest.TestCase):
         self.assertTrue(pass_flag)
 
         # when the files under dir meeet the check requirements
+        os.chmod(self.path_test_under_dir, 0o750)
         os.chmod(self.path_test_under_dir_file, 0o440)
 
         pass_flag = True

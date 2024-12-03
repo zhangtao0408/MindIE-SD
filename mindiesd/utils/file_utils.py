@@ -181,12 +181,12 @@ def safe_readlines(file_obj, max_line_num=MAX_LINENUM_PER_FILE):
 
 # check every files under dir_path
 def check_file_under_dir(dir_path):
+    path_check = standardize_path(dir_path)
+    check_dir_safety(path_check, permission_mode=MODELDATA_DIR_PERMISSION)
     files = os.listdir(dir_path)
     for file in files:
         file_path = os.path.join(dir_path, file)
 
         if os.path.isfile(file_path):
-            check_file_safety(file_path)
-        
-        if os.path.isdir(file_path):
-            continue
+            path_check = standardize_path(file_path)
+            check_file_safety(path_check)
