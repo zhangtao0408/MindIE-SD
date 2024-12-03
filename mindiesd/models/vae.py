@@ -101,9 +101,6 @@ class VideoAutoencoderKL(nn.Module):
         file_utils.check_dir_safety(from_pretrained, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
 
         path_check = os.path.join(from_pretrained, subfolder)
-        path_check = file_utils.standardize_path(path_check)
-        file_utils.check_dir_safety(path_check, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
-
         file_utils.check_file_under_dir(path_check)
 
         self.module = AutoencoderKL.from_pretrained(
