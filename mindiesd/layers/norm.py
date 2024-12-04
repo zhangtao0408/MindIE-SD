@@ -6,13 +6,15 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#     http://www.apache.org/licenses/LICENSE-2.0
+#     http://www.apache.org/licenses/LICENSE-2.0 
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
+from typing  import Dict, Optional, Tuple
 
 import torch
 from torch import Tensor
@@ -22,9 +24,11 @@ from torch.nn import init
 import torch_npu
 from torch.nn.parameter import Parameter
 import torch.distributed as dist
+from einops import rearrange
+
 from mindiesd.utils.utils import is_npu_available
 from ..utils import ParametersInvalid
-
+from .embedding import PixArtAlphaCombinedTimestepSizeEmbeddings
 
 def get_normalization_helper(norm_type: str, norm_dim: int, eps: float = 1e-5):
     match norm_type:
@@ -153,3 +157,52 @@ class PatchGroupNorm3d(nn.Module):
         x = x.view(x.shape[0], -1, *x.shape[3:])
         x = x * self.weight[None, :, None, None, None] + self.bias[None, :, None, None, None]
         return x
+    
+
+def Normalize(in_channels, num_groups=32, norm_type="groupnorm"):
+    if norm_type == "groupnorm":
+        return torch.nn.GroupNorm(
+            num_groups=num_groups, num_channels=in_channels, eps=1e-6, affine=True
+        )
+    elif norm_type == "layernorm":
+        return VideoLayerNorm(num_channels=in_channels, eps=1e-6)
+    
+
+class VideoLayerNorm(nn.Module):
+    def __init__(self, num_channels, eps=1e-6, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.norm = torch.nn.LayerNorm(num_channels, eps=eps, elementwise_affine=True)
+    def forward(self, x):
+        if x.dim() == 5:
+            x = rearrange(x, "b c t h w -> b t h w c")
+            x = self.norm(x)
+            x = rearrange(x, "b t h w c -> b c t h w")
+        else:
+            x = rearrange(x, "b c h w -> b h w c")
+            x = self.norm(x)
+            x = rearrange(x, "b h w c -> b c h w")
+        return x
+    
+
+class AdaLayerNormSingle(nn.Module):
+
+    def __init__(self, embedding_dim: int, use_additional_conditions: bool = False):
+        super().__init__()
+
+        self.emb = PixArtAlphaCombinedTimestepSizeEmbeddings(
+            embedding_dim, size_emb_dim=embedding_dim // 3, use_additional_conditions=use_additional_conditions
+        )
+
+        self.silu = nn.SiLU()
+        self.linear = nn.Linear(embedding_dim, 6 * embedding_dim, bias=True)
+
+    def forward(
+        self,
+        timestep: torch.Tensor,
+        added_cond_kwargs: Optional[Dict[str, torch.Tensor]] = None,
+        batch_size: Optional[int] = None,
+        hidden_dtype: Optional[torch.dtype] = None,
+    ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+        # No modulation happening here.
+        embedded_timestep = self.emb(timestep, **added_cond_kwargs, batch_size=batch_size, hidden_dtype=hidden_dtype)
+        return self.linear(self.silu(embedded_timestep)), embedded_timestep
