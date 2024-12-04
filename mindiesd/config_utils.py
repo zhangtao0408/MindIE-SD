@@ -6,7 +6,7 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#     http://www.apache.org/licenses/LICENSE-2.0
+#     http://www.apache.org/licenses/LICENSE-2.0 
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -55,6 +55,13 @@ class ConfigMixin:
         if len(init_keys - in_keys) > 0:
             logger.warning("%s was not found in config and kwargs! Use default values.", init_keys - in_keys)
         return init_dict, config_dict
+
+    def _init(self, value):
+        init_signature = inspect.signature(self.__init__)
+        parameters = init_signature.parameters
+        for param_name, _ in parameters.items():
+            if param_name != 'self':
+                setattr(self, param_name, value[param_name])  
 
 
 def _load_json_dict(config_path):
