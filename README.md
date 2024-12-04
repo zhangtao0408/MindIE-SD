@@ -174,7 +174,7 @@ torchrun --nproc_per_node=4 tests/inference_opensora12.py \
        --path ${path} \
        --type bf16 \
        --num_frames 32 \
-       --image_size (720,1280) \
+       --image_size 720,1280 \
        --fps 8 \
        --enable_sequence_parallelism True
 ```
