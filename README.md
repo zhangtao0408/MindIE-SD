@@ -94,7 +94,8 @@ pip install torch-${version}-cp310-cp310-linux_${arch}.whl
    https://huggingface.co/DeepFloyd/t5-v1_1-xxl/tree/main
 ```
 3. STDiT3：
-- 配置文件和权重文件
+- 配置文件：参考MindIE-SD/examples/open-sora/transformer/config.json。该文件是在官方文件基础上，修改enable_flash_attn为true即可。
+- 权重文件
 ```shell
    https://huggingface.co/hpcai-tech/OpenSora-STDiT-v3/tree/main
 ```
@@ -141,7 +142,7 @@ pip install -r requirements.txt
 ### 3.3 单卡性能测试
 设置权重路径
 ```shell
-path = './path'
+path='./path'
 ```
 执行命令：
 ```shell
@@ -165,7 +166,7 @@ python tests/inference_opensora12.py \
 ### 3.4 多卡性能测试
 设置权重路径
 ```shell
-path = './path'
+path='./path'
 ```
 
 执行命令：
@@ -190,17 +191,17 @@ torchrun --nproc_per_node=4 tests/inference_opensora12.py \
 ### 3.5 Vbench精度测试(基于gpu)
 设置视频路径
 ```shell
-input_path = './32_512_512_videos/'
+input_path='./32_512_512_videos/'
 ```
 
 设置prompt路径
 ```shell
-prompt_path = './t2v_sora.txt'
+prompt_path='./t2v_sora.txt'
 ```
 
 设置json文件路径：
 ```shell
-json_output_path = './bf16_32_512_512.json'
+json_output_path='./bf16_32_512_512.json'
 ```
 
 1. 生成json文件
@@ -216,17 +217,17 @@ git checkout bbbf5854e7c1cbada3bd321d1f2037af890fb343
 
 设置deviceId：
 ```shell
-device_id = 0
+device_id=0
 ```
 
 设置VBench权重路径：
 ```shell
-vbench_weight_path = './weight/VBench'
+vbench_weight_path='./weight/VBench'
 ```
 
 设置Vbench精度测试结果路径：
 ```shell
-output_path = './vbench_result/'
+output_path='./vbench_result/'
 ```
 ```shell
 cd VBench
