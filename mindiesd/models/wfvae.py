@@ -173,8 +173,6 @@ class Decoder(nn.Module):
         super().__init__()
         self.energy_flow_hidden_size = energy_flow_hidden_size
         self.norm_type = norm_type
-        # self.num_resblocks = num_resblocks
-        # self.t_interpolation = t_interpolation
         self.conv_in = PlanCausalConv3d(
             latent_dim, base_channels * 4, kernel_size=3, stride=1, padding=1)
         
