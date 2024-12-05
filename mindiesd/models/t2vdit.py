@@ -31,6 +31,7 @@ from ..layers.norm import AdaLayerNorm, AdaLayerNormSingle
 from ..layers import Mlp
 from .model_utils import get_attn_weight, weight_switch
 
+
 class BasicTransformerBlock(nn.Module):
     def __init__(
         self,
@@ -57,8 +58,7 @@ class BasicTransformerBlock(nn.Module):
 
         # Define 3 blocks. Each block has its own normalization layer.
         # 1. Self-Attn
-        # self.norm1 = AdaLayerNorm(dim, norm_eps)
-        self.norm1 = nn.LayerNorm(dim, elementwise_affine=norm_elementwise_affine, eps=norm_eps)
+        self.norm1 = AdaLayerNorm(dim, norm_eps)
 
         processor = OpenSoraPlanAttnProcessor(
             interpolation_scale_thw=interpolation_scale_thw, sparse1d=sparse1d, sparse_n=sparse_n, 
@@ -75,8 +75,7 @@ class BasicTransformerBlock(nn.Module):
         )  # is self-attn if encoder_hidden_states is none
 
         # 2. Cross-Attn
-        # self.norm2 = AdaLayerNorm(dim, norm_eps)
-        self.norm2 = nn.LayerNorm(dim, norm_eps, norm_elementwise_affine)
+        self.norm2 = AdaLayerNorm(dim, norm_eps)
 
         processor = OpenSoraPlanAttnProcessor(
             interpolation_scale_thw=interpolation_scale_thw, sparse1d=sparse1d, sparse_n=sparse_n, 
@@ -119,9 +118,7 @@ class BasicTransformerBlock(nn.Module):
                 self.scale_shift_table[:, None] + timestep.reshape(6, batch_size, -1)
         ).chunk(6, dim=0)
 
-        # norm_hidden_states = self.norm1(hidden_states, shift_msa[:, 0, :], (1 + scale_msa[:, 0, :]))
-        norm_hidden_states = self.norm1(hidden_states)
-        norm_hidden_states = norm_hidden_states * (1 + scale_msa) + shift_msa
+        norm_hidden_states = self.norm1(hidden_states, shift_msa, (1 + scale_msa))
         attn_output = self.attn1(
             norm_hidden_states,
             encoder_hidden_states=None,
@@ -143,9 +140,7 @@ class BasicTransformerBlock(nn.Module):
         hidden_states = attn_output + hidden_states
 
         # 4. Feed-forward
-        # norm_hidden_states = self.norm2(hidden_states, shift_mlp[:, 0, :], (1 + scale_mlp[:, 0, :]))
-        norm_hidden_states = self.norm2(hidden_states)
-        norm_hidden_states = norm_hidden_states * (1 + scale_mlp) + shift_mlp
+        norm_hidden_states = self.norm2(hidden_states, shift_mlp, (1 + scale_mlp))
 
         ff_output = self.ff(norm_hidden_states)
 
@@ -256,6 +251,34 @@ class OpenSoraT2Vv1_3(DiffusionModel):
         )  # b c t h w
         return (output,)
 
+    def load_weights(self, state_dict):
+        with torch.no_grad():
+            weights = state_dict
+            # attention_block:
+            cache_weights = {}
+            for i in range(self.config.num_layers):
+                
+                prefix_key = 'transformer_blocks.' + str(i) + '.'
+                cache_weights1 = get_attn_weight(weights, prefix_key + "attn1.", cross_attention=False)
+                cache_weights2 = get_attn_weight(weights, prefix_key + "attn2.", cross_attention=True)
+                cache_weights.update(cache_weights1)
+                cache_weights.update(cache_weights2)
+
+                prefix_key = prefix_key + 'ff.'
+                weight_switch(weights, prefix_key, 'fc1.weight', 'net.0.proj.weight')
+                weight_switch(weights, prefix_key, 'fc1.bias', 'net.0.proj.bias')
+                weight_switch(weights, prefix_key, 'fc2.weight', 'net.2.weight')
+                weight_switch(weights, prefix_key, 'fc2.bias', 'net.2.bias')
+
+            prefix_key = "caption_projection."
+            weight_switch(weights, prefix_key, 'fc1.weight', 'linear_1.weight')
+            weight_switch(weights, prefix_key, 'fc1.bias', 'linear_1.bias')
+            weight_switch(weights, prefix_key, 'fc2.weight', 'linear_2.weight')
+            weight_switch(weights, prefix_key, 'fc2.bias', 'linear_2.bias')
+            
+            self.load_state_dict(state_dict, strict=False)
+            return state_dict.keys(), cache_weights
+
     def _init_patched_inputs(self):
         self.config.sample_size = (self.config.sample_size_h, self.config.sample_size_w)
         interpolation_scale_thw = (
@@ -320,7 +343,6 @@ class OpenSoraT2Vv1_3(DiffusionModel):
 
         return hidden_states, encoder_hidden_states, timestep, embedded_timestep
     
-    
     def _get_output_for_patched_inputs(
         self, hidden_states, embedded_timestep, video_size
     ):  
@@ -365,35 +387,6 @@ class OpenSoraT2Vv1_3(DiffusionModel):
             # b, 1, l
             encoder_attention_mask = (1 - encoder_attention_mask.to(self.dtype)) * -10000.0
         return attention_mask, encoder_attention_mask
-
-    def load_weights(self, state_dict):
-        with torch.no_grad():
-            weights = state_dict
-            # attention_block:
-            cache_weights = {}
-            for i in range(self.config.num_layers):
-                
-                prefix_key = 'transformer_blocks.' + str(i) + '.'
-                cache_weights1 = get_attn_weight(weights, prefix_key + "attn1.", cross_attention=False)
-                cache_weights2 = get_attn_weight(weights, prefix_key + "attn2.", cross_attention=True)
-                cache_weights.update(cache_weights1)
-                cache_weights.update(cache_weights2)
-
-                prefix_key = prefix_key + 'ff.'
-                weight_switch(weights, prefix_key, 'fc1.weight', 'net.0.proj.weight')
-                weight_switch(weights, prefix_key, 'fc1.bias', 'net.0.proj.bias')
-                weight_switch(weights, prefix_key, 'fc2.weight', 'net.2.weight')
-                weight_switch(weights, prefix_key, 'fc2.bias', 'net.2.bias')
-
-            prefix_key = "caption_projection."
-            weight_switch(weights, prefix_key, 'fc1.weight', 'linear_1.weight')
-            weight_switch(weights, prefix_key, 'fc1.bias', 'linear_1.bias')
-            weight_switch(weights, prefix_key, 'fc2.weight', 'linear_2.weight')
-            weight_switch(weights, prefix_key, 'fc2.bias', 'linear_2.bias')
-            
-            self.load_state_dict(state_dict, strict=False)
-            return state_dict.keys(), cache_weights
-
 
 
 def prepare_sparse_mask(attention_mask, encoder_attention_mask, sparse_n):

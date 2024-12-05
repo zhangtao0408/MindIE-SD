@@ -428,6 +428,10 @@ class WFVAEModel(DiffusionModel):
     def disable_tiling(self):
         self.enable_tiling(False)
 
+    def load_weights(self, state_dict):
+        with torch.no_grad():
+            missing_keys, unexpected_keys = self.load_state_dict(state_dict, strict=False)
+
     def _empty_causal_cached(self, parent):
         for _, module in parent.named_modules():
             if hasattr(module, 'causal_cached'):
@@ -500,9 +504,7 @@ class WFVAEModel(DiffusionModel):
         
         return torch.cat(result, dim=2)
 
-    def load_weights(self, state_dict):
-        with torch.no_grad():
-            missing_keys, unexpected_keys = self.load_state_dict(state_dict, strict=False)
+
 
 
 class WFVAEModelWrapper(nn.Module):

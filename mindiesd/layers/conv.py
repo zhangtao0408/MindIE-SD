@@ -335,7 +335,8 @@ class PlanCausalConv3d(nn.Module):
                 if self.cache_offset == 0:
                     self.causal_cached.append(x[:, :, -(self.time_kernel_size - 1) // self.stride[0]:].clone())
                 else:
-                    self.causal_cached.append(x[:, :, :-self.cache_offset][:, :, -(self.time_kernel_size - 1) // self.stride[0]:].clone())
+                    self.causal_cached.append(x[
+                        :, :, :-self.cache_offset][:, :, -(self.time_kernel_size - 1) // self.stride[0]:].clone())
             else:
                 self.causal_cached.append(x[:, :, 0:0, :, :].clone())
         elif self.enable_cached:
