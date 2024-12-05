@@ -52,7 +52,7 @@ class DiffusionModel(nn.Module):
         file_utils.check_dir_safety(model_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
         if not issubclass(cls.config_class, ConfigMixin):
             raise ModelInitError("config_class is not subclass of ConfigMixin.")
-        weight_file = os.path.join(model_path, cls.weigths_name)
+        weights_path = os.path.join(model_path, cls.weigths_name)
         
         is_sharded = weights_path.endswith(".index.json")
         # 1. check weights_path and weight file
