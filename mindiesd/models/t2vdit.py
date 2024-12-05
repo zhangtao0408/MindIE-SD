@@ -192,6 +192,12 @@ class OpenSoraT2Vv1_3(DiffusionModel):
         # Set some common variables used across the board.
         self.out_channels = config.in_channels if config.out_channels is None else config.out_channels
         self.config.hidden_size = self.config.num_attention_heads * self.config.attention_head_dim
+        self.use_cache = False
+        self.cache_step_start = 0
+        self.cache_step_interval = 0
+        self.cache_block_start = 0
+        self.cache_num_blocks = 0
+        self.delta_cache = None
         self._init_patched_inputs()
 
     def forward(
@@ -201,6 +207,7 @@ class OpenSoraT2Vv1_3(DiffusionModel):
         encoder_hidden_states: Optional[torch.Tensor] = None,
         attention_mask: Optional[torch.Tensor] = None,
         encoder_attention_mask: Optional[torch.Tensor] = None,
+        step_id: int = 0,
         **kwargs, 
     ):
         batch_size, _, frame, h, w = hidden_states.shape
@@ -224,21 +231,16 @@ class OpenSoraT2Vv1_3(DiffusionModel):
         for sparse_n in [1, 4]:
             sparse_mask[sparse_n] = prepare_sparse_mask(attention_mask, encoder_attention_mask, sparse_n)
 
-
+        video_info = (frame, height, width)
         # 2. Blocks
-        for i, block in enumerate(self.transformer_blocks):
-            if i > 1 and i < 30:
-                mask_group = sparse_mask.get(block.attn1.processor.sparse_n, None)
-                attention_mask, encoder_attention_mask = mask_group.get(block.attn1.processor.sparse_group, None)
-            else:
-                mask_group = sparse_mask.get(1, None)
-                attention_mask, encoder_attention_mask = mask_group.get(block.attn1.processor.sparse_group, None)
-            hidden_states = block(hidden_states,
-                attention_mask=attention_mask,
-                encoder_hidden_states=encoder_hidden_states,
-                encoder_attention_mask=encoder_attention_mask,
-                timestep=timestep, frame=frame, height=height, width=width, 
-            )
+        hidden_states = self._transformer_blocks_inference(
+            step_id = step_id,
+            hidden_states = hidden_states,
+            encoder_hidden_states = encoder_hidden_states,
+            sparse_mask = sparse_mask,
+            timestep = timestep,
+            video_info = video_info
+        )
         # New shape (b, t*h*w, h) or (b, t//sp*h*w, h)
         hidden_states = rearrange(hidden_states, 's b h -> b s h', b=batch_size).contiguous()
 
@@ -250,6 +252,92 @@ class OpenSoraT2Vv1_3(DiffusionModel):
             video_size=video_size
         )  # b c t h w
         return (output,)
+
+    def _transformer_blocks_inference(
+        self,
+        step_id,
+        hidden_states,
+        encoder_hidden_states,
+        sparse_mask,
+        timestep,
+        video_info
+    ):
+        if not self.use_cache or (self.use_cache and step_id < self.cache_step_start):
+            hidden_states = self._transformer_blocks_forward(
+                hidden_states = hidden_states,
+                encoder_hidden_states = encoder_hidden_states,
+                sparse_mask = sparse_mask,
+                timestep = timestep,
+                video_info = video_info,
+                start_id = 0,
+                end_id = self.config.num_layers
+            )
+        else:
+            # infer [0, cache_start)
+            hidden_states = self._transformer_blocks_forward(
+                hidden_states = hidden_states,
+                encoder_hidden_states = encoder_hidden_states,
+                sparse_mask = sparse_mask,
+                timestep = timestep,
+                video_info = video_info,
+                start_id = 0,
+                end_id = self.cache_block_start
+            )
+            # infer [cache_start, cache_end)
+            cache_end = min(self.cache_block_start + self.cache_num_blocks, self.config.num_layers)
+            hidden_states_pre_cache = hidden_states.clone()
+            if (step_id - self.cache_step_start) % self.cache_step_interval == 0:
+                hidden_states = self._transformer_blocks_forward(
+                    hidden_states = hidden_states,
+                    encoder_hidden_states = encoder_hidden_states,
+                    sparse_mask = sparse_mask,
+                    timestep = timestep,
+                    video_info = video_info,
+                    start_id = self.cache_block_start,
+                    end_id = cache_end
+                )
+                self.delta_cache = hidden_states - hidden_states_pre_cache
+            else:
+                hidden_states = hidden_states_pre_cache + self.delta_cache
+            # infer [cache_end, num_blocks)
+            if cache_end < self.config.num_layers:
+                hidden_states = self._transformer_blocks_forward(
+                        hidden_states = hidden_states,
+                        encoder_hidden_states = encoder_hidden_states,
+                        sparse_mask = sparse_mask,
+                        timestep = timestep,
+                        video_info = video_info,
+                        start_id = cache_end,
+                        end_id = self.config.num_layers
+                    )
+        return hidden_states
+
+    def _transformer_blocks_forward(
+        self,
+        hidden_states,
+        encoder_hidden_states,
+        sparse_mask,
+        timestep,
+        video_info,
+        start_id,
+        end_id
+    ):
+        frame, height, width = video_info
+        for i, block in enumerate(self.transformer_blocks[start_id: end_id]):
+            layer_id = start_id + i
+            if layer_id > 1 and layer_id < 30:
+                mask_group = sparse_mask.get(block.attn1.processor.sparse_n, None)
+                attention_mask, encoder_attention_mask = mask_group.get(block.attn1.processor.sparse_group, None)
+            else:
+                mask_group = sparse_mask.get(1, None)
+                attention_mask, encoder_attention_mask = mask_group.get(block.attn1.processor.sparse_group, None)
+            hidden_states = block(hidden_states,
+                attention_mask=attention_mask,
+                encoder_hidden_states=encoder_hidden_states,
+                encoder_attention_mask=encoder_attention_mask,
+                timestep=timestep, frame=frame, height=height, width=width,
+            )
+        return hidden_states
 
     def load_weights(self, state_dict):
         with torch.no_grad():

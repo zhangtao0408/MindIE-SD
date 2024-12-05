@@ -41,6 +41,7 @@ def parse_arguments():
 
     parser.add_argument('--model_path', type=str, required=True, help='Path to the model directory')
     parser.add_argument('--version', type=str, default='v1_3', help='Version of the model')
+    parser.add_argument('--dtype', type=str, default='fp16', help='Data type used in inference')
     parser.add_argument('--num_frames', type=int, default=93, help='Number of frames')
     parser.add_argument('--height', type=int, default=720, help='Height of the frames')
     parser.add_argument('--width', type=int, default=1280, help='Width of the frames')
@@ -60,12 +61,23 @@ def parse_arguments():
     parser.add_argument('--save_memory', action='store_true', help='Save memory during processing')
     parser.add_argument('--enable_tiling', action='store_true', help='Enable tiling for processing')
     parser.add_argument('--sp', action='store_true')
+    parser.add_argument('--use_cache', action='store_true')
+    parser.add_argument('--cache_sampling_step_start', type=int, default=20, help='Sampling step begins to use cache')
+    parser.add_argument('--cache_sampling_step_interval', type=int, default=2, help='Sampling step interval of cache')
+    parser.add_argument('--cache_transformer_block_start', type=int, default=2, help='Transformer block id begins to use cache')
+    parser.add_argument('--cache_num_transformer_blocks', type=int, default=20, help='Total transformer blocks using cache in each step')
     args = parser.parse_args()
     return args
 
 
 def infer(args):
     dtype = torch.bfloat16
+    if args.dtype == 'bf16':
+        dtype = torch.bfloat16
+    elif args.dtype == 'fp16':
+        dtype = torch.float16
+    else:
+        logger.error("Not supported.")
     # === Initialize Distributed === 
     init_parallel_env(args.sp)
 
@@ -90,6 +102,16 @@ def infer(args):
     vae = WFVAEModelWrapper.from_pretrained(args.ae_path, dtype=torch.float16).to("npu").eval()
     vae.vae_scale_factor = ae_stride_config[args.ae]
     transformer = OpenSoraT2Vv1_3.from_pretrained(args.model_path).to(dtype).to("npu").eval()
+    if args.use_cache:
+        if args.cache_sampling_step_start == 0 or args.cache_num_transformer_blocks == 0:
+            logger.error("cache_sampling_step_start and cache_num_transformer_blocks should be greater than zero")
+            transformer.use_cache = False
+        else:
+            transformer.use_cache = True
+            transformer.cache_step_start = args.cache_sampling_step_start
+            transformer.cache_step_interval = args.cache_sampling_step_interval
+            transformer.cache_block_start = args.cache_transformer_block_start
+            transformer.cache_num_blocks = args.cache_num_transformer_blocks
 
     kwargs = dict(
         prediction_type=args.prediction_type, 
@@ -129,7 +151,7 @@ def infer(args):
                     )[0]
             torch.npu.synchronize()
             use_time = time.time() - start_time
-            logger("use_time: %.3f", use_time)
+            logger.info("use_time: %.3f", use_time)
             imageio.mimwrite(
                 os.path.join(
                     args.save_img_path,

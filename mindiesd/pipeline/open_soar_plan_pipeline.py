@@ -284,7 +284,7 @@ class OpenSoraPlanPipeline13(DiffusionPipeline):
         # If sp, recover attention_mask to the [B T W H]
         if get_sequence_parallel_state():
             attention_mask = attention_mask.repeat(1, get_sequence_parallel_size(), 1, 1)
-        for t in tqdm(timesteps):
+        for step_id, t in enumerate(tqdm(timesteps)):
             # expand the latents if we are doing classifier free guidance
             latent_model_input = torch.cat([latents] * 2) if self.do_classifier_free_guidance else latents
             scale_model = False
@@ -302,6 +302,7 @@ class OpenSoraPlanPipeline13(DiffusionPipeline):
                 encoder_attention_mask=prompt_attention_mask,
                 timestep=timestep,
                 pooled_projections=prompt_embeds_2,
+                step_id = step_id,
             )[0]
             if self.do_classifier_free_guidance:
                 noise_pred_uncond, noise_pred_text = noise_pred.chunk(2)
