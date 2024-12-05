@@ -199,56 +199,6 @@ class OpenSoraT2Vv1_3(DiffusionModel):
         self.cache_num_blocks = 0
         self.delta_cache = None
         self._prepare_patched_inputs()
-
-    def _prepare_patched_inputs(self):
-        self.config.sample_size = (self.config.sample_size_h, self.config.sample_size_w)
-        interpolation_scale_thw = (
-            self.config.interpolation_scale_t, 
-            self.config.interpolation_scale_h, 
-            self.config.interpolation_scale_w
-            )
-        
-        self.caption_projection = Mlp(
-            features_in=self.config.caption_channels, 
-            features_hidden=self.config.hidden_size,
-            features_out=self.config.hidden_size,
-            act_layer="gelu-approximate"
-        )
-        self.pos_embed = PatchEmbed2D(
-            patch_size=self.config.patch_size,
-            in_channels=self.config.in_channels,
-            embed_dim=self.config.hidden_size,
-        )
-        
-        self.transformer_blocks = nn.ModuleList(
-            [
-                BasicTransformerBlock(
-                    self.config.hidden_size,
-                    self.config.num_attention_heads,
-                    self.config.attention_head_dim,
-                    cross_attention_dim=self.config.cross_attention_dim,
-                    activation_fn=self.config.activation_fn,
-                    attention_bias=self.config.attention_bias,
-                    only_cross_attention=self.config.only_cross_attention,
-                    double_self_attention=self.config.double_self_attention,
-                    upcast_attention=self.config.upcast_attention,
-                    norm_elementwise_affine=self.config.norm_elementwise_affine,
-                    norm_eps=self.config.norm_eps,
-                    interpolation_scale_thw=interpolation_scale_thw, 
-                    sparse1d=self.config.sparse1d if i > 1 and i < 30 else False, 
-                    sparse_n=self.config.sparse_n, 
-                    sparse_group=i % 2 == 1, 
-                )
-                for i in range(self.config.num_layers)
-            ]
-        )
-        self.norm_out = nn.LayerNorm(self.config.hidden_size, elementwise_affine=False, eps=1e-6)
-        self.scale_shift_table = nn.Parameter(torch.randn(2, self.config.hidden_size) / self.config.hidden_size**0.5)
-        self.proj_out = nn.Linear(
-            self.config.hidden_size, 
-            self.config.patch_size_t * self.config.patch_size * self.config.patch_size * self.out_channels
-        )
-        self.adaln_single = AdaLayerNormSingle(self.config.hidden_size)
         
     def load_weights(self, state_dict):
         with torch.no_grad():
@@ -329,6 +279,56 @@ class OpenSoraT2Vv1_3(DiffusionModel):
             video_size=video_size
         )  # b c t h w
         return (output,)
+
+    def _prepare_patched_inputs(self):
+        self.config.sample_size = (self.config.sample_size_h, self.config.sample_size_w)
+        interpolation_scale_thw = (
+            self.config.interpolation_scale_t, 
+            self.config.interpolation_scale_h, 
+            self.config.interpolation_scale_w
+            )
+        
+        self.caption_projection = Mlp(
+            features_in=self.config.caption_channels, 
+            features_hidden=self.config.hidden_size,
+            features_out=self.config.hidden_size,
+            act_layer="gelu-approximate"
+        )
+        self.pos_embed = PatchEmbed2D(
+            patch_size=self.config.patch_size,
+            in_channels=self.config.in_channels,
+            embed_dim=self.config.hidden_size,
+        )
+        
+        self.transformer_blocks = nn.ModuleList(
+            [
+                BasicTransformerBlock(
+                    self.config.hidden_size,
+                    self.config.num_attention_heads,
+                    self.config.attention_head_dim,
+                    cross_attention_dim=self.config.cross_attention_dim,
+                    activation_fn=self.config.activation_fn,
+                    attention_bias=self.config.attention_bias,
+                    only_cross_attention=self.config.only_cross_attention,
+                    double_self_attention=self.config.double_self_attention,
+                    upcast_attention=self.config.upcast_attention,
+                    norm_elementwise_affine=self.config.norm_elementwise_affine,
+                    norm_eps=self.config.norm_eps,
+                    interpolation_scale_thw=interpolation_scale_thw, 
+                    sparse1d=self.config.sparse1d if i > 1 and i < 30 else False, 
+                    sparse_n=self.config.sparse_n, 
+                    sparse_group=i % 2 == 1, 
+                )
+                for i in range(self.config.num_layers)
+            ]
+        )
+        self.norm_out = nn.LayerNorm(self.config.hidden_size, elementwise_affine=False, eps=1e-6)
+        self.scale_shift_table = nn.Parameter(torch.randn(2, self.config.hidden_size) / self.config.hidden_size**0.5)
+        self.proj_out = nn.Linear(
+            self.config.hidden_size, 
+            self.config.patch_size_t * self.config.patch_size * self.config.patch_size * self.out_channels
+        )
+        self.adaln_single = AdaLayerNormSingle(self.config.hidden_size)
 
     def _transformer_blocks_inference(
         self,
