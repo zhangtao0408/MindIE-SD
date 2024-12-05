@@ -26,7 +26,7 @@ import imageio
 
 from transformers import AutoTokenizer, MT5EncoderModel
 from mindiesd.pipeline.open_soar_plan_pipeline import OpenSoraPlanPipeline13
-from mindiesd.schedulers import EulerAncestralDiscreteScheduler
+from mindiesd.schedulers.scheduling_euler_ancestral_discrete import EulerAncestralDiscreteScheduler
 from mindiesd.models.t2vdit import OpenSoraT2Vv1_3
 from mindiesd.models.wfvae import WFVAEModelWrapper, ae_stride_config
 from mindiesd.utils import set_random_seed
@@ -129,7 +129,7 @@ def infer(args):
                     )[0]
             torch.npu.synchronize()
             use_time = time.time() - start_time
-            logger("use_time: %.3f", use_time)
+            logger.info("use_time: %.3f", use_time)
             imageio.mimwrite(
                 os.path.join(
                     args.save_img_path,
