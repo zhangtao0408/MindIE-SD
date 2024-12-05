@@ -376,11 +376,10 @@ def init_logger():
     real_log_path = ""
     if check_path(log_base_path):
         real_log_path = os.path.realpath(log_base_path)
-    need_add_handler = True
+    need_add_handler = False
     if real_log_path:
         debug_log_path = os.path.join(real_log_path, "debug")
-        if not os.path.exists(debug_log_path):
-            need_add_handler = create_directory_with_permissions(debug_log_path, PATH_OWNER_SHIP)
+        need_add_handler = create_directory_with_permissions(debug_log_path, PATH_OWNER_SHIP)
         if need_add_handler:
             file_handler = MindIELogFileHandler(debug_log_path,
                                                 max_file_num=ENV.rotate_max_file_num,
