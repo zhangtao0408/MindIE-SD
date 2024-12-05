@@ -6,7 +6,7 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#     http://www.apache.org/licenses/LICENSE-2.0 
+#     http://www.apache.org/licenses/LICENSE-2.0  
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -15,6 +15,7 @@
 # limitations under the License.
 
 from typing import Union, Tuple
+from collections import deque
 
 import torch
 import torch.nn as nn
@@ -103,20 +104,20 @@ class Spatial2xTime2x3DUpsample(nn.Module):
         self.t_interpolation = t_interpolation
         self.conv = PlanCausalConv3d(in_channels, out_channels, kernel_size=3, padding=1)
         self.enable_cached = enable_cached
-        self.causal_cached = None
+        self.causal_cached = deque()
 
     def forward(self, x):
         mode_method = "trilinear"
         if x.size(2) > 1 or self.causal_cached is not None :
-            if self.enable_cached and self.causal_cached is not None:
-                x = torch.cat([self.causal_cached, x], dim=2)
-                self.causal_cached = x[:, :, -2:-1]
+            if self.enable_cached and len(self.causal_cached) > 0:
+                x = torch.cat([self.causal_cached.popleft(), x], dim=2)
+                self.causal_cached.append(x[:, :, -2:-1].clone())
                 x = F.interpolate(x, scale_factor=(2, 1, 1), mode=self.t_interpolation)
                 x = x[:, :, 2:]
                 x = F.interpolate(x, scale_factor=(1, 2, 2), mode=mode_method)
             else:
                 if self.enable_cached:
-                    self.causal_cached = x[:, :, -1:]
+                    self.causal_cached.append(x[:, :, -1:].clone())
                 x, x_ = x[:, :, :1], x[:, :, 1:]
                 x_ = F.interpolate(
                     x_, scale_factor=(2, 1, 1), mode=self.t_interpolation
@@ -126,6 +127,6 @@ class Spatial2xTime2x3DUpsample(nn.Module):
                 x = torch.concat([x, x_], dim=2)
         else:
             if self.enable_cached:
-                self.causal_cached = x[:, :, -1:]
+                self.causal_cached.append(x[:, :, -1:].clone())
             x = F.interpolate(x, scale_factor=(1, 2, 2), mode=mode_method)
         return self.conv(x)

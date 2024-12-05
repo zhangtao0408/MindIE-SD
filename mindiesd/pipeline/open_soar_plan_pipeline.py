@@ -383,7 +383,7 @@ class OpenSoraPlanPipeline13(DiffusionPipeline):
         dtype = self.transformer.dtype
 
         if latents is None:
-            latents = torch.randn(shape).to(dtype).to(device)
+            latents = torch.randn(shape, dtype=dtype, device=device)
         else:
             latents = latents.to(device)
 

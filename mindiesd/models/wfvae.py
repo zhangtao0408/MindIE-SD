@@ -17,6 +17,7 @@
 import os
 from copy import deepcopy
 from typing import List
+from collections import deque
 
 import torch
 import torch.nn as nn
@@ -151,7 +152,6 @@ class Encoder(nn.Module):
         return block
 
 
-
 class Decoder(nn.Module):
 
     def __init__(
@@ -213,9 +213,7 @@ class Decoder(nn.Module):
         h = self.mid(h)
         l2_coeffs = self.connect_l2(h[:, -self.energy_flow_hidden_size :])
         l2 = self.inverse_wavelet_transform_l2(l2_coeffs)
-
         h = self.up2(h[:, : -self.energy_flow_hidden_size])
-
         l1_coeffs = h[:, -self.energy_flow_hidden_size :]
         l1_coeffs = self.connect_l1(l1_coeffs)
         l1_coeffs[:, :3] = l1_coeffs[:, :3] + l2
@@ -502,7 +500,7 @@ class WFVAEModel(DiffusionModel):
         
         return torch.cat(result, dim=2)
 
-    def _load_weights(self, state_dict):
+    def load_weights(self, state_dict):
         with torch.no_grad():
             missing_keys, unexpected_keys = self.load_state_dict(state_dict, strict=False)
 

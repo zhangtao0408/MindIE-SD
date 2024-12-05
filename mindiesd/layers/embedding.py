@@ -26,6 +26,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torch import nn, einsum, broadcast_tensors, Tensor
 from einops import rearrange
+import torch_npu
 
 from .mlp import Mlp
 from ..utils.utils import exists, default
@@ -1117,10 +1118,9 @@ class RoPE3D(torch.nn.Module):
         # for (ntokens x batch_size x nheads x dim)
         cos = torch.nn.functional.embedding(pos1d, cos)[:, :, None, :]
         sin = torch.nn.functional.embedding(pos1d, sin)[:, :, None, :]
-
-        return torch_npu.npu_rotary_mul(tokens, cos, sin)
-        # return (tokens * cos) + (self.rotate_half(tokens) * sin)
-
+        # equal to  (tokens * cos) + (rotate_half(tokens) * sin)
+        return rotary_mul(tokens, cos, sin)
+        
     def forward(self, tokens, positions):
         """
         input:
@@ -1165,3 +1165,7 @@ class PositionGetter3D():
         pos = self.cache_positions[b, t, h, w]
 
         return pos
+    
+
+def rotary_mul(tokens, cos, sin):
+    return torch_npu.npu_rotary_mul(tokens, cos, sin)

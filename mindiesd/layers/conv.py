@@ -6,7 +6,7 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#     http://www.apache.org/licenses/LICENSE-2.0
+#     http://www.apache.org/licenses/LICENSE-2.0 
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -16,6 +16,7 @@
 
 import math
 from typing import Optional, Tuple, Union
+from collections import deque
 
 import torch
 import torch.nn as nn
@@ -315,27 +316,30 @@ class PlanCausalConv3d(nn.Module):
             bias=bias
         )
         self.enable_cached = enable_cached
-        self.causal_cached = None
+        self.is_first_chunk = True
+        
+        self.causal_cached = deque()
         self.cache_offset = 0
 
     def forward(self, x):
-        if self.causal_cached is None:
+        if self.is_first_chunk:
             first_frame_pad = x[:, :, :1, :, :].repeat(
                 (1, 1, self.time_kernel_size - 1, 1, 1)
             )
         else:
-            first_frame_pad = self.causal_cached
+            first_frame_pad = self.causal_cached.popleft()
         x = torch.concatenate((first_frame_pad, x), dim=2)
 
         if self.enable_cached and self.time_kernel_size != 1:
             if (self.time_kernel_size - 1) // self.stride[0] != 0:
                 if self.cache_offset == 0:
-                    self.causal_cached = x[:, :, -(self.time_kernel_size - 1) // self.stride[0]:]
+                    self.causal_cached.append(x[:, :, -(self.time_kernel_size - 1) // self.stride[0]:].clone())
                 else:
-                    self.causal_cached = x[:, :, :-self.cache_offset][
-                        :, :, -(self.time_kernel_size - 1) // self.stride[0]:]
+                    self.causal_cached.append(x[:, :, :-self.cache_offset][:, :, -(self.time_kernel_size - 1) // self.stride[0]:].clone())
             else:
-                self.causal_cached = x[:, :, 0:0, :, :]
+                self.causal_cached.append(x[:, :, 0:0, :, :].clone())
+        elif self.enable_cached:
+            self.causal_cached.append(x[:, :, 0:0, :, :].clone())
 
         x = self.conv(x)
         return x
