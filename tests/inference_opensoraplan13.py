@@ -64,8 +64,8 @@ def parse_arguments():
     parser.add_argument('--use_cache', action='store_true')
     parser.add_argument('--cache_sampling_step_start', type=int, default=20, help='Sampling step begins to use cache')
     parser.add_argument('--cache_sampling_step_interval', type=int, default=2, help='Sampling step interval of cache')
-    parser.add_argument('--cache_transformer_block_start', type=int, default=2, help='Transformer block id begins to use cache')
-    parser.add_argument('--cache_num_transformer_blocks', type=int, default=20, help='Total transformer blocks using cache in each step')
+    parser.add_argument('--cache_dit_block_start', type=int, default=2, help='DiT block id begins to be cached')
+    parser.add_argument('--cache_num_dit_blocks', type=int, default=20, help='DiT blocks cached in each step')
     args = parser.parse_args()
     return args
 
@@ -103,15 +103,15 @@ def infer(args):
     vae.vae_scale_factor = ae_stride_config[args.ae]
     transformer = OpenSoraT2Vv1_3.from_pretrained(args.model_path).to(dtype).to("npu").eval()
     if args.use_cache:
-        if args.cache_sampling_step_start == 0 or args.cache_num_transformer_blocks == 0:
+        if args.cache_sampling_step_start == 0 or args.cache_num_dit_blocks == 0:
             logger.error("cache_sampling_step_start and cache_num_transformer_blocks should be greater than zero")
             transformer.use_cache = False
         else:
             transformer.use_cache = True
             transformer.cache_step_start = args.cache_sampling_step_start
             transformer.cache_step_interval = args.cache_sampling_step_interval
-            transformer.cache_block_start = args.cache_transformer_block_start
-            transformer.cache_num_blocks = args.cache_num_transformer_blocks
+            transformer.cache_block_start = args.cache_dit_block_start
+            transformer.cache_num_blocks = args.cache_num_dit_blocks
 
     kwargs = dict(
         prediction_type=args.prediction_type, 
