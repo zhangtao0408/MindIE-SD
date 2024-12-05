@@ -66,7 +66,6 @@ def parse_arguments():
 
 def infer(args):
     dtype = torch.bfloat16
-
     # === Initialize Distributed === 
     init_parallel_env(args.sp)
 
@@ -114,7 +113,7 @@ def infer(args):
         scheduler=scheduler)
     
     with torch.no_grad():
-        for input_prompt in args.text_prompt:
+        for i, input_prompt in enumerate(args.text_prompt):
             input_prompt = positive_prompt.format(input_prompt)
             start_time = time.time()
             videos = pipeline(
@@ -134,7 +133,7 @@ def infer(args):
             imageio.mimwrite(
                 os.path.join(
                     args.save_img_path,
-                    f'gs{args.guidance_scale}_s{args.num_sampling_steps}.mp4'
+                    f's{args.num_sampling_steps}_prompt{i}.mp4'
                 ), 
                 videos[0],
                 fps=args.fps, 
