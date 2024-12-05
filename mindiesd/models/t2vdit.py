@@ -198,9 +198,9 @@ class OpenSoraT2Vv1_3(DiffusionModel):
         self.cache_block_start = 0
         self.cache_num_blocks = 0
         self.delta_cache = None
-        self._init_patched_inputs()
+        self._prepare_patched_inputs()
 
-    def _init_patched_inputs(self):
+    def _prepare_patched_inputs(self):
         self.config.sample_size = (self.config.sample_size_h, self.config.sample_size_w)
         interpolation_scale_thw = (
             self.config.interpolation_scale_t, 
@@ -348,7 +348,7 @@ class OpenSoraT2Vv1_3(DiffusionModel):
         else:
             _, encoder_hidden_states, sparse_mask = transformer_inputs
             # infer [0, cache_start)
-            hidden_states_pre_cache=self._transformer_blocks_forward(
+            hidden_states_pre_cache = self._transformer_blocks_forward(
                 transformer_inputs=transformer_inputs,
                 timestep=timestep,
                 video_info=video_info,
@@ -372,7 +372,7 @@ class OpenSoraT2Vv1_3(DiffusionModel):
             # infer [cache_end, num_blocks)
             if cache_end < self.config.num_layers:
                 transformer_inputs = (hidden_states, encoder_hidden_states, sparse_mask)
-                hidden_states=self._transformer_blocks_forward(
+                hidden_states = self._transformer_blocks_forward(
                         transformer_inputs=transformer_inputs,
                         timestep=timestep,
                         video_info=video_info,

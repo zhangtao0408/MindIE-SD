@@ -302,7 +302,7 @@ class OpenSoraPlanPipeline13(DiffusionPipeline):
                 encoder_attention_mask=prompt_attention_mask,
                 timestep=timestep,
                 pooled_projections=prompt_embeds_2,
-                step_id = step_id,
+                step_id=step_id,
             )[0]
             if self.do_classifier_free_guidance:
                 noise_pred_uncond, noise_pred_text = noise_pred.chunk(2)
