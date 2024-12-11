@@ -63,7 +63,7 @@ def get_rotary_emb(
 
 def rotate_half(x: torch.Tensor, use_real_unbind_dim: int = -1):
     """
-        x (torch.Tensor): Query or key tensor to apply rotary embeddings.
+        x (torch.Tensor): Query or key tensor to apply rotary embeddings. [B, H, S, D].
         use_real_unbind_dim (int): `-1`: Use for HunyuanDiT, Flux, CogVideox; `-2`: Use for Stable Audio.
     """
     match use_real_unbind_dim:
@@ -1211,7 +1211,7 @@ class PositionGetter3D():
 class RotaryPositionEmbedding(nn.Module):
     """
     Parameters:
-        embed_dim: (int): The embedding dimension size.
+        embed_dim (int): The embedding dimension size.
         use_real (bool): If `True`, return real part and imaginary part separately. Otherwise, return complex numbers.
         repeat_interleave_real (bool):
             If `True` and `use_real`, real part and imaginary part are each interleaved with themselves to reach `dim`.
@@ -1232,7 +1232,7 @@ class RotaryPositionEmbedding(nn.Module):
         linear_factor: float = 1.0,
         ntk_factor: float = 1.0
     ):
-        super().__init()
+        super().__init__()
         # check inputs
         if embed_dim % 4 != 0 or embed_dim <= 2:
             raise ParametersInvalid(f"Input embed_dim must be divisible by 4 and greater than 2, but got {embed_dim}.")
@@ -1242,16 +1242,16 @@ class RotaryPositionEmbedding(nn.Module):
             raise ParametersInvalid(f"Input linear_factor must be greater than 0, but got {linear_factor}.")
         if ntk_factor <= 0.:
             raise ParametersInvalid(f"Input ntk_factor must be greater than 0, but got {ntk_factor}.")
-        
+
         self.embed_dim = embed_dim
         self.use_real = use_real
         self.repeat_interleave_real = repeat_interleave_real
         self.rope_type = rope_type
         self.use_real_unbind_dim = use_real_unbind_dim
         self.theta = theta
-        self.linear_factor = linear_factor
-        self.ntk_factor = ntk_factor
-        self.freqs_dtype = torch.float32
+        self.linear_factor = linear_factor    # Use for lumina.
+        self.ntk_factor = ntk_factor          # Use for lumina.
+        self.freqs_dtype = torch.float32      # Flux: torch.float64
 
     @staticmethod
     def get_resize_crop_region_for_grid(src_h, src_w, base_size):
@@ -1290,13 +1290,13 @@ class RotaryPositionEmbedding(nn.Module):
 
         if self.use_real and self.repeat_interleave_real:
             # HunyuanDiT, Flux, CogVideox
-            freqs_cos = freqs.cos().repeat_interleave(2, dim=1).float()  # [S, D]
-            freqs_sin = freqs.sin().repeat_interleave(2, dim=1).float()  # [S, D]
+            freqs_cos = freqs.cos().repeat_interleave(2, dim=1)  # [S, D]
+            freqs_sin = freqs.sin().repeat_interleave(2, dim=1)  # [S, D]
             return freqs_cos, freqs_sin
         elif self.use_real:
-            # Stable Audio
-            freqs_cos = torch.cat([freqs.cos(), freqs.cos()], dim=-1).float()  # [S, D]
-            freqs_sin = torch.cat([freqs.sin(), freqs.sin()], dim=-1).float()  # [S, D]
+            # Stable Audio, Allegro
+            freqs_cos = torch.cat([freqs.cos(), freqs.cos()], dim=-1)  # [S, D]
+            freqs_sin = torch.cat([freqs.sin(), freqs.sin()], dim=-1)  # [S, D]
             return freqs_cos, freqs_sin
         else:
             # lumina
@@ -1340,7 +1340,7 @@ class RotaryPositionEmbedding(nn.Module):
         return pos_embed
 
 
-    def apply_rotary_emb(self, x: torch.Tensor, freqs_cis: Union[torch.Tensor, Tuple[torch.Tensor]]):
+    def forward(self, x: torch.Tensor, freqs_cis: Union[torch.Tensor, Tuple[torch.Tensor]]):
         """
         The input tensors are reshaped as complex numbers, and the frequency tensor is reshaped for broadcasting
         compatibility. The resulting tensors contain rotary embeddings and are returned as real tensors.
@@ -1360,7 +1360,7 @@ class RotaryPositionEmbedding(nn.Module):
 
         else:
             # used for lumina
-            x_rotated = torch.view_as_complex(x.float().reshape(*x.shape[:-1], -1, 2))
+            x_rotated = torch.view_as_complex(x.reshape(*x.shape[:-1], -1, 2))
             freqs_cis = freqs_cis.unsqueeze(2)
             x_out = torch.view_as_real(x_rotated * freqs_cis).flatten(3)
             return x_out.type_as(x)
