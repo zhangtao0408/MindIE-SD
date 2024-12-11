@@ -50,6 +50,13 @@ logger = logging.getLogger(__name__)  # init python log
 
 
 class OpenSoraPipeline(ConfigMixin):
+    r"""
+    Base class for all OpenSora pipelines.
+    The OpenSoraPipeline class is mainly provides `from_pretrained` method to 
+    initialize the OpenSora pipeline components from `config_name` file,
+    and loads the weights of the components from `model_path` directory.
+    """
+
     config_name = PIPELINE_CONFIG_NAME
 
     def __init__(self):
@@ -57,6 +64,17 @@ class OpenSoraPipeline(ConfigMixin):
 
     @classmethod
     def from_pretrained(cls, model_path, **kwargs):
+        r"""
+        The from_pretrained class method is used to initialize the OpenSora pipeline components 
+        and loads the weights of the components from the model directory.
+
+        Args:
+            model_path (str): The path to the model directory.
+            **kwargs: Additional keyword arguments for the pipeline components.
+
+        Returns:
+            OpenSoraPipeline: The initialized OpenSora pipeline.
+        """
         num_frames = kwargs.pop(NUM_FRAMES, OPEN_SORA_DEFAULT_VIDEO_FRAME)
         image_size = kwargs.pop(IMAGE_SIZE, OPEN_SORA_DEFAULT_IMAGE_SIZE)
         fps = kwargs.pop(FPS, OPEN_SORA_DEFAULT_FPS)

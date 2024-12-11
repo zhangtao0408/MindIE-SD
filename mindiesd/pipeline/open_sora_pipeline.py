@@ -63,7 +63,22 @@ def check_call_input(output_type, prompts, seed):
 
 
 class OpenSoraPipeline12(OpenSoraPipeline):
+    r"""
+    The [`OpenSoraPipeline12`] class is used to process the OpenSora1.2 model.
+    [`OpenSoraPipeline12`] provide initialization and inference functions.
+    [`OpenSoraPipeline12`] inherits from the OpenSoraPipeline class.
 
+    Args:
+        text_encoder (T5EncoderModel): The model used for text encoding.
+        tokenizer (AutoTokenizer): The tool used for text tokenization.
+        transformer (STDiT3): The model used for processing the latent space data and embedding prompts.
+        vae (VideoAutoencoder): The model used for converting the latent space data to video frames.
+        scheduler (RFlowScheduler): The model used for scheduling the sampling process.
+        num_frames (int): The number of video frames. Default is 32.
+        image_size (Tuple[int, int]): The resolution of the output video. Default is (720, 1280).
+        fps (int): The frame rate. Default is 8.
+        dtype (torch.dtype): The data type during inference. Default is torch.bfloat16.
+    """
     def __init__(self, text_encoder: T5EncoderModel, tokenizer: AutoTokenizer, transformer: STDiT3,
                  vae: VideoAutoencoder, scheduler: RFlowScheduler,
                  num_frames: int = 32, image_size: Tuple[int, int] = (720, 1280), fps: int = 8,
@@ -92,6 +107,17 @@ class OpenSoraPipeline12(OpenSoraPipeline):
 
     @torch.no_grad()
     def __call__(self, prompts: List[str], seed: int = 42, output_type: str = "latent"):
+        r"""
+        The function is used to generate the video based on the input prompts.
+
+        Args:
+            prompts (List[str]): The input prompts used to generate the video.
+            seed (int): The random seed used for generating the video. Default is 42.
+            output_type (str): The type of the output. Default is "latent".
+
+        Returns:
+            torch.Tensor: The generated video.
+        """
         check_call_input(output_type, prompts, seed)
         stream = torch_npu.npu.Stream(self.device)
 

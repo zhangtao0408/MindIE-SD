@@ -23,10 +23,29 @@ from .utils import file_utils
 
 
 class ConfigMixin:
+    r"""
+    The `ConfigMixin` class is used to load the configuration from the file named `config_name`.
+
+    Args:
+        config_name (str): The name of the configuration file.
+        model_path (str): The path to the configuration directory.
+        **kwargs: Additional keyword arguments for the configuration.
+    """
     config_name = None
 
     @classmethod
     def load_config(cls, model_path, **kwargs) -> Tuple[Dict, Dict]:
+        r"""
+        The class method is used to load the configuration from the file named `config_name`.
+
+        Args:
+            model_path (str): The path to the configuration directory.
+            **kwargs: Additional keyword arguments for the configuration.
+
+        Returns:
+            Tuple[Dict, Dict]: A tuple containing the initialized dictionary and
+                the extra configuration dictionary.
+        """
         if cls.config_name is None:
             raise ParametersInvalid("Attr config_name is none.")
 
