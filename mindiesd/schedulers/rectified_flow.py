@@ -115,6 +115,14 @@ def validate_init_params(func):
 
 
 class RFlowScheduler(DiffusionScheduler):
+    r""" 
+    The scheduler for the Opensora1.2, which is used for sampling , denoising and managing step.
+    Inherited from the DiffusionScheduler class.
+       
+    Args:
+        num_timesteps (int): The number of timesteps. The supported range is (0, 1000].
+        num_sampling_steps (int): The number of sampling steps. The supported range is (0, 500].
+    """
 
     @validate_init_params
     def __init__(
@@ -140,8 +148,17 @@ class RFlowScheduler(DiffusionScheduler):
             noise: torch.Tensor,
             timesteps: torch.Tensor,
     ) -> torch.Tensor:
-        """
+        r"""
+        Adds noise to the original samples based on the given noise and timesteps.
         compatible with diffusers add_noise()
+
+        Args:
+            original_samples (torch.Tensor): The original samples to which noise will be added.
+            noise (torch.Tensor): The noise to be added to the original samples.
+            timesteps (torch.Tensor): The timesteps at which the noise will be added.
+
+        Returns:
+            torch.Tensor: The original samples with noise added.
         """
         timepoints = timesteps.float() / self.num_timesteps
         timepoints = 1 - timepoints  # [1,1/1000]
@@ -160,6 +177,20 @@ class RFlowScheduler(DiffusionScheduler):
              i: int,
              noise: torch.Tensor,
              guidance_scale: float = 7.0) -> torch.Tensor:
+        r"""
+        Updates the noise based on the given prediction, timesteps, noise, and guidance scale.
+
+        Args:
+            pred (torch.Tensor): The prediction used to update the noise.
+            timesteps (List[float]): The list contains all the timesteps .
+            i (int): The index of the current timestep.
+            noise (torch.Tensor): The noise to be updated.
+            guidance_scale (float): The guidance scale used to update the noise on the
+                conditional predition and unconditional predition. Default is 7.0.
+
+        Returns:
+            torch.Tensor: The updated noise.
+        """
         pred_cond, pred_uncond = pred.chunk(2, dim=0)
         v_pred = pred_uncond + guidance_scale * (pred_cond - pred_uncond)
 
