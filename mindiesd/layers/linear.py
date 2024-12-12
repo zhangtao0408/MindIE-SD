@@ -21,29 +21,31 @@ import torch_npu
 
 
 class QKVLinear(nn.Module):
-    def __init__(self, attention_dim, hidden_size, qkv_bias=True, cross_attention_dim=None):
+    def __init__(self, attention_dim, hidden_size, qkv_bias=True, cross_attention_dim=None, device=None, dtype=None):
         super(QKVLinear, self).__init__()
         self.attention_dim = attention_dim
         self.hidden_size = hidden_size
         self.cross_attention_dim = cross_attention_dim
         self.qkv_bias = qkv_bias
 
+        forward_kwargs = {"device": device, "dtype": dtype}
+
         if not cross_attention_dim:
-            self.weight = nn.Parameter(torch.zeros([self.attention_dim, 3 * self.hidden_size]))
+            self.weight = nn.Parameter(torch.empty([self.attention_dim, 3 * self.hidden_size], **factory_kwargs))
             if self.qkv_bias:
-                self.bias = nn.Parameter(torch.zeros([3 * self.hidden_size]))
+                self.bias = nn.Parameter(torch.empty([3 * self.hidden_size], **factory_kwargs))
         else:
-            self.q_weight = nn.Parameter(torch.zeros([self.attention_dim, self.hidden_size]))
-            self.kv_weight = nn.Parameter(torch.zeros([self.attention_dim, 2 * self.hidden_size]))
+            self.q_weight = nn.Parameter(torch.empty([self.attention_dim, self.hidden_size], **factory_kwargs))
+            self.kv_weight = nn.Parameter(torch.empty([self.attention_dim, 2 * self.hidden_size], **factory_kwargs))
 
             if self.qkv_bias:
-                self.q_bias = nn.Parameter(torch.zeros([self.hidden_size]))
-                self.kv_bias = nn.Parameter(torch.zeros([2 * self.hidden_size]))
+                self.q_bias = nn.Parameter(torch.empty([self.hidden_size], **factory_kwargs))
+                self.kv_bias = nn.Parameter(torch.empty([2 * self.hidden_size], **factory_kwargs))
 
 
     def forward(self, hidden_states, encoder_hidden_states=None):
 
-        if encoder_hidden_states is None:
+        if self.cross_attention_dim is None:
             if not self.qkv_bias:
                 qkv = torch.matmul(hidden_states, self.weight)
             else:
