@@ -32,11 +32,14 @@ from einops import rearrange, repeat
 from .norm import get_normalization_helper, LlamaRMSNorm
 from .embedding import get_embedding_helper, RoPE3D, PositionGetter3D
 from .flash_attention import npu_flash_attn_func
+from .linear import QKVLinear
 from ..utils.utils import is_npu_available
 from ..models.comm import all_to_all
 from ..utils import ParametersInvalid, ConfigError
 from ..models.parallel_mgr import get_sequence_parallel_state, get_sequence_parallel_size
 from ..models.comm import all_to_all_sbh
+
+ALIGNMENT_BASE = 16
 
 
 class Attention(nn.Module):
@@ -149,6 +152,7 @@ class MultiHeadCrossAttention(nn.Module):
         x_shape0_b, x_shape1_n, x_shape2_c = x.shape
 
         if is_npu_available() and x.dtype in [torch.float16, torch.bfloat16]:
+
             q = self.q_linear(x).view(x_shape0_b, x_shape1_n, self.num_heads, self.head_dim)
             kv = self.kv_linear(cond).view(x_shape0_b, -1, 2, self.num_heads, self.head_dim)
             k, v = kv.unbind(2)
@@ -232,6 +236,7 @@ class ReconstitutionAttention(nn.Module):
         if head_dim <= 0:
             raise ParametersInvalid(f"Input head_dim should be greater than zero, but got {head_dim}.")
         self.head_dim = head_dim
+        self.pad_dim = self.head_dim
 
         self.is_cross_attention = cross_attention_dim is not None
 
@@ -240,23 +245,27 @@ class ReconstitutionAttention(nn.Module):
         # `hidden_size` is calculated by num_heads * head_dim -> H = N * D
         hidden_size = num_heads * head_dim
 
+        # Init normalization layer by get_normalization_helper.
+        self.norm_q = get_normalization_helper(attention_norm, head_dim, eps)
+        self.norm_k = get_normalization_helper(attention_norm, head_dim, eps)
+
+        hidden_size = self._set_pad(hidden_size)
+
         # Normalize hidden states by group_norm
         self.group_norm = nn.GroupNorm(num_channels=hidden_size, num_groups=num_norm_groups, eps=eps, affine=True) \
             if num_norm_groups is not None else None
 
-        # Init normalization layer by get_normalization_helper.
-        self.norm_q = get_normalization_helper(attention_norm, head_dim, eps)
-        self.norm_k = get_normalization_helper(attention_norm, head_dim, eps)
-        
         # Init position embedding by get_embedding_helper.
         self.position_embedding = get_embedding_helper(position_embedding, head_dim)
 
         # QKVLinear
         if self.is_cross_attention:
-            self.q_proj = nn.Linear(attention_dim, hidden_size, bias=qkv_bias)
-            self.kv_proj = nn.Linear(cross_attention_dim, 2 * hidden_size, bias=qkv_bias)
+            # self.q_proj = nn.Linear(attention_dim, hidden_size, bias=qkv_bias)
+            # self.kv_proj = nn.Linear(cross_attention_dim, 2 * hidden_size, bias=qkv_bias)
+            self.qkv_proj = QKVLinear(attention_dim, hidden_size, qkv_bias, cross_attention_dim)
         else:
-            self.qkv_proj = nn.Linear(attention_dim, 3 * hidden_size, bias=qkv_bias)
+            # self.qkv_proj = nn.Linear(attention_dim, 3 * hidden_size, bias=qkv_bias)
+            self.qkv_proj = QKVLinear(attention_dim, hidden_size, qkv_bias)
         
         # Additional qkv linear for Multi-Modal Diffusion Transformer
         if add_proj_dim is not None:
@@ -318,6 +327,18 @@ class ReconstitutionAttention(nn.Module):
             attention_mask=attention_mask,
             **attn_kwargs
         )
+    
+    def _set_pad(self, hidden_size):
+        if self.head_dim % ALIGNMENT_BASE == 0:
+            return hidden_size
+
+        elif not (isinstance(self.norm_q, nn.Identity) or isinstance(self.norm_k, nn.Identity)):
+            return hidden_size
+
+        else:
+            self.pad_dim = (self.head_dim // ALIGNMENT_BASE + 1) * ALIGNMENT_BASE
+            hidden_size = self.pad_dim * self.num_heads
+            return hidden_size
 
 
 class AttnProcessor:
@@ -346,16 +367,26 @@ class AttnProcessor:
             hidden_states = attn.group_norm(hidden_states.transpose(1, 2)).transpose(1, 2)
 
         if attn.is_cross_attention:
-            query = attn.q_proj(hidden_states)
-            query = query.reshape(batch_size, -1, attn.num_heads, attn.head_dim).transpose(1, 2) # B S N D -> B N S D
+            # query = attn.q_proj(hidden_states)
+            # query = query.reshape(batch_size, -1, attn.num_heads, attn.head_dim).transpose(1, 2) # B S N D -> B N S D
             
-            kv = attn.kv_proj(encoder_hidden_states)
-            kv = kv.reshape(batch_size, -1, 2, attn.num_heads, attn.head_dim)
-            key, value = kv.permute(2, 0, 3, 1, 4).unbind(0) # B S 2 N D -> 2 B N S D -> 2 * B N S D
+            # kv = attn.kv_proj(encoder_hidden_states)
+            # kv = kv.reshape(batch_size, -1, 2, attn.num_heads, attn.head_dim)
+            # key, value = kv.permute(2, 0, 3, 1, 4).unbind(0) # B S 2 N D -> 2 B N S D -> 2 * B N S D
+
+            query, key, value = attn.qkv_proj(hidden_states, encoder_hidden_states)
+
         else:
-            qkv = attn.qkv_proj(hidden_states)
-            qkv = qkv.reshape(batch_size, -1, 3, attn.num_heads, attn.head_dim) # 3: q,k,v
-            query, key, value = qkv.permute(2, 0, 3, 1, 4).unbind(0) # B S 3 N D -> 3 B N S D -> 3 * B N S D
+            # qkv = attn.qkv_proj(hidden_states)
+            # qkv = qkv.reshape(batch_size, -1, 3, attn.num_heads, attn.head_dim) # 3: q,k,v
+            # query, key, value = qkv.permute(2, 0, 3, 1, 4).unbind(0) # B S 3 N D -> 3 B N S D -> 3 * B N S D
+
+            query, key, value = attn.qkv_proj(hidden_states)
+
+        query = query.reshape(batch_size, -1, attn.num_heads, attn.pad_dim).transpose(1, 2)  # BNSD
+        key = key.reshape(batch_size, -1, attn.num_heads, attn.pad_dim).transpose(1, 2)  # BNSD
+        value = value.reshape(batch_size, -1, attn.num_heads, attn.pad_dim).transpose(1, 2)  # BNSD
+
         # norm q and k
         query = attn.norm_q(query)
         key = attn.norm_k(key)
@@ -367,7 +398,8 @@ class AttnProcessor:
         hidden_states = npu_flash_attn_func(
             query, key, value, attn_mask=attention_mask, scale=attn.scale_value)
         # transform the hidden_states layout from BNSD to BSH
-        hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.head_dim)
+        # hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.head_dim)
+        hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.pad_dim)
         hidden_states = attn.out_proj(hidden_states)
         return hidden_states
 
