@@ -21,7 +21,7 @@ import torch_npu
 
 
 class QKVLinear(nn.Module):
-    def __init__(self, attention_dim, hidden_size, qkv_bias=True, cross_attention_dim=None, device="npu", dtype=torch.bfloat16):
+    def __init__(self, attention_dim, hidden_size, qkv_bias=True, cross_attention_dim=None, device=None, dtype=None):
         super(QKVLinear, self).__init__()
         self.attention_dim = attention_dim
         self.hidden_size = hidden_size
