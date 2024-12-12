@@ -48,9 +48,19 @@ def get_rotary_emb(
         use_real_unbind_dim: int = -1,
     ):
     """
+    Apply rotary embeddings to input tensors using the given frequency tensor.
+
+    Args:
+        x (torch.Tensor): Query or key tensor to apply rotary embeddings. BSND or BNSD.
+        cos (torch.Tensor): Precomputed cos frequency tensor for complex exponentials.
+        sin (torch.Tensor): Precomputed sin frequency tensor for complex exponentials.
         rope_type (str): if `"adjacent"`: rotate q to [-q_1, q_0, -q_3, q_2, ... , -q_d-1, q_d-2].
                          if `"symmetric"`: rotate q to [-q_d/2, -q_d/2+1, ... , -q_d-1, q_0, q_1, ... , q_d/2-1].
-        use_real_unbind_dim (int): `-1`: Use for HunyuanDiT, Flux, CogVideox; `-2`: Use for Stable Audio.
+        use_real_unbind_dim (int): Only be used when rope_type is "adjacent".
+                                   `-1`: Use for HunyuanDiT, Flux, CogVideox; `-2`: Use for Stable Audio.
+
+    Returns:
+        (torch.Tensor): modified query or key tensor with rotary embeddings.
     """
     match rope_type:
         case "adjacent":
@@ -63,8 +73,12 @@ def get_rotary_emb(
 
 def rotate_half(x: torch.Tensor, use_real_unbind_dim: int = -1):
     """
-        x (torch.Tensor): Query or key tensor to apply rotary embeddings. [B, H, S, D].
+    Args:
+        x (torch.Tensor): Query or key tensor to apply rotary embeddings. BSND or BNSD.
         use_real_unbind_dim (int): `-1`: Use for HunyuanDiT, Flux, CogVideox; `-2`: Use for Stable Audio.
+    
+    Returns:
+        (torch.Tensor): modified query or key tensor with rotate_half.
     """
     match use_real_unbind_dim:
         case -1:
@@ -1210,7 +1224,10 @@ class PositionGetter3D():
 
 class RotaryPositionEmbedding(nn.Module):
     """
-    Parameters:
+    [`RotaryPositionEmbedding`] includes functions to get cos_sin tables of rope.
+    The forward apply rotary embeddings to input tensors using the given frequency tensor.
+
+    Args:
         embed_dim (int): The embedding dimension size.
         use_real (bool): If `True`, return real part and imaginary part separately. Otherwise, return complex numbers.
         repeat_interleave_real (bool):
@@ -1273,8 +1290,9 @@ class RotaryPositionEmbedding(nn.Module):
         Precompute the frequency tensor for complex exponentials (cis) with given dimensions.
 
         Args:
-            pos (`np.ndarray` or `int`): Position indices for the frequency tensor. [S] or scalar
-        Returns: `torch.Tensor`: Precomputed frequency tensor with complex exponentials. [S, D/2]
+            pos (`np.ndarray` or `int`): Position indices for the frequency tensor. [S] or scalar.
+
+        Returns: `torch.Tensor`: Precomputed frequency tensor with complex exponentials. [S, D/2].
         """
         if isinstance(pos, int):
             pos = torch.arange(pos)
@@ -1326,6 +1344,7 @@ class RotaryPositionEmbedding(nn.Module):
             embed_dim: (`int`): The embedding dimension size.
             crops_coords (`Tuple[int]`): The top-left and bottom-right coordinates of the crop.
             grid_size (`Tuple[int]`): The grid size of the positional embedding.
+
         Returns:
             `torch.Tensor`: positional embedding with shape `(grid_size * grid_size, embed_dim/2)`.
         """
@@ -1348,6 +1367,9 @@ class RotaryPositionEmbedding(nn.Module):
         Args:
             x (`torch.Tensor`): Query or key tensor to apply rotary embeddings. [B, H, S, D].
             freqs_cis (`Tuple[torch.Tensor]`): Precomputed frequency tensor for complex exponentials. ([S, D], [S, D],)
+
+        Returns:
+            Tuple[torch.Tensor, torch.Tensor]: Tuple of modified query tensor and key tensor with rotary embeddings.
         """
         if self.use_real:
             cos, sin = freqs_cis  # [S, D]
