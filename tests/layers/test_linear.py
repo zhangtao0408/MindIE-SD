@@ -24,12 +24,7 @@ import torch.nn as nn
 import torch_npu
 from rotary_embedding_torch import RotaryEmbedding as rope
 
-# sys.path.append('./open_sora')
-# from opensora.models.layers.blocks import Attention, MultiHeadCrossAttention
-
-# sys.path.append('../')
 from mindiesd.layers.attention import ReconstitutionAttention
-# from .opensora_attention import Attention, MultiHeadCrossAttention
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -103,11 +98,11 @@ class Attention(nn.Module):
         self.is_causal = False
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        B, N, C = x.shape
+        b_x_shape0, n_x_shape1, c_x_shape2 = x.shape 
         # flash attn is not memory efficient for small sequences, this is empirical
-        enable_flash_attn = self.enable_flash_attn and (N > B)
+        enable_flash_attn = self.enable_flash_attn and (n_x_shape1 > b_x_shape0)
         qkv = self.qkv(x)
-        qkv_shape = (B, N, 3, self.num_heads, self.head_dim)
+        qkv_shape = (b_x_shape0, n_x_shape1, 3, self.num_heads, self.head_dim)
 
         qkv = qkv.view(qkv_shape).permute(2, 0, 3, 1, 4)
         q, k, v = qkv.unbind(0)
@@ -152,7 +147,7 @@ class Attention(nn.Module):
             attn = self.attn_drop(attn)
             x = attn @ v
 
-        x_output_shape = (B, N, C)
+        x_output_shape = (b_x_shape0, n_x_shape1, c_x_shape2)
         if not enable_flash_attn:
             x = x.transpose(1, 2)
         x = x.reshape(x_output_shape)
@@ -219,29 +214,6 @@ def prefix_weights(prefix_dict: Dict, weights):
     return prefix_weight
 
 
-# def cross_attention_forward(self, x, cond, mask=None):
-#     """
-#     open-sora 的cross attention中的forward依赖xformers,只能运行在GPU上,需要改写成cpu计算
-#     """
-#     # query/value: img tokens; key: condition; mask: if padding tokens
-#     b, n, c = x.shape
-
-#     q = self.q_linear(x).view(1, -1, self.num_heads, self.head_dim)
-#     kv = self.kv_linear(cond).view(1, -1, 2, self.num_heads, self.head_dim)
-#     k, v = kv.unbind(2)
-#     q = q.transpose(1, 2)
-#     k = k.transpose(1, 2)
-#     v = v.transpose(1, 2)
-
-#     x = torch.nn.functional.scaled_dot_product_attention(
-#         q, k, v, attn_mask=mask)
-#     x = x.transpose(1, 2)
-#     x = x.view(b, -1, c)
-#     x = self.proj(x)
-#     x = self.proj_drop(x)
-#     return x
-
-
 class TestAttentionLayer(unittest.TestCase):
     def setUp(self):
         self.rope = rope(72)  # 72 is head_dim
@@ -256,8 +228,6 @@ class TestAttentionLayer(unittest.TestCase):
             d_model=1152,
             num_heads=16,
         )
-        # # 改写cross attention的forward方法(仅替换attention计算部分)以支持CPU计算
-        # self.cross_attn.forward = types.MethodType(cross_attention_forward, self.cross_attn)
 
     def test_self_attention_bf16(self):
         """

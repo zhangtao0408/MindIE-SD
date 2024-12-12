@@ -260,11 +260,8 @@ class ReconstitutionAttention(nn.Module):
 
         # QKVLinear
         if self.is_cross_attention:
-            # self.q_proj = nn.Linear(attention_dim, hidden_size, bias=qkv_bias)
-            # self.kv_proj = nn.Linear(cross_attention_dim, 2 * hidden_size, bias=qkv_bias)
             self.qkv_proj = QKVLinear(attention_dim, hidden_size, qkv_bias, cross_attention_dim)
         else:
-            # self.qkv_proj = nn.Linear(attention_dim, 3 * hidden_size, bias=qkv_bias)
             self.qkv_proj = QKVLinear(attention_dim, hidden_size, qkv_bias)
         
         # Additional qkv linear for Multi-Modal Diffusion Transformer
@@ -367,20 +364,8 @@ class AttnProcessor:
             hidden_states = attn.group_norm(hidden_states.transpose(1, 2)).transpose(1, 2)
 
         if attn.is_cross_attention:
-            # query = attn.q_proj(hidden_states)
-            # query = query.reshape(batch_size, -1, attn.num_heads, attn.head_dim).transpose(1, 2) # B S N D -> B N S D
-            
-            # kv = attn.kv_proj(encoder_hidden_states)
-            # kv = kv.reshape(batch_size, -1, 2, attn.num_heads, attn.head_dim)
-            # key, value = kv.permute(2, 0, 3, 1, 4).unbind(0) # B S 2 N D -> 2 B N S D -> 2 * B N S D
-
             query, key, value = attn.qkv_proj(hidden_states, encoder_hidden_states)
-
         else:
-            # qkv = attn.qkv_proj(hidden_states)
-            # qkv = qkv.reshape(batch_size, -1, 3, attn.num_heads, attn.head_dim) # 3: q,k,v
-            # query, key, value = qkv.permute(2, 0, 3, 1, 4).unbind(0) # B S 3 N D -> 3 B N S D -> 3 * B N S D
-
             query, key, value = attn.qkv_proj(hidden_states)
 
         query = query.reshape(batch_size, -1, attn.num_heads, attn.pad_dim).transpose(1, 2)  # BNSD
@@ -398,7 +383,6 @@ class AttnProcessor:
         hidden_states = npu_flash_attn_func(
             query, key, value, attn_mask=attention_mask, scale=attn.scale_value)
         # transform the hidden_states layout from BNSD to BSH
-        # hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.head_dim)
         hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.pad_dim)
         hidden_states = attn.out_proj(hidden_states)
         return hidden_states
