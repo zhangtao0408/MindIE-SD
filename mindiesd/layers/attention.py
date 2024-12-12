@@ -245,15 +245,15 @@ class ReconstitutionAttention(nn.Module):
         # `hidden_size` is calculated by num_heads * head_dim -> H = N * D
         hidden_size = num_heads * head_dim
 
-        # Init normalization layer by get_normalization_helper.
-        self.norm_q = get_normalization_helper(attention_norm, head_dim, eps)
-        self.norm_k = get_normalization_helper(attention_norm, head_dim, eps)
-
-        hidden_size = self._set_pad(hidden_size)
+        hidden_size = self._set_pad(hidden_size, num_norm_groups, attention_norm, position_embedding)
 
         # Normalize hidden states by group_norm
         self.group_norm = nn.GroupNorm(num_channels=hidden_size, num_groups=num_norm_groups, eps=eps, affine=True) \
             if num_norm_groups is not None else None
+        
+        # Init normalization layer by get_normalization_helper.
+        self.norm_q = get_normalization_helper(attention_norm, head_dim, eps)
+        self.norm_k = get_normalization_helper(attention_norm, head_dim, eps)
 
         # Init position embedding by get_embedding_helper.
         self.position_embedding = get_embedding_helper(position_embedding, head_dim)
@@ -325,13 +325,11 @@ class ReconstitutionAttention(nn.Module):
             **attn_kwargs
         )
     
-    def _set_pad(self, hidden_size):
+    def _set_pad(self, hidden_size, num_norm_groups, attention_norm, position_embedding):
         if self.head_dim % ALIGNMENT_BASE == 0:
             return hidden_size
-
-        elif not (isinstance(self.norm_q, nn.Identity) or isinstance(self.norm_k, nn.Identity)):
+        elif (num_norm_groups is not None) or (attention_norm is not None) or (position_embedding is not None):
             return hidden_size
-
         else:
             self.pad_dim = (self.head_dim // ALIGNMENT_BASE + 1) * ALIGNMENT_BASE
             hidden_size = self.pad_dim * self.num_heads
