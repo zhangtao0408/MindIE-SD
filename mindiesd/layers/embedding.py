@@ -1219,7 +1219,6 @@ class GetCosSinPositionEmbed(nn.Module):
         repeat_interleave_real (bool):
             If `True` and `use_real`, real part and imaginary part are each interleaved with themselves to reach `dim`.
             Otherwise, they are concateanted with themselves.
-        use_real_unbind_dim (int): `-1`: Use for HunyuanDiT, Flux, CogVideox; `-2`: Use for Stable Audio.
         theta (float): Scaling factor for frequency computation. Defaults to 10000.0.
         linear_factor (float): Scaling factor for the context extrapolation. Defaults to 1.0. Use for `lumina`.
         ntk_factor (float): Scaling factor for the NTK-Aware RoPE. Defaults to 1.0. Use for `lumina`.
@@ -1371,14 +1370,14 @@ class RotaryPositionEmbedding(GetCosSinPositionEmbed):
         repeat_interleave_real: bool = True,
         theta: float = 10000.0,
         linear_factor: float = 1.0,
-        ntk_factor: float = 1.0
+        ntk_factor: float = 1.0,
     ):
         # check inputs
         if embed_dim % 4 != 0 or embed_dim <= 2:
             raise ParametersInvalid(f"Input embed_dim must be divisible by 4 and greater than 2, but got {embed_dim}.")
         if grid_size[0] <= 0 or grid_size[1] <= 0:
             raise ParametersInvalid(f"Input grid_size must be greater than 0, but got {grid_size}.")
-        if base_size <= 0.:
+        if base_size <= 0:
             raise ParametersInvalid(f"Input base_size must be greater than 0, but got {base_size}.")
         if theta <= 0.:
             raise ParametersInvalid(f"Input theta must be greater than 0, but got {theta}.")
