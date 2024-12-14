@@ -1257,7 +1257,7 @@ class RotaryCosSinEmbed:
         Args:
             src_h (int): The grid height of the positional embedding.
             src_w (int): The grid width of the positional embedding.
-            base_size (int): The target size of resizing and cropping region of grid.
+            base_size (int): The target size of resizing and cropping region for grid.
 
         Returns:
             Tuple[int]: The top-left and bottom-right coordinates of the crop.
@@ -1269,11 +1269,11 @@ class RotaryCosSinEmbed:
         if not isinstance(base_size, int):
             raise ParametersInvalid(f"The type of input base_size must be int, but got {type(base_size)}.")
         if src_h <= 0:
-            raise ParametersInvalid(f"Input src_h must be greater than 0, bug got {src_h}.")
+            raise ParametersInvalid(f"Input src_h must be greater than 0, but got {src_h}.")
         if src_w <= 0:
-            raise ParametersInvalid(f"Input src_w must be greater than 0, bug got {src_w}.")
+            raise ParametersInvalid(f"Input src_w must be greater than 0, but got {src_w}.")
         if base_size <= 0:
-            raise ParametersInvalid(f"Input base_size must be greater than 0, bug got {base_size}.")
+            raise ParametersInvalid(f"Input base_size must be greater than 0, but got {base_size}.")
 
         ratio = src_h / src_w
         # resize
@@ -1293,7 +1293,7 @@ class RotaryCosSinEmbed:
         Precompute the frequency tensor for complex exponentials (cis) with given dimensions.
 
         Args:
-            pos (`np.ndarray` or `int`): Position indices for the frequency tensor. [S] or scalar.
+            pos (np.ndarray or int): Position indices for the frequency tensor. [S] or scalar.
 
         Returns:
             torch.Tensor: Precomputed frequency tensor with complex exponentials. [S, D/2].
@@ -1303,7 +1303,7 @@ class RotaryCosSinEmbed:
         elif isinstance(pos, np.ndarray):
             pos = torch.from_numpy(pos)  # type: ignore  # [S]
         else:
-            raise ParametersInvalid(f"The type of input pos must be np.ndarray or int, bug got {type(pos)}.")
+            raise ParametersInvalid(f"The type of input pos must be np.ndarray or int, but got {type(pos)}.")
 
         half_of_dim = self.embed_dim // 2
 
@@ -1335,10 +1335,10 @@ class RotaryCosSinEmbed:
         Args:
             grid_h (int): The grid height of the positional embedding.
             grid_w (int): The grid width of the positional embedding.
-            base_size (int): The target size of resizing and cropping region of grid.
+            base_size (int): The target size of resizing and cropping region for grid.
 
         Returns:
-            torch.Tensor: positional embedding with shape `(grid_size * grid_size, embed_dim/2)`.
+            torch.Tensor: positional embedding with shape (grid_size * grid_size, embed_dim/2).
         """
         if not isinstance(grid_h, int):
             raise ParametersInvalid(f"The type of input grid_h must be int, but got {type(grid_h)}.")
@@ -1347,11 +1347,11 @@ class RotaryCosSinEmbed:
         if not isinstance(base_size, int):
             raise ParametersInvalid(f"The type of input base_size must be int, but got {type(base_size)}.")
         if grid_h <= 0:
-            raise ParametersInvalid(f"Input grid_h must be greater than 0, bug got {grid_h}.")
+            raise ParametersInvalid(f"Input grid_h must be greater than 0, but got {grid_h}.")
         if grid_w <= 0:
-            raise ParametersInvalid(f"Input grid_w must be greater than 0, bug got {grid_w}.")
+            raise ParametersInvalid(f"Input grid_w must be greater than 0, but got {grid_w}.")
         if base_size <= 0:
-            raise ParametersInvalid(f"Input base_size must be greater than 0, bug got {base_size}.")
+            raise ParametersInvalid(f"Input base_size must be greater than 0, but got {base_size}.")
 
         start, stop = self.get_resize_crop_region_for_grid(grid_h, grid_w, base_size)
         grid_h = np.linspace(start[0], stop[0], grid_h, endpoint=False, dtype=np.float32)
