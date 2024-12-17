@@ -556,7 +556,7 @@ class HunyuanDiTRoPE(nn.Module):
         self.embed_dim = embed_dim
         self.use_real = use_real
 
-    def _get_fill_resize_and_crop(self, grid_size, base_size):
+    def get_fill_resize_and_crop(self, grid_size, base_size):
         h, w = grid_size
         r = h / w           # target resolution
         # resize
@@ -570,14 +570,14 @@ class HunyuanDiTRoPE(nn.Module):
         crop_left = int(round((base_size - resize_width) / 2.0))
         return (crop_top, crop_left), (crop_top + resize_height, crop_left + resize_width)
 
-    def _get_meshgrid(self, start, stop, grid_size):
+    def get_meshgrid(self, start, stop, grid_size):
         grid_h = np.linspace(start[0], stop[0], grid_size[0], endpoint=False, dtype=np.float32)
         grid_w = np.linspace(start[1], stop[1], grid_size[1], endpoint=False, dtype=np.float32)
         grid = np.meshgrid(grid_w, grid_h)  # here w goes first
         grid = np.stack(grid, axis=0)   # [2, W, H]
         return grid
 
-    def _get_1d_rotary_pos_embed(self, pos, theta: float = 10000.0):
+    def get_1d_rotary_pos_embed(self, pos, theta: float = 10000.0):
         half_of_dim = self.embed_dim // 2
         if isinstance(pos, int):
             pos = np.arange(pos)
@@ -592,9 +592,9 @@ class HunyuanDiTRoPE(nn.Module):
             freqs_cis = torch.polar(torch.ones_like(freqs), freqs)  # complex64     # [S, D/2]
             return freqs_cis
 
-    def _get_2d_rotary_pos_embed_from_grid(self, grid):
-        emb_h = self._get_1d_rotary_pos_embed(grid[0].reshape(-1))  # (H*W, D/4)
-        emb_w = self._get_1d_rotary_pos_embed(grid[1].reshape(-1))  # (H*W, D/4)
+    def get_2d_rotary_pos_embed_from_grid(self, grid):
+        emb_h = self.get_1d_rotary_pos_embed(grid[0].reshape(-1))  # (H*W, D/4)
+        emb_w = self.get_1d_rotary_pos_embed(grid[1].reshape(-1))  # (H*W, D/4)
 
         if self.use_real:
             cos = torch.cat([emb_h[0], emb_w[0]], dim=1)    # (H*W, D/2)
@@ -606,13 +606,13 @@ class HunyuanDiTRoPE(nn.Module):
 
     def get_2d_rotary_pos_embed(self, grid_height, grid_width, base_size):
         grid_size = (grid_height, grid_width)
-        start, stop = self._get_fill_resize_and_crop(grid_size, base_size)
-        grid = self._get_meshgrid(start, stop, grid_size)   # [2, H, w]
+        start, stop = self.get_fill_resize_and_crop(grid_size, base_size)
+        grid = self.get_meshgrid(start, stop, grid_size)   # [2, H, w]
         grid = grid.reshape([2, 1, *grid.shape[1:]])
-        pos_embed = self._get_2d_rotary_pos_embed_from_grid(grid)
+        pos_embed = self.get_2d_rotary_pos_embed_from_grid(grid)
         return pos_embed
 
-    def _reshape_for_broadcast(self, freqs_cis, x):
+    def reshape_for_broadcast(self, freqs_cis, x):
         ndim = x.ndim
         if isinstance(freqs_cis, tuple):
             shape = [d if i == ndim - 2 or i == ndim - 1 else 1 for i, d in enumerate(x.shape)]
@@ -621,18 +621,18 @@ class HunyuanDiTRoPE(nn.Module):
             shape = [d if i == ndim - 2 or i == ndim - 1 else 1 for i, d in enumerate(x.shape)]
             return freqs_cis.view(*shape)
 
-    def _rotate_half(self, x):
+    def rotate_half(self, x):
         x_real, x_imag = x.float().reshape(*x.shape[:-1], -1, 2).unbind(-1)  # [B, S, H, D//2]
         return torch.stack([-x_imag, x_real], dim=-1).flatten(3)
 
     def forward(self, xq, freqs_cis):
         if isinstance(freqs_cis, tuple):
-            cos, sin = self._reshape_for_broadcast(freqs_cis, xq)    # [S, D]
+            cos, sin = self.reshape_for_broadcast(freqs_cis, xq)    # [S, D]
             cos, sin = cos.to(xq.device), sin.to(xq.device)
-            xq_out = (xq.float() * cos + self._rotate_half(xq.float()) * sin).type_as(xq)
+            xq_out = (xq.float() * cos + self.rotate_half(xq.float()) * sin).type_as(xq)
         else:
             xq_ = torch.view_as_complex(xq.float().reshape(*xq.shape[:-1], -1, 2))  # [B, S, H, D//2]
-            freqs_cis = self._reshape_for_broadcast(freqs_cis, xq_).to(xq.device)   # [S, D//2] --> [1, S, 1, D//2]
+            freqs_cis = self.reshape_for_broadcast(freqs_cis, xq_).to(xq.device)   # [S, D//2] --> [1, S, 1, D//2]
             xq_out = torch.view_as_real(xq_ * freqs_cis).flatten(3).type_as(xq)
         return xq_out
 
