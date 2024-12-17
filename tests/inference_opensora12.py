@@ -30,7 +30,6 @@ logger = logging.getLogger(__name__)
 
 def parse_arguments():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--path", type=str, default='/open-sora', help="The path of all model weights, suach as vae, transformer, text_encoder, tokenizer, scheduler")
     parser.add_argument("--device_id", type=int, default=0, help="NPU device id")
     parser.add_argument("--device", type=str, default='npu', help="NPU")
     parser.add_argument("--type", type=str, default='bf16', help="bf16 or fp16")
@@ -40,6 +39,12 @@ def parse_arguments():
     parser.add_argument("--enable_sequence_parallelism", type=bool, default=False, help="enable_sequence_parallelism")
     parser.add_argument("--set_patch_parallel", type=bool, default=False, help="set_patch_parallel")
     parser.add_argument("--test_acc", action="store_true", help="Run or not.")
+    parser.add_argument(
+        "--path",
+        type=str,
+        default='/open-sora',
+        help="The path of all model weights, suach as vae, transformer, text_encoder, tokenizer, scheduler",
+    )
     parser.add_argument(
         "--prompts",
         type=list,
@@ -53,6 +58,7 @@ def parse_arguments():
     )
     return parser.parse_args()
 
+
 def get_dtype(args):
     dtype = torch.bfloat16
     if args.type == 'bf16':
@@ -62,6 +68,7 @@ def get_dtype(args):
     else:
         logger.error("Not supported.")
     return dtype
+
 
 def get_prompts(args, is_test_acc):
     if not is_test_acc:
@@ -75,6 +82,7 @@ def get_prompts(args, is_test_acc):
         prompts = lines_list
     return prompts
 
+
 def get_video(index, pipe, prompts, is_test_acc):
     if is_test_acc:
         video = pipe(prompts=[prompts[index]], output_type="thwc")
@@ -82,6 +90,7 @@ def get_video(index, pipe, prompts, is_test_acc):
     else:
         video = pipe(prompts=prompts)
     return video
+
 
 def infer(args):
     test_acc = args.test_acc
