@@ -547,12 +547,10 @@ class SD3PatchEmbed(nn.Module):
 
 
 class HunyuanDiTRoPE(nn.Module):
-    def __init__(
-        self,
-        embed_dim: int,
-        use_real: bool = True,
-    ):
+
+    def __init__(self, embed_dim: int, use_real: bool = True):
         super().__init__()
+
         if embed_dim % 4 != 0 or embed_dim <= 2:
             raise ParametersInvalid(f"Input embed_dim must be divisible by 4 and greater than 2, but got {embed_dim}.")
         self.embed_dim = embed_dim
@@ -572,32 +570,12 @@ class HunyuanDiTRoPE(nn.Module):
         crop_left = int(round((base_size - resize_width) / 2.0))
         return (crop_top, crop_left), (crop_top + resize_height, crop_left + resize_width)
 
-    def get_2d_rotary_pos_embed(self, grid_height, grid_width, base_size):
-        grid_size = (grid_height, grid_width)
-        start, stop = self._get_fill_resize_and_crop(grid_size, base_size)
-        grid = self._get_meshgrid(start, stop, grid_size)   # [2, H, w]
-        grid = grid.reshape([2, 1, *grid.shape[1:]])
-        pos_embed = self._get_2d_rotary_pos_embed_from_grid(grid)
-        return pos_embed
-
     def _get_meshgrid(self, start, stop, grid_size):
         grid_h = np.linspace(start[0], stop[0], grid_size[0], endpoint=False, dtype=np.float32)
         grid_w = np.linspace(start[1], stop[1], grid_size[1], endpoint=False, dtype=np.float32)
         grid = np.meshgrid(grid_w, grid_h)  # here w goes first
         grid = np.stack(grid, axis=0)   # [2, W, H]
         return grid
-
-    def _get_2d_rotary_pos_embed_from_grid(self, grid):
-        emb_h = self._get_1d_rotary_pos_embed(grid[0].reshape(-1))  # (H*W, D/4)
-        emb_w = self._get_1d_rotary_pos_embed(grid[1].reshape(-1))  # (H*W, D/4)
-
-        if self.use_real:
-            cos = torch.cat([emb_h[0], emb_w[0]], dim=1)    # (H*W, D/2)
-            sin = torch.cat([emb_h[1], emb_w[1]], dim=1)    # (H*W, D/2)
-            return cos, sin
-        else:
-            emb = torch.cat([emb_h, emb_w], dim=1)    # (H*W, D/2)
-            return emb
 
     def _get_1d_rotary_pos_embed(self, pos, theta: float = 10000.0):
         half_of_dim = self.embed_dim // 2
@@ -613,6 +591,26 @@ class HunyuanDiTRoPE(nn.Module):
         else:
             freqs_cis = torch.polar(torch.ones_like(freqs), freqs)  # complex64     # [S, D/2]
             return freqs_cis
+
+    def _get_2d_rotary_pos_embed_from_grid(self, grid):
+        emb_h = self._get_1d_rotary_pos_embed(grid[0].reshape(-1))  # (H*W, D/4)
+        emb_w = self._get_1d_rotary_pos_embed(grid[1].reshape(-1))  # (H*W, D/4)
+
+        if self.use_real:
+            cos = torch.cat([emb_h[0], emb_w[0]], dim=1)    # (H*W, D/2)
+            sin = torch.cat([emb_h[1], emb_w[1]], dim=1)    # (H*W, D/2)
+            return cos, sin
+        else:
+            emb = torch.cat([emb_h, emb_w], dim=1)    # (H*W, D/2)
+            return emb
+
+    def get_2d_rotary_pos_embed(self, grid_height, grid_width, base_size):
+        grid_size = (grid_height, grid_width)
+        start, stop = self._get_fill_resize_and_crop(grid_size, base_size)
+        grid = self._get_meshgrid(start, stop, grid_size)   # [2, H, w]
+        grid = grid.reshape([2, 1, *grid.shape[1:]])
+        pos_embed = self._get_2d_rotary_pos_embed_from_grid(grid)
+        return pos_embed
 
     def _reshape_for_broadcast(self, freqs_cis, x):
         ndim = x.ndim
