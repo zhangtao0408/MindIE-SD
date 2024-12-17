@@ -39,6 +39,7 @@ def parse_arguments():
     parser.add_argument("--fps", type=int, default=8, help="fps: 8")
     parser.add_argument("--enable_sequence_parallelism", type=bool, default=False, help="enable_sequence_parallelism")
     parser.add_argument("--set_patch_parallel", type=bool, default=False, help="set_patch_parallel")
+    parser.add_argument("--test_acc", action="store_true", help="Run or not.")
     parser.add_argument(
         "--prompts",
         type=list,
@@ -50,7 +51,6 @@ def parse_arguments():
              Many pedestrians walk about.'],
         help="prompts",
     )
-    parser.add_argument("--test_acc", action="store_true", help="Run or not.")
     return parser.parse_args()
 
 def get_dtype(args):
