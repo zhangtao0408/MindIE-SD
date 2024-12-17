@@ -1328,7 +1328,7 @@ class RotaryCosSinEmbed:
             return freqs_cis
 
 
-    def get_2d_rotary_pos_embed(self, grid_h: int, grid_w: int, base_size: int) -> torch.Tensor:
+    def get_2d_rotary_pos_embed(self, grid_h: int, grid_w: int, base_size: int):
         """
         RoPE for image tokens with 2d structure.
 
