@@ -557,7 +557,7 @@ class HunyuanDiTRoPE(nn.Module):
             raise ParametersInvalid(f"Input embed_dim must be divisible by 4 and greater than 2, but got {embed_dim}.")
         self.embed_dim = embed_dim
         self.use_real = use_real
-    
+
     def _get_fill_resize_and_crop(self, grid_size, base_size):
         h, w = grid_size
         r = h / w           # target resolution
@@ -781,7 +781,7 @@ class TestEmbedding(unittest.TestCase):
                     embedding_test = embedding_test.reshape(1, -1).to(torch.float32)
                     embedding = embedding.reshape(1, -1).to(torch.float32)
                     self.assertGreater(torch.cosine_similarity(embedding, embedding_test)[0], 0.999)
-    
+
     @torch.no_grad()
     def test_patch_embed_sd3(self):
         devices = ["npu", "cpu"]
@@ -821,16 +821,16 @@ class TestEmbedding(unittest.TestCase):
                     seqlen = grid_height * grid_width
                     shape = (batch, num_heads, seqlen, dim)
                     hidden_states = torch.randn(shape, dtype=dtype).to(device)
-                    rope_test = HunyuanDiTRoPE(embed_dim=shape[-1])
+                    rope_test = HunyuanDiTRoPE(embed_dim=dim)
                     rotary_pos_emb_test = rope_test.get_2d_rotary_pos_embed(grid_height, grid_width, base_size)
                     rotary_pos_emb_test = (rotary_pos_emb_test[0].to(dtype).to(device),
                                            rotary_pos_emb_test[1].to(dtype).to(device))
-                    
-                    rope = RotaryPositionEmbedding(embed_dim=shape[-1])
+
+                    rope = RotaryPositionEmbedding(embed_dim=dim)
                     rotary_pos_emb = rope.get_2d_rotary_pos_embed(grid_height, grid_width, base_size)
                     rotary_pos_emb = (rotary_pos_emb[0].to(dtype).to(device),
                                       rotary_pos_emb[1].to(dtype).to(device))
-                    
+
                     embedding_test = rope_test(hidden_states, rotary_pos_emb_test)
                     embedding = rope(hidden_states, rotary_pos_emb)
                     self.assertEqual(embedding.shape, embedding_test.shape)
@@ -838,7 +838,7 @@ class TestEmbedding(unittest.TestCase):
                     embedding_test = embedding_test.reshape(1, -1).to(torch.float32)
                     embedding = embedding.reshape(1, -1).to(torch.float32)
                     self.assertGreater(torch.cosine_similarity(embedding, embedding_test)[0], 0.999)
-                    
+
 
 if __name__ == '__main__':
     unittest.main()
