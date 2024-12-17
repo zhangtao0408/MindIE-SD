@@ -19,34 +19,34 @@ import torch
 
 class SkipStrategy:
 
-    def __init__(self, if_skip=True, skip_thr=0.015, max_skip_steps=4):
-        self.if_skip = if_skip
+    def __init__(self, if_skip=False, skip_thr=0.015, max_skip_steps=4, decay_ratio=0.99, device=None):
         # recommand 0.01(skip around 35 steps) ~ 0.015(skip around 50 steps)
         self.skip_thr = skip_thr   
         # recommand 3 ~ 4
         self.max_skip_steps = max_skip_steps    
+        # recommand 0.95 ~ 0.99
+        self.decay_ratio = decay_ratio
         
-        self.skip_mask = []
-        self.skip_latents_diff = []
-        self.skip_noise_pred = None
-        self.skip_prev_latents = None
-        self.skip_vote = None
-        self.devece = "npu"
+        self.set_status(if_skip=if_skip, device=device)
 
-    def reset(self, device="npu"):
+    def set_status(self, if_skip=False, device="npu"):
+        self.if_skip = if_skip
         self.skip_mask = []
         self.skip_latents_diff = []
         self.skip_noise_pred = None
         self.skip_prev_latents = None
-        self.devece = device
-        self.skip_vote = torch.tensor([False], dtype=torch.bool, device=self.devece)
+        self.device = device
+        if device is None:
+            self.skip_vote = None
+        else:
+            self.skip_vote = torch.tensor([False], dtype=torch.bool, device=device)
 
     def estimate(self):
         cur_diff = self.skip_latents_diff[-1]
         prev_diff = self.skip_latents_diff[-2]
         prev_prev_diff = self.skip_latents_diff[-3]
 
-        self.skip_thr = self.skip_thr * 0.99
+        self.skip_thr = self.skip_thr * self.decay_ratio
 
         if len(self.skip_mask) >= self.max_skip_steps and \
             all(self.skip_mask[-self.max_skip_steps:]):
@@ -54,7 +54,6 @@ class SkipStrategy:
 
         if abs((cur_diff + prev_prev_diff) / 2 - prev_diff) <= prev_diff * self.skip_thr:
             return True
-        
         return False
 
     def update_strategy(self, latents, seqence_parallel=False, sp_group=None):
@@ -68,9 +67,9 @@ class SkipStrategy:
             self.skip_prev_latents = latents
 
             mask_value = self.skip_mask[-1]
-            mask_value = torch.tensor([mask_value], dtype=torch.bool, device=self.devece)
+            mask_value = torch.tensor([mask_value], dtype=torch.bool, device=self.device)
             if seqence_parallel:
-                skip_vote = torch.zeros(torch.distributed.get_world_size(sp_group), dtype=torch.bool, device=self.devece)
+                skip_vote = torch.zeros(torch.distributed.get_world_size(sp_group), dtype=torch.bool, device=self.device)
                 torch.distributed.all_gather_into_tensor(skip_vote, mask_value, group=sp_group)
             else:
                 skip_vote = mask_value
