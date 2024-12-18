@@ -24,8 +24,9 @@ from typing import Literal, Union, Optional, Tuple
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from torch import nn, einsum, broadcast_tensors, Tensor
+from torch import einsum, broadcast_tensors, Tensor
 from einops import rearrange
+import numpy as np
 import torch_npu
 
 from .mlp import Mlp
@@ -37,6 +38,50 @@ from .activation import get_activation_fn
 LANG_FREQS = 'lang'
 PIXEL_FREQS = 'pixel'
 CONSTANT_FREQS = 'constant'
+
+
+def get_rotary_emb(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor, rope_type: str = "adjacent"):
+    """
+    Apply rotary embeddings to input tensors using the given frequency tensor.
+
+    Args:
+        x (torch.Tensor): Query or key tensor to apply rotary embeddings. BSND or BNSD.
+        cos (torch.Tensor): Precomputed cos frequency tensor for complex exponentials.
+        sin (torch.Tensor): Precomputed sin frequency tensor for complex exponentials.
+        rope_type (str):
+            if "adjacent": rotate q to [-q_1, q_0, -q_3, q_2, ... , -q_d-1, q_d-2].
+                           Could to be used for HunyuanDiT, OpenSora, Flux, CogVideox.
+            if "symmetric": rotate q to [-q_d/2, -q_d/2+1, ... , -q_d-1, q_0, q_1, ... , q_d/2-1].
+                            Could to be used for OpenSoraPlan, Stable Audio.
+            if "symmetric_fuse": is equivalent to "symmetric" but has better performance in torch_npu.
+
+    Returns:
+        (torch.Tensor): modified query or key tensor with rotary embeddings.
+    """
+    if not isinstance(x, torch.Tensor):
+        raise ParametersInvalid(f"The type of input x must be torch.Tensor, but got {type(x)}.")
+    if not isinstance(cos, torch.Tensor):
+        raise ParametersInvalid(f"The type of input cos must be torch.Tensor, but got {type(cos)}.")
+    if not isinstance(sin, torch.Tensor):
+        raise ParametersInvalid(f"The type of input sin must be torch.Tensor, but got {type(sin)}.")
+    if not isinstance(rope_type, str):
+        raise ParametersInvalid(f"The type of input rope_type must be strings, but got {type(rope_type)}.")
+
+    match rope_type:
+        case "adjacent":
+            # Used for HunyuanDiT, OpenSora, Flux, CogVideox
+            x_real, x_imag = x.reshape(*x.shape[:-1], -1, 2).unbind(-1)  # [B, S, H, D//2]
+            x_rotated = torch.stack([-x_imag, x_real], dim=-1).flatten(3)
+            return (x * cos + x_rotated * sin)
+        case "symmetric":
+            # Used for OpenSoraPlan, Stable Audio
+            x_real, x_imag = x.reshape(*x.shape[:-1], 2, -1).unbind(-2)  # [B, S, H, D//2]
+            x_rotated = torch.cat([-x_imag, x_real], dim=-1)
+            return (x * cos + x_rotated * sin)
+        case "symmetric_fuse":
+            return torch_npu.npu_rotary_mul(x, cos, sin)
+        case _:
+            raise ParametersInvalid(f"Unsupported rope_type: {rope_type}.")
 
 
 def get_embedding_helper(embedding_type: str, embdding_dim: int):
@@ -1119,7 +1164,8 @@ class RoPE3D(torch.nn.Module):
         cos = torch.nn.functional.embedding(pos1d, cos)[:, :, None, :]
         sin = torch.nn.functional.embedding(pos1d, sin)[:, :, None, :]
         # equal to  (tokens * cos) + (rotate_half(tokens) * sin)
-        return rotary_mul(tokens, cos, sin)
+        output = get_rotary_emb(tokens, cos, sin, rope_type="symmetric_fuse")
+        return output
         
     def forward(self, tokens, positions):
         """
@@ -1165,7 +1211,253 @@ class PositionGetter3D():
         pos = self.cache_positions[b, t, h, w]
 
         return pos
-    
 
-def rotary_mul(tokens, cos, sin):
-    return torch_npu.npu_rotary_mul(tokens, cos, sin)
+
+class RotaryCosSinEmbed:
+    """
+    RotaryCosSinEmbed get cos_sin tables of rope.
+    """
+    def __init__(
+        self,
+        embed_dim: int,
+        use_real: bool = True,
+        repeat_interleave_real: bool = True,
+        theta: float = 10000.0,
+        linear_factor: float = 1.0,
+        ntk_factor: float = 1.0,
+        freqs_dtype = torch.float32,
+    ):
+        """
+        Args:
+        embed_dim (int): The embedding dimension size.
+        use_real (bool): If `True`, return real part and imaginary part separately. Otherwise, return complex numbers.
+        repeat_interleave_real (bool):
+            If `True` and `use_real`, real part and imaginary part are each interleaved with themselves to reach `dim`.
+            Otherwise, they are concateanted with themselves.
+        theta (float): Scaling factor for frequency computation. Defaults to 10000.0.
+        linear_factor (float): Scaling factor for the context extrapolation. Defaults to 1.0. Use for `lumina`.
+        ntk_factor (float): Scaling factor for the NTK-Aware RoPE. Defaults to 1.0. Use for `lumina`.
+        freqs_dtype: Defaults to torch.float32. Only be torch.float64 for Flux.
+        """
+        super().__init__()
+
+        self.embed_dim = embed_dim
+        self.use_real = use_real
+        self.repeat_interleave_real = repeat_interleave_real
+        self.theta = theta
+        self.linear_factor = linear_factor    # Use for lumina.
+        self.ntk_factor = ntk_factor          # Use for lumina.
+        self.freqs_dtype = freqs_dtype        # Flux: torch.float64
+
+
+    def get_resize_crop_region_for_grid(self, src_h: int, src_w: int, base_size: int):
+        """
+        Get resize and crop region for grid.
+
+        Args:
+            src_h (int): The grid height of the positional embedding.
+            src_w (int): The grid width of the positional embedding.
+            base_size (int): The target size of resizing and cropping region for grid.
+
+        Returns:
+            Tuple[int]: The top-left and bottom-right coordinates of the crop.
+        """
+        if not isinstance(src_h, int):
+            raise ParametersInvalid(f"The type of input src_h must be int, but got {type(src_h)}.")
+        if not isinstance(src_w, int):
+            raise ParametersInvalid(f"The type of input src_w must be int, but got {type(src_w)}.")
+        if not isinstance(base_size, int):
+            raise ParametersInvalid(f"The type of input base_size must be int, but got {type(base_size)}.")
+        if src_h <= 0:
+            raise ParametersInvalid(f"Input src_h must be greater than 0, but got {src_h}.")
+        if src_w <= 0:
+            raise ParametersInvalid(f"Input src_w must be greater than 0, but got {src_w}.")
+        if base_size <= 0:
+            raise ParametersInvalid(f"Input base_size must be greater than 0, but got {base_size}.")
+
+        ratio = src_h / src_w
+        # resize
+        if ratio > 1:
+            resize_height = base_size
+            resize_width = int(round(base_size / src_h * src_w))
+        else:
+            resize_width = base_size
+            resize_height = int(round(base_size / src_w * src_h))
+        crop_top = int(round((base_size - resize_height) / 2.0))
+        crop_left = int(round((base_size - resize_width) / 2.0))
+        return (crop_top, crop_left), (crop_top + resize_height, crop_left + resize_width)
+
+
+    def get_1d_rotary_pos_embed(self, pos: Union[np.ndarray, int]) -> torch.Tensor:
+        """
+        Precompute the frequency tensor for complex exponentials (cis) with given dimensions.
+
+        Args:
+            pos (np.ndarray or int): Position indices for the frequency tensor. [S] or scalar.
+
+        Returns:
+            torch.Tensor: Precomputed frequency tensor with complex exponentials. [S, D/2].
+        """
+        if isinstance(pos, int):
+            pos = torch.arange(pos)
+        elif isinstance(pos, np.ndarray):
+            pos = torch.from_numpy(pos)  # type: ignore  # [S]
+        else:
+            raise ParametersInvalid(f"The type of input pos must be np.ndarray or int, but got {type(pos)}.")
+
+        half_of_dim = self.embed_dim // 2
+
+        theta = self.theta * self.ntk_factor
+        freqs = torch.arange(start=0, end=half_of_dim, step=2, dtype=self.freqs_dtype, device=pos.device)  # [D/4]
+        freqs = (1.0 / (theta ** (freqs[: (half_of_dim // 2)] / half_of_dim)) / self.linear_factor)  # [D/4]
+        freqs = torch.outer(pos, freqs)  # [S, D/4]
+
+        if self.use_real and self.repeat_interleave_real:
+            # HunyuanDiT, Flux, CogVideox
+            freqs_cos = freqs.cos().repeat_interleave(2, dim=1)  # [S, D/2]
+            freqs_sin = freqs.sin().repeat_interleave(2, dim=1)  # [S, D/2]
+            return freqs_cos, freqs_sin
+        elif self.use_real:
+            # Stable Audio, Allegro
+            freqs_cos = torch.cat([freqs.cos(), freqs.cos()], dim=-1)  # [S, D/2]
+            freqs_sin = torch.cat([freqs.sin(), freqs.sin()], dim=-1)  # [S, D/2]
+            return freqs_cos, freqs_sin
+        else:
+            # lumina
+            freqs_cis = torch.polar(torch.ones_like(freqs), freqs)  # complex64     # [S, D/4]
+            return freqs_cis
+
+
+    def get_2d_rotary_pos_embed(self, grid_h: int, grid_w: int, base_size: int):
+        """
+        RoPE for image tokens with 2d structure.
+
+        Args:
+            grid_h (int): The grid height of the positional embedding.
+            grid_w (int): The grid width of the positional embedding.
+            base_size (int): The target size of resizing and cropping region for grid.
+
+        Returns:
+            torch.Tensor: positional embedding with shape (grid_size * grid_size, embed_dim/2).
+        """
+        if not isinstance(grid_h, int):
+            raise ParametersInvalid(f"The type of input grid_h must be int, but got {type(grid_h)}.")
+        if not isinstance(grid_w, int):
+            raise ParametersInvalid(f"The type of input grid_w must be int, but got {type(grid_w)}.")
+        if not isinstance(base_size, int):
+            raise ParametersInvalid(f"The type of input base_size must be int, but got {type(base_size)}.")
+        if grid_h <= 0:
+            raise ParametersInvalid(f"Input grid_h must be greater than 0, but got {grid_h}.")
+        if grid_w <= 0:
+            raise ParametersInvalid(f"Input grid_w must be greater than 0, but got {grid_w}.")
+        if base_size <= 0:
+            raise ParametersInvalid(f"Input base_size must be greater than 0, but got {base_size}.")
+
+        start, stop = self.get_resize_crop_region_for_grid(grid_h, grid_w, base_size)
+        grid_h = np.linspace(start[0], stop[0], grid_h, endpoint=False, dtype=np.float32)
+        grid_w = np.linspace(start[1], stop[1], grid_w, endpoint=False, dtype=np.float32)
+        grid = np.meshgrid(grid_w, grid_h)  # here w goes first
+        grid = np.stack(grid, axis=0)  # [2, W, H]
+
+        grid = grid.reshape([2, 1, *grid.shape[1:]])
+        # use half of dimensions to encode grid_h and grid_w
+        emb_h = self.get_1d_rotary_pos_embed(grid[0].reshape(-1))  # (H*W, D/2) if use_real else (H*W, D/4)
+        emb_w = self.get_1d_rotary_pos_embed(grid[1].reshape(-1))  # (H*W, D/2) if use_real else (H*W, D/4)
+
+        if self.use_real:
+            cos = torch.cat([emb_h[0], emb_w[0]], dim=1)  # (H*W, D)
+            sin = torch.cat([emb_h[1], emb_w[1]], dim=1)  # (H*W, D)
+            pos_embed = (cos, sin)
+        else:
+            pos_embed = torch.cat([emb_h, emb_w], dim=1)  # (H*W, D/2)
+
+        return pos_embed
+
+
+class RotaryPositionEmbedding(RotaryCosSinEmbed, nn.Module):
+    """
+    RotaryPositionEmbedding apply rotary embeddings to input tensors using the given frequency tensor.
+    """
+    def __init__(
+        self,
+        embed_dim: int,
+        grid_h: int = 64,
+        grid_w: int = 64,
+        base_size: int = 32,
+        rope_type: str = "adjacent",
+        use_real: bool = True,
+        repeat_interleave_real: bool = True,
+        theta: float = 10000.0,
+        linear_factor: float = 1.0,
+        ntk_factor: float = 1.0,
+    ):
+        """
+        Args:
+        embed_dim (int): The embedding dimension size.
+        grid_h (int): The grid height of the positional embedding.
+        grid_w (int): The grid width of the positional embedding.
+        base_size (int): The target size of resizing and cropping region for grid.
+        rope_type (str):
+            if "adjacent": rotate q to [-q_1, q_0, -q_3, q_2, ... , -q_d-1, q_d-2].
+                             Could to be used for HunyuanDiT, Flux, CogVideox.
+            if "symmetric": rotate q to [-q_d/2, -q_d/2+1, ... , -q_d-1, q_0, q_1, ... , q_d/2-1].
+                              Could to be used for Stable Audio.
+            if "symmetric-npu": is equivalent to "symmetric" but has better performance in torch_npu.
+        use_real (bool): If `True`, return real part and imaginary part separately. Otherwise, return complex numbers.
+        repeat_interleave_real (bool):
+            If `True` and `use_real`, real part and imaginary part are each interleaved with themselves to reach `dim`.
+            Otherwise, they are concateanted with themselves.
+        theta (float): Scaling factor for frequency computation. Defaults to 10000.0.
+        linear_factor (float): Scaling factor for the context extrapolation. Defaults to 1.0. Use for `lumina`.
+        ntk_factor (float): Scaling factor for the NTK-Aware RoPE. Defaults to 1.0. Use for `lumina`.
+        """
+        # check inputs
+        if embed_dim % 4 != 0 or embed_dim <= 2:
+            raise ParametersInvalid(f"Input embed_dim must be divisible by 4 and greater than 2, but got {embed_dim}.")
+        if grid_h <= 0 or grid_w <= 0:
+            raise ParametersInvalid(f"Input grid_size must be greater than 0, but got ({grid_h}, {grid_w}).")
+        if base_size <= 0:
+            raise ParametersInvalid(f"Input base_size must be greater than 0, but got {base_size}.")
+        if theta <= 0.:
+            raise ParametersInvalid(f"Input theta must be greater than 0, but got {theta}.")
+        if linear_factor <= 0.:
+            raise ParametersInvalid(f"Input linear_factor must be greater than 0, but got {linear_factor}.")
+        if ntk_factor <= 0.:
+            raise ParametersInvalid(f"Input ntk_factor must be greater than 0, but got {ntk_factor}.")
+
+        self.rope_type = rope_type
+        self.use_real = use_real
+        super().__init__(embed_dim, use_real, repeat_interleave_real, theta, linear_factor, ntk_factor)
+
+        self.freqs_cis_img = self.get_2d_rotary_pos_embed(grid_h, grid_w, base_size)
+
+
+    def forward(self, x: torch.Tensor, freqs_cis: Union[torch.Tensor, Tuple[torch.Tensor]] = None):
+        """
+        The input tensors are reshaped as complex numbers, and the frequency tensor is reshaped for broadcasting
+        compatibility. The resulting tensors contain rotary embeddings and are returned as real tensors.
+
+        Args:
+            x (`torch.Tensor`): Query or key tensor to apply rotary embeddings. [B, H, S, D].
+            freqs_cis (`Tuple[torch.Tensor]`): Precomputed frequency tensor for complex exponentials. ([S, D], [S, D],)
+
+        Returns:
+            Tuple[torch.Tensor, torch.Tensor]: Tuple of modified query tensor and key tensor with rotary embeddings.
+        """
+        freqs_cis = freqs_cis if freqs_cis is not None else self.freqs_cis_img
+
+        if self.use_real:
+            cos, sin = freqs_cis  # [S, D]
+            cos = cos[None, None].to(x.dtype)
+            sin = sin[None, None].to(x.dtype)
+            cos, sin = cos.to(x.device), sin.to(x.device)
+
+            x_out = get_rotary_emb(x, cos, sin, self.rope_type)
+            return x_out
+
+        else:
+            # used for lumina
+            x_rotated = torch.view_as_complex(x.reshape(*x.shape[:-1], -1, 2))
+            freqs_cis = freqs_cis.unsqueeze(2)
+            x_out = torch.view_as_real(x_rotated * freqs_cis).flatten(3)
+            return x_out.type_as(x)
