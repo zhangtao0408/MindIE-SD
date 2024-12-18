@@ -30,59 +30,20 @@ logger = logging.getLogger(__name__)
 
 def parse_arguments():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--device_id", type=int, default=0, help="NPU device id")
+    parser.add_argument("--device", type=str, default='npu', help="NPU")
+    parser.add_argument("--type", type=str, default='bf16', help="bf16 or fp16")
+    parser.add_argument("--num_frames", type=int, default=32, help="num_frames: 32 or 128")
+    parser.add_argument("--image_size", type=str, default="(720, 1280)", help="image_size: (720, 1280) or (512, 512)")
+    parser.add_argument("--fps", type=int, default=8, help="fps: 8")
+    parser.add_argument("--enable_sequence_parallelism", type=bool, default=False, help="enable_sequence_parallelism")
+    parser.add_argument("--set_patch_parallel", type=bool, default=False, help="set_patch_parallel")
+    parser.add_argument("--test_acc", action="store_true", help="Run or not.")
     parser.add_argument(
         "--path",
         type=str,
         default='/open-sora',
         help="The path of all model weights, suach as vae, transformer, text_encoder, tokenizer, scheduler",
-    )
-    parser.add_argument(
-        "--device_id",
-        type=int,
-        default=0,
-        help="NPU device id",
-    )
-    parser.add_argument(
-        "--device",
-        type=str,
-        default='npu',
-        help="NPU",
-    )
-    parser.add_argument(
-        "--type",
-        type=str,
-        default='bf16',
-        help="bf16 or fp16",
-    )
-    parser.add_argument(
-        "--num_frames",
-        type=int,
-        default=32,
-        help="num_frames: 32 or 128",
-    )
-    parser.add_argument(
-        "--image_size",
-        type=str,
-        default="(720, 1280)",
-        help="image_size: (720, 1280) or (512, 512)",
-    )
-    parser.add_argument(
-        "--fps",
-        type=int,
-        default=8,
-        help="fps: 8",
-    )
-    parser.add_argument(
-        "--enable_sequence_parallelism",
-        type=bool,
-        default=False,
-        help="enable_sequence_parallelism",
-    )
-    parser.add_argument(
-        "--set_patch_parallel",
-        type=bool,
-        default=False,
-        help="set_patch_parallel",
     )
     parser.add_argument(
         "--prompts",
@@ -95,18 +56,10 @@ def parse_arguments():
              Many pedestrians walk about.'],
         help="prompts",
     )
-    parser.add_argument(
-        "--test_acc",
-        action="store_true",
-        help="Run or not.",
-    )
     return parser.parse_args()
 
 
-def infer(args):
-    test_acc = args.test_acc
-    use_time = 0
-    torch.npu.set_device(args.device_id)
+def get_dtype(args):
     dtype = torch.bfloat16
     if args.type == 'bf16':
         dtype = torch.bfloat16
@@ -114,14 +67,11 @@ def infer(args):
         dtype = torch.float16
     else:
         logger.error("Not supported.")
+    return dtype
 
-    # === Initialize Distributed ===
-    if args.enable_sequence_parallelism or args.set_patch_parallel:
-        init_parallel_env(args.enable_sequence_parallelism or args.set_patch_parallel)
 
-    args.image_size = eval(args.image_size)
-
-    if not test_acc:
+def get_prompts(args, is_test_acc):
+    if not is_test_acc:
         prompts = args.prompts
     else:
         lines_list = []
@@ -130,6 +80,31 @@ def infer(args):
                 line = line.strip()
                 lines_list.append(line)
         prompts = lines_list
+    return prompts
+
+
+def get_video(index, pipe, prompts, is_test_acc):
+    if is_test_acc:
+        video = pipe(prompts=[prompts[index]], output_type="thwc")
+
+    else:
+        video = pipe(prompts=prompts)
+    return video
+
+
+def infer(args):
+    test_acc = args.test_acc
+    use_time = 0
+    torch.npu.set_device(args.device_id)
+    dtype = get_dtype(args)
+
+    # === Initialize Distributed ===
+    if args.enable_sequence_parallelism or args.set_patch_parallel:
+        init_parallel_env(args.enable_sequence_parallelism or args.set_patch_parallel)
+
+    args.image_size = eval(args.image_size)
+
+    prompts = get_prompts(args, test_acc)
 
     if not test_acc:
         loops = 5
@@ -145,19 +120,11 @@ def infer(args):
     for i in range(loops):
 
         start_time = time.time()
-        if test_acc:
-            video = pipe(prompts=[prompts[i]], output_type="thwc")
-
-        else:
-            video = pipe(prompts=prompts)
-
+        video = get_video(i, pipe, prompts, test_acc)
         torch.npu.empty_cache()
 
         if test_acc:
-            if i < 10:
-                save_file_name = "sample_0{}.mp4".format(i)
-            else:
-                save_file_name = "sample_{}.mp4".format(i)
+            save_file_name = "sample_{:0>2d}.mp4".format(i)
             save_path = os.path.join(os.getcwd(), save_file_name)
 
             write_video(save_path, video, fps=8, video_codec="h264")
