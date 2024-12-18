@@ -31,17 +31,17 @@ class SkipStrategy:
 
     def set_status(self, if_skip=False, device="npu"):
         self.if_skip = if_skip
-        self.skip_mask = []
+        self.skip_mask = [False]
         self.skip_latents_diff = []
         self.skip_noise_pred = None
-        self.skip_prev_latents = None
+        self.skip_prev_latents = 0
         self.device = device
         if device is None:
             self.skip_vote = None
         else:
             self.skip_vote = torch.tensor([False], dtype=torch.bool, device=device)
 
-    def estimate(self):
+    def _estimate(self):
         cur_diff = self.skip_latents_diff[-1]
         prev_diff = self.skip_latents_diff[-2]
         prev_prev_diff = self.skip_latents_diff[-3]
@@ -62,7 +62,7 @@ class SkipStrategy:
             diff = latents - self.skip_prev_latents
             self.skip_latents_diff.append(diff.abs().mean())
             if len(self.skip_latents_diff) >= 3:
-                self.skip_mask.append(self.estimate())
+                self.skip_mask.append(self._estimate())
 
             self.skip_prev_latents = latents
 
