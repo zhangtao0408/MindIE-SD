@@ -697,6 +697,6 @@ class HunyuanAttnProcessor:
         )[0]
 
         # transform the hidden_states layout from BNSD to BSH
-        hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.head_dim)
+        hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.pad_dim)
         hidden_states = attn.out_proj(hidden_states)
         return hidden_states
