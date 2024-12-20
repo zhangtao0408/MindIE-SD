@@ -495,7 +495,7 @@ class JointAttnProcessor:
         hidden_states = npu_flash_attn_func(
             query, key, value, attn_mask=attention_mask, scale=attn.scale_value)
         # transform the hidden_states layout from BNSD to BSH
-        hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.head_dim)
+        hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.pad_dim)
         
         hidden_states, encoder_hidden_states = hidden_states.split([seqlen, encoder_seqlen], dim=1)
         hidden_states = attn.out_proj(hidden_states)
