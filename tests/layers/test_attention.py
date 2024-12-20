@@ -26,8 +26,11 @@ from rotary_embedding_torch import RotaryEmbedding as rope
 sys.path.append('./open_sora')
 from opensora.models.layers.blocks import Attention, MultiHeadCrossAttention
 
+sys.path.append('./hunyuandit')
+from hydit.modules.attn_layers import CrossAttention
+
 sys.path.append('../')
-from mindiesd.layers.attention import ReconstitutionAttention, JointAttnProcessor
+from mindiesd.layers.attention import ReconstitutionAttention, JointAttnProcessor, HunyuanAttnProcessor
 
 
 logger = logging.getLogger()
@@ -301,6 +304,64 @@ class TestAttentionLayer(unittest.TestCase):
         self.assertGreaterEqual(torch.cosine_similarity(attn_encoder_hidden_states.reshape(1, -1).to(torch.float32),
             expect_encoder_hidden_states.reshape(1, -1).to(torch.float32)), 0.999)
         
+    def test_hunyuan_attention(self):
+        """
+        使用HunyuanDiT中的CrossAttention计算结果作为精度基线,要求输出结果满足余弦相似度大于0.99
+        """
+        hydit_cross_attn = CrossAttention(
+            qdim=1408,
+            kdim=1024,
+            num_heads=16,
+            qkv_bias=True,
+            qk_norm=True,
+            device="npu",
+            dtype=torch.float16,
+        )
+
+        # 使用ReconstitutionAttention构造 CrossAttention
+        attn = ReconstitutionAttention(
+            attention_dim=1408,
+            cross_attention_dim=1024,
+            num_heads=16,
+            head_dim=88,
+            qkv_bias=True,
+            out_proj_bias=True,
+            attention_norm='layer_norm',
+            position_embedding='rope',
+            eps=1e-6,
+            processor=HunyuanAttnProcessor(),
+        )
+        # 加载HunyuanDiT基线Attention使用的权重
+        prefix_dict = {
+            "q_proj": "q_proj",
+            "kv_proj": "kv_proj",
+            "q_norm": "norm_q",
+            "k_norm": "norm_k",
+            "out_proj": "out_proj",
+        }
+        device = "npu"
+        attn.load_state_dict(prefix_weights(prefix_dict, hydit_cross_attn.state_dict()))
+        attn.to(torch.float16).to(device)
+        hydit_cross_attn.to(torch.float16).to(device)
+
+        # 随机数据测试Attention和基线的输出
+        hidden_states = torch.randn([2, 4096, 1408], dtype=torch.float16).to(device)
+        encoder_hidden_states = torch.randn([2, 333, 1024], dtype=torch.float16).to(device)
+        freqs_cis_img = (torch.randn([4096, 88], dtype=torch.float16).to(device), \
+                         torch.randn([4096, 88], dtype=torch.float16).to(device))
+        
+        # npu推理
+        reconstitution_result = attn(hidden_states, encoder_hidden_states, rotary_emb=freqs_cis_img)
+        # 基线推理
+        attn_result = hydit_cross_attn(
+            hidden_states, encoder_hidden_states, freqs_cis_img=freqs_cis_img)[0]
+        
+        self.stream.synchronize()
+        # 比较余弦相似度 > 0.99
+        cosine_sim = torch.cosine_similarity(
+            reconstitution_result.to(torch.float32).reshape(1, -1), attn_result.reshape(1, -1))[0]
+        self.assertGreaterEqual(cosine_sim, 0.99)
+
 
 if __name__ == '__main__':
     torch.manual_seed(1234) # 1234: rand seed

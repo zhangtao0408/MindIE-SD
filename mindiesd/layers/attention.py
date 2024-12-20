@@ -269,7 +269,8 @@ class ReconstitutionAttention(nn.Module):
             self.add_qkv_proj = nn.Linear(add_proj_dim, 3 * hidden_size, bias=add_proj_bias) # 3: qkv
 
         # OutLinear
-        self.out_proj = nn.Linear(hidden_size, attention_dim, bias=out_proj_bias)
+        self.out_dim = out_dim if out_dim is not None else attention_dim
+        self.out_proj = nn.Linear(hidden_size, self.out_dim, bias=out_proj_bias)
         
         # Additional out linear for Multi-Modal Diffusion Transformer
         if add_proj_dim is not None:

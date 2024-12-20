@@ -28,7 +28,7 @@ def load_tests_from_files(folder_path):
         if foldername == "UT":
             continue
         for filename in filenames:
-            if 'open_sora' in foldername:
+            if 'open_sora' in foldername or 'hunyuandit' in foldername:
                 continue
             if re.match(r"^test_", filename) and re.search(r"py$", filename):
                 file_path = os.path.join(folder_path, foldername, filename)
