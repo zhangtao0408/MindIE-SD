@@ -54,7 +54,7 @@ def shift_attn_weights(prefix_dict: Dict, org_attn, res_attn):
                 if "qkv_proj.weight" in name:
                     param.data = torch.nn.Parameter(
                         torch.nn.functional.pad(param_raw.data.reshape(3, num_heads, head_dim, attention_dim), \
-                        (0, 0, 0, pad)).reshape(3, num_heads * new_head_dim, attention_dim)) \
+                        (0, 0, 0, pad)).reshape(3 * num_heads * new_head_dim, attention_dim)) \
                         .transpose(0, 1).contiguous()
                 
                 elif "qkv_proj.bias" in name:
@@ -147,20 +147,20 @@ def get_attention_weights_from_diffusers(state_dict):
     prefix_linear(weights, 'to_add_out', 'add_out_proj')
 
     weights["qkv_proj.weight"] = torch.nn.Parameters(
-        torch.nn.functional.pad(weights["qkv_proj.weight"].data.reshape(3, 16, 72, 1152), (0, 0, 0, 8)) \
+        torch.nn.functional.pad(weights["qkv_proj.weight"].reshape(3, 16, 72, 1152), (0, 0, 0, 8)) \
         .reshape(3840, 1152)).transpose(0, 1).contiguous()
     weights["qkv_proj.bias"] = torch.nn.Parameters(
-        torch.nn.functional.pad(weights["qkv_proj.bias"].data.reshape(3, 16, 72), (0, 8)).reshape(3840))
+        torch.nn.functional.pad(weights["qkv_proj.bias"].reshape(3, 16, 72), (0, 8)).reshape(3840))
     weights["out_proj.weight"] = torch.nn.Parameters(
-        torch.nn.functional.pad(weights["out_proj.weight"].data.reshape(1152, 16, 72), (0, 8)).reshape(1152, 1280))
+        torch.nn.functional.pad(weights["out_proj.weight"].reshape(1152, 16, 72), (0, 8)).reshape(1152, 1280))
     
     weights["add_qkv_proj.weight"] = torch.nn.Parameters(
-        torch.nn.functional.pad(weights["add_qkv_proj.weight"].data.reshape(3, 16, 72, 1152), (0, 0, 0, 8)) \
+        torch.nn.functional.pad(weights["add_qkv_proj.weight"].reshape(3, 16, 72, 1152), (0, 0, 0, 8)) \
         .reshape(3840, 1152)).transpose(0, 1).contiguous()
     weights["add_qkv_proj.bias"] = torch.nn.Parameters(
-        torch.nn.functional.pad(weights["add_qkv_proj.bias"].data.reshape(3, 16, 72), (0, 8)).reshape(3840))
+        torch.nn.functional.pad(weights["add_qkv_proj.bias"].reshape(3, 16, 72), (0, 8)).reshape(3840))
     weights["add_out_proj.weight"] = torch.nn.Parameters(
-        torch.nn.functional.pad(weights["add_out_proj.weight"].data.reshape(1152, 16, 72), (0, 8)).reshape(1152, 1280))
+        torch.nn.functional.pad(weights["add_out_proj.weight"].reshape(1152, 16, 72), (0, 8)).reshape(1152, 1280))
     
     return weights
     
