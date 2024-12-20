@@ -645,3 +645,61 @@ class OpenSoraPlanAttnProcessor:
         """
         x = repeat(x, 's b d -> s (k b) d', k=self.sparse_n)
         return x
+
+
+class HunyuanAttnProcessor:
+    """
+    The Hunyuan attention processor.
+    """
+    def __call__(
+        self,
+        attn: ReconstitutionAttention,
+        hidden_states: torch.Tensor,
+        encoder_hidden_states: Optional[torch.Tensor] = None,
+        attention_mask: Optional[torch.Tensor] = None,
+        rotary_emb: Optional[torch.Tensor] = None,
+        **kwargs,
+    ) -> torch.Tensor:
+
+        if hidden_states is None:
+            raise ParametersInvalid("Input hidden_states should not be none.")
+
+        # only support BNC now.
+        if hidden_states.ndim != 3: # 3: BNC
+            raise ParametersInvalid(f"The dimensions of hidden_states should be 3, but got {hidden_states.ndim}")
+
+        batch_size = hidden_states.shape[0]
+        
+        if attn.is_cross_attention:
+            query = attn.q_proj(hidden_states)
+            query = query.reshape(batch_size, -1, attn.num_heads, attn.head_dim).transpose(1, 2)
+            kv = attn.kv_proj(encoder_hidden_states)
+            kv = kv.reshape(batch_size, -1, 2, attn.num_heads, attn.head_dim)
+            key, value = kv.permute(2, 0, 3, 1, 4).unbind(0)
+
+        else:
+            qkv = attn.qkv_proj(hidden_states)
+            qkv = qkv.reshape(batch_size, -1, 3, attn.num_heads, attn.head_dim)
+            query, key, value = qkv.permute(2, 0, 3, 1, 4).unbind(0)
+        
+        # norm q and k
+        query = attn.norm_q(query)
+        key = attn.norm_k(key)
+
+        # position embedding q and k
+        query = attn.position_embedding(query, rotary_emb)
+        if not attn.is_cross_attention:
+            key = attn.position_embedding(key, rotary_emb)
+
+        # need replaced by dispatch flash_attention function
+        hidden_states = torch_npu.npu_fusion_attention(
+            query, key, value,
+            head_num=attn.num_heads,
+            input_layout="BNSD",
+            scale=attn.scale_value,
+        )[0]
+
+        # transform the hidden_states layout from BNSD to BSH
+        hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.head_dim)
+        hidden_states = attn.out_proj(hidden_states)
+        return hidden_states
