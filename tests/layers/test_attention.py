@@ -37,21 +37,63 @@ logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
 
-def prefix_weights(prefix_dict: Dict, weights):
+def shift_attn_weights(prefix_dict: Dict, org_attn, res_attn):
     """
-    通过prefix_dict来修正attention权重中满足字段的部分,返回修正后的权重dict
-    用来修正open-sora中attention部分的权重
+    prefix_dict: org_attn与res_attn的权重映射
     """
-    prefix_weight = {}
-    for key in prefix_dict.keys():
-        weight_key = key + '.weight'
-        if weight_key in weights:
-            prefix_weight[prefix_dict[key] + '.weight'] = weights[weight_key]
+    attention_dim = res_attn.qkv_proj.attention_dim
+    cross_attention_dim = res_attn.qkv_proj.cross_attention_dim
+    num_heads = res_attn.num_heads
+    head_dim = res_attn.head_dim
+    new_head_dim = res_attn.pad_dim
+    pad = new_head_dim - head_dim
 
-        bias_key = key + '.bias'
-        if bias_key in weights:
-            prefix_weight[prefix_dict[key] + '.bias'] = weights[bias_key]
-    return prefix_weight
+    for name, param in res_attn.named_parameters():
+        for name_raw, param_raw in org_attn.named_parameters():
+            if name_raw in prefix_dict and name in prefix_dict[name_raw]:
+                if "qkv_proj.weight" in name:
+                    param.data = torch.nn.Parameter(
+                        torch.nn.functional.pad(param_raw.data.reshape(3, num_heads, head_dim, attention_dim), \
+                        (0, 0, 0, pad)).reshape(3, num_heads * new_head_dim, attention_dim)) \
+                        .transpose(0, 1).contiguous()
+                
+                elif "qkv_proj.bias" in name:
+                    param.data = torch.nn.Parameter(
+                        torch.nn.functional.pad(param_raw.data.reshape(3, num_heads, head_dim), \
+                        (0, pad)).reshape(3 * num_heads * new_head_dim))
+
+                elif "qkv_proj.q_weight" in name:
+                    param.data = torch.nn.Parameter(
+                        torch.nn.functional.pad(param_raw.data.reshape(num_heads, head_dim, attention_dim), \
+                        (0, 0, 0, pad)).reshape(num_heads * new_head_dim, attention_dim)) \
+                        .transpose(0, 1).contiguous()
+                
+                elif "qkv_proj.q_bias" in name:
+                    param.data = torch.nn.Parameter(
+                        torch.nn.functional.pad(param_raw.data.reshape(num_heads, head_dim), \
+                        (0, pad)).reshape(num_heads * new_head_dim))
+
+                elif "qkv_proj.kv_weight" in name:
+                    param.data = torch.nn.Parameter(
+                        torch.nn.functional.pad(param_raw.data.reshape(2, num_heads, head_dim, cross_attention_dim), \
+                        (0, 0, 0, pad, 0, 0)).reshape(2 * num_heads * new_head_dim, cross_attention_dim)) \
+                        .transpose(0, 1).contiguous()
+                
+                elif "qkv_proj.kv_bias" in name:
+                    param.data = torch.nn.Parameter(
+                        torch.nn.functional.pad(param_raw.data.reshape(2, num_heads, head_dim), \
+                        (0, pad)).reshape(2 * num_heads * new_head_dim))
+
+                elif "out_proj.weight" in name:
+                    param.data = torch.nn.Parameter(
+                        torch.nn.functional.pad(param_raw.data.reshape(attention_dim, num_heads, head_dim), \
+                        (0, pad)).reshape(attention_dim, num_heads * new_head_dim))
+
+                else:
+                    param.data = param_raw.data
+
+            else:
+                pass
 
 
 def cross_attention_forward(self, x, cond, mask=None):
@@ -103,6 +145,23 @@ def get_attention_weights_from_diffusers(state_dict):
     
     prefix_linear(weights, 'to_out.0', 'out_proj')
     prefix_linear(weights, 'to_add_out', 'add_out_proj')
+
+    weights["qkv_proj.weight"] = torch.nn.Parameters(
+        torch.nn.functional.pad(weights["qkv_proj.weight"].data.reshape(3, 16, 72, 1152), (0, 0, 0, 8)) \
+        .reshape(3840, 1152)).transpose(0, 1).contiguous()
+    weights["qkv_proj.bias"] = torch.nn.Parameters(
+        torch.nn.functional.pad(weights["qkv_proj.bias"].data.reshape(3, 16, 72), (0, 8)).reshape(3840))
+    weights["out_proj.weight"] = torch.nn.Parameters(
+        torch.nn.functional.pad(weights["out_proj.weight"].data.reshape(1152, 16, 72), (0, 8)).reshape(1152, 1280))
+    
+    weights["add_qkv_proj.weight"] = torch.nn.Parameters(
+        torch.nn.functional.pad(weights["add_qkv_proj.weight"].data.reshape(3, 16, 72, 1152), (0, 0, 0, 8)) \
+        .reshape(3840, 1152)).transpose(0, 1).contiguous()
+    weights["add_qkv_proj.bias"] = torch.nn.Parameters(
+        torch.nn.functional.pad(weights["add_qkv_proj.bias"].data.reshape(3, 16, 72), (0, 8)).reshape(3840))
+    weights["add_out_proj.weight"] = torch.nn.Parameters(
+        torch.nn.functional.pad(weights["add_out_proj.weight"].data.reshape(1152, 16, 72), (0, 8)).reshape(1152, 1280))
+    
     return weights
     
 
@@ -147,12 +206,14 @@ class TestAttentionLayer(unittest.TestCase):
         )
         # 加载Open-Sora基线Attention使用的权重
         prefix_dict = {
-            "qkv": "qkv_proj",
-            "q_norm": "norm_q",
-            "k_norm": "norm_k",
-            "proj": "out_proj",
+            "qkv.weight": "qkv_proj.weight",
+            "qkv.bias": "qkv_proj.bias",
+            "q_norm.weight": "norm_q.weight",
+            "k_norm.weight": "norm_k.weight",
+            "proj.weight": "out_proj.weight",
+            "proj.bias": "out_proj.bias",
         }
-        attn.load_state_dict(prefix_weights(prefix_dict, self.attn.state_dict()))
+        attn = shift_attn_weights(prefix_dict, self.attn, attn)
         
         attn.to(torch.float16).to(device)
         # 随机数据测试Attention和基线的输出
@@ -183,12 +244,15 @@ class TestAttentionLayer(unittest.TestCase):
         )
         # 加载Open-Sora基线Attention使用的权重
         prefix_dict = {
-            "q_linear": "q_proj",
-            "kv_linear": "kv_proj",
-            "proj": "out_proj",
+            "q_linear.weight": "qkv_proj.q_weight",
+            "q_linear.bias": "qkv_proj.q_bias",
+            "kv_linear.weight": "qkv_proj.kv_weight",
+            "kv_linear.bias": "qkv_proj.kv_bias",
+            "proj.weight": "out_proj.weight",
+            "proj.bias": "out_proj.bias",
         }
         device = "npu"
-        attn.load_state_dict(prefix_weights(prefix_dict, self.cross_attn.state_dict()))
+        attn = shift_attn_weights(prefix_dict, self.cross_attn, attn)
         attn.to(torch.float16).to(device)
         # 随机数据测试Attention和基线的输出
         hidden_states = torch.randn([1, 1024, 1152], dtype=torch.float16)
@@ -333,14 +397,19 @@ class TestAttentionLayer(unittest.TestCase):
         )
         # 加载HunyuanDiT基线Attention使用的权重
         prefix_dict = {
-            "q_proj": "q_proj",
-            "kv_proj": "kv_proj",
-            "q_norm": "norm_q",
-            "k_norm": "norm_k",
-            "out_proj": "out_proj",
+            "q_proj.weight": "qkv_proj.q_weight",
+            "q_proj.bias": "qkv_proj.q_bias",
+            "kv_proj.weight": "qkv_proj.kv_weight",
+            "kv_proj.bias": "qkv_proj.kv_bias",
+            "q_norm.weight": "norm_q.weight",
+            "q_norm.bias": "norm_q.bias",
+            "k_norm.weight": "norm_k.weight",
+            "k_norm.bias": "norm_k.bias",
+            "out_proj.weight": "out_proj.weight",
+            "out_proj.bias": "out_proj.bias",
         }
         device = "npu"
-        attn.load_state_dict(prefix_weights(prefix_dict, hydit_cross_attn.state_dict()))
+        attn = shift_attn_weights(prefix_dict, hydit_cross_attn, attn)
         attn.to(torch.float16).to(device)
         hydit_cross_attn.to(torch.float16).to(device)
 

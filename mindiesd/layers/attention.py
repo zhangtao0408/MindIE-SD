@@ -193,6 +193,7 @@ class ReconstitutionAttention(nn.Module):
         scale_attention: bool = True,
         eps: float = 1e-5,
         processor: Optional["AttnProcessor"] = None,
+        out_dim: int = None,
     ):
         r"""
         Attention layer init function.
@@ -479,12 +480,16 @@ class JointAttnProcessor:
         encoder_seqlen = encoder_hidden_states.shape[1]
 
         # joint attention linear
-        qkv = attn.qkv_proj(hidden_states) 
-        add_qkv = attn.add_qkv_proj(encoder_hidden_states)
-        qkv = torch.cat([qkv, add_qkv], dim=1)
-        qkv = qkv.reshape(batch_size, -1, 3, attn.num_heads, attn.head_dim) # 3: q,k,v
+        q, k, v = attn.qkv_proj(hidden_states) 
+        add_q, add_k, add_v = attn.add_qkv_proj(encoder_hidden_states)
 
-        query, key, value = qkv.permute(2, 0, 3, 1, 4).unbind(0) # B S 3 N D -> 3 B N S D -> 3 * B N S D
+        query = torch.cat([q, add_q], dim=1)
+        key = torch.cat([k, add_k], dim=1)
+        value = torch.cat([v, add_v], dim=1)
+
+        query = query.reshape(batch_size, -1, attn.num_heads, attn.pad_dim).transpose(1, 2)  # BNSD
+        key = key.reshape(batch_size, -1, attn.num_heads, attn.pad_dim).transpose(1, 2)  # BNSD
+        value = value.reshape(batch_size, -1, attn.num_heads, attn.pad_dim).transpose(1, 2)  # BNSD
 
         # need replaced by dispatch flash_attention function
         hidden_states = npu_flash_attn_func(
