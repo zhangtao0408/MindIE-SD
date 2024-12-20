@@ -267,7 +267,7 @@ class ReconstitutionAttention(nn.Module):
         
         # Additional qkv linear for Multi-Modal Diffusion Transformer
         if add_proj_dim is not None:
-            self.add_qkv_proj = nn.Linear(add_proj_dim, 3 * hidden_size, bias=add_proj_bias) # 3: qkv
+            self.add_qkv_proj = QKVLinear(add_proj_dim, hidden_size, add_proj_bias)
 
         # OutLinear
         self.out_dim = out_dim if out_dim is not None else attention_dim
@@ -671,16 +671,13 @@ class HunyuanAttnProcessor:
         batch_size = hidden_states.shape[0]
         
         if attn.is_cross_attention:
-            query = attn.q_proj(hidden_states)
-            query = query.reshape(batch_size, -1, attn.num_heads, attn.head_dim).transpose(1, 2)
-            kv = attn.kv_proj(encoder_hidden_states)
-            kv = kv.reshape(batch_size, -1, 2, attn.num_heads, attn.head_dim)
-            key, value = kv.permute(2, 0, 3, 1, 4).unbind(0)
-
+            query, key, value = attn.qkv_proj(hidden_states, encoder_hidden_states)
         else:
-            qkv = attn.qkv_proj(hidden_states)
-            qkv = qkv.reshape(batch_size, -1, 3, attn.num_heads, attn.head_dim)
-            query, key, value = qkv.permute(2, 0, 3, 1, 4).unbind(0)
+            query, key, value = attn.qkv_proj(hidden_states)
+
+        query = query.reshape(batch_size, -1, attn.num_heads, attn.pad_dim).transpose(1, 2)  # BNSD
+        key = key.reshape(batch_size, -1, attn.num_heads, attn.pad_dim).transpose(1, 2)  # BNSD
+        value = value.reshape(batch_size, -1, attn.num_heads, attn.pad_dim).transpose(1, 2)  # BNSD
         
         # norm q and k
         query = attn.norm_q(query)
