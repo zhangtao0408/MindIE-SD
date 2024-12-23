@@ -178,7 +178,7 @@ def apply_rotary_emb(
 ) -> Tuple[torch.Tensor, torch.Tensor]:
 
     xk_out = None
-    shape = [d if i == 1 or i == xq.dim - 1 else 1 for i, d in enumerate(xq.shape)]
+    shape = [d if i == 1 or i == xq.ndim - 1 else 1 for i, d in enumerate(xq.shape)]
     cos, sin = freqs_cis.view(*shape)
     cos, sin = cos.to(xq.device), sin.to(xq.device)
     xq_out = (xq.float() * cos + rotate_half(xq.float()) * sin).type_as(xq)
