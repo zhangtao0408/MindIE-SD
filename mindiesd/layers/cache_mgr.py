@@ -14,33 +14,46 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from dataclasses import dataclass
+from dataclasses import dataclass, asdict
 from typing import Optional, Tuple, List
 
 import torch
 import torch.nn as nn
 
 
+@dataclass
+class CacheConfig:
+    method = None
+
+
+@dataclass
+class CacheAgetnConfig(CacheConfig):
+    policy_dir: str
+
+    def __post_init__(self):
+        self.method = "CacheAgent"
+
+
+@dataclass
+class DitCacheConfig(CacheConfig):
+    step_start: int
+    step_interval: int
+    block_start: int
+    num_blocks: int
+
+    def __post_init__(self):
+        self.method = "DitCache"
+
 
 class CacheManager:
-
     def __init__(
         self,
-        method: str,
-        *args,
-        **kwargs
+        config: CacheConfig
     ):  
-        self.method = method
-        self.cache_cls = Cache_cls[method](*args, **kwargs)
-
-    def _use_cache(self, time_step, block_idx):
-        return self.cache_cls.use_cache(time_step, block_idx)
-
-    def _get_cache(self, time_step, block_idx):
-        return self.cache_cls.get_cache(time_step, block_idx)
-
-    def _update_cache(self, hidden_states, old_hidden_states, time_step, block_idx):
-        self.cache_cls.update_cache(hidden_states, old_hidden_states, time_step, block_idx)
+        self.method = config.method
+        if not isinstance(config, CacheConfig):
+            raise ValueError("config must be a CacheConfig instance")
+        self.cache_cls = Cache_cls[self.method](**asdict(config))
 
     def __call__(self, block, time_step, block_idx, hidden_states, *args, **kwargs
     ):  
@@ -53,9 +66,17 @@ class CacheManager:
                 hidden_states = block(hidden_states, *args, **kwargs)
             self._update_cache(hidden_states, old_hidden_states, time_step, block_idx)
         else:
-
             hidden_states += self._get_cache(time_step, block_idx)
         return hidden_states
+
+    def _use_cache(self, time_step, block_idx):
+        return self.cache_cls.use_cache(time_step, block_idx)
+
+    def _get_cache(self, time_step, block_idx):
+        return self.cache_cls.get_cache(time_step, block_idx)
+
+    def _update_cache(self, hidden_states, old_hidden_states, time_step, block_idx):
+        self.cache_cls.update_cache(hidden_states, old_hidden_states, time_step, block_idx)
 
 
 class CacheAgent():
@@ -86,9 +107,10 @@ class DitCache:
         self.step_interval = step_interval
         self.block_start = block_start
         self.num_blocks = num_blocks
-        self.block_end = block_start + num_blocks -1
+        self.block_end = block_start + num_blocks - 1
         self.cache = None
-        self.time_cache={}
+        self.time_cache = {}
+
     def use_cache(self, time_step, block_idx):
         if time_step < self.step_start:
             return False
@@ -123,4 +145,3 @@ Cache_cls = {
     "CacheAgent" : CacheAgent,
     "DitCache" : DitCache
 }
-
