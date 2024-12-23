@@ -17,7 +17,7 @@
 import torch
 
 
-class Adastep:
+class AdaStep:
     '''
     The Adastep class is designed to optimize the sampling process in a diffusion model,
     
@@ -31,28 +31,32 @@ class Adastep:
         the threshold over time. Recommended values are between 0.95 and 0.99. Default is 0.99.
     - device (str): The device on which the computations will be performed. Default is "npu".
     '''
-    def __init__(self, if_skip=False, skip_thr=0.015, max_skip_steps=4, decay_ratio=0.99, device=None):
+    def __init__(self, skip_thr=0.015, max_skip_steps=4, decay_ratio=0.99, device="npu"):
         # recommand 0.01(skip around 35 steps) ~ 0.015(skip around 50 steps)
         self.skip_thr = skip_thr   
         # recommand 3 ~ 4
         self.max_skip_steps = max_skip_steps    
         # recommand 0.95 ~ 0.99
         self.decay_ratio = decay_ratio
-        
-        self.set_status(if_skip=if_skip, device=device)
+        self.device = device
+        self.if_skip = self.max_skip_steps > 0
+        self.reset_status()
 
-    def set_status(self, if_skip=False, device="npu"):
-        self.if_skip = if_skip
+    def set_param(self, skip_thr=None, max_skip_steps=None, decay_ratio=None, device=None):
+        self.skip_thr = skip_thr or self.skip_thr
+        self.max_skip_steps = max_skip_steps  or self.max_skip_steps
+        self.decay_ratio = decay_ratio or self.decay_ratio
+        if device :
+            self.device = device
+            self.skip_vote.to(self.device)
+        self.if_skip = self.max_skip_steps > 0
+
+    def reset_status(self):
         self.skip_mask = [False]
         self.skip_latents_diff = []
         self.skip_noise_pred = None
         self.skip_prev_latents = 0
-        self.device = device
-        if device is None:
-            self.skip_vote = None
-        else:
-            self.skip_vote = torch.tensor([False], dtype=torch.bool, device=device)
-
+        self.skip_vote = torch.tensor([False], dtype=torch.bool, device=self.device)
 
     def update_strategy(self, latents, seqence_parallel=False, sp_group=None):
 
