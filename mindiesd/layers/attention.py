@@ -527,13 +527,20 @@ class OpenSoraPlanAttnProcessor:
     ) -> torch.FloatTensor:
         _, batch_size, _ = (
             hidden_states.shape if encoder_hidden_states is None else encoder_hidden_states.shape)
+
+        hidden_states = hidden_states.permute(1,0,2).contiguous()
+
         if attn.is_cross_attention:
-            query = attn.q_proj(hidden_states)
-            kv = attn.kv_proj(encoder_hidden_states)
-            key, value = kv.chunk(2, dim=-1)
+            encoder_hidden_states = encoder_hidden_states.permute(1,0,2).contiguous()
+            query, key, value = attn.qkv_proj(hidden_states, encoder_hidden_states)
+            query = query.permute(1,0,2).contiguous()
+            key = key.permute(1,0,2).contiguous()
+            value =  value.permute(1,0,2).contiguous()
         else:
-            qkv = attn.qkv_proj(hidden_states)
-            query, key, value = qkv.chunk(3, dim=-1)
+            query, key, value = attn.qkv_proj(hidden_states)
+            query = query.permute(1,0,2).contiguous()
+            key = key.permute(1,0,2).contiguous()
+            value =  value.permute(1,0,2).contiguous()
 
         inner_dim = key.shape[-1]
         head_dim = inner_dim // attn.num_heads

@@ -90,4 +90,6 @@ class QKVLinear(nn.Module):
             kv = kv.view(kv_shape)
             k, v = kv.unbind(2)
 
+            q = q.view(hidden_states.shape)
+
         return q, k, v
