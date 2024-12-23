@@ -26,7 +26,7 @@ class CacheConfig():
     method = None
 
 
-class CacheAgetnConfig(CacheConfig):
+class CacheAgentConfig(CacheConfig):
     def __init__(self, policy_dir: str):
         super().__init__(method="CacheAgent")
         self.policy = policy_dir
