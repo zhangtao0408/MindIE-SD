@@ -6,7 +6,7 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#     http://www.apache.org/licenses/LICENSE-2.0 
+#     http://www.apache.org/licenses/LICENSE-2.0  
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -21,19 +21,15 @@ import torch
 import torch.nn as nn
 
 
-@dataclass
 class CacheConfig():
-    method = None
+    def __init__(self, method = None):
+        self.method = method
 
 
 class CacheAgentConfig(CacheConfig):
     def __init__(self, policy_dir: str):
         super().__init__(method="CacheAgent")
-        self.policy = policy_dir
-
-    @property
-    def policy(self) -> str:
-        return self.policy
+        self.policy_dir = policy_dir
 
 
 class DitCacheConfig(CacheConfig):
@@ -44,22 +40,6 @@ class DitCacheConfig(CacheConfig):
         self.block_start = block_start
         self.num_blocks = num_blocks
 
-    @property
-    def step_start(self) -> int:
-        return self.step_start
-
-    @property
-    def step_interval(self) -> int:
-        return self.step_interval
-
-    @property
-    def block_start(self) -> int:
-        return self.block_start
-
-    @property
-    def num_blocks(self) -> int:
-        return self.num_blocks
-
 
 class CacheManager:
     def __init__(
@@ -68,7 +48,8 @@ class CacheManager:
     ):  
         if isinstance(config, CacheConfig):
             self.method = config.method
-            self.cache_cls = Cache_cls[self.method](**asdict(config))
+            print(vars(config))
+            self.cache_cls = Cache_cls[self.method](**vars(config))
 
     def __call__(self, block, time_step, block_idx, hidden_states, *args, **kwargs
     ):  
@@ -95,7 +76,7 @@ class CacheManager:
 
 
 class CacheAgent():
-    def __init__(self, policy_dir):
+    def __init__(self, policy_dir, **kwargs):
         self.policy_dir = policy_dir
         self.cache = [None for _ in range(32)]
 
@@ -115,9 +96,8 @@ class CacheAgent():
         self.cache[block_idx] = delta
 
 
-
 class DitCache:
-    def __init__(self, step_start, step_interval, block_start, num_blocks):
+    def __init__(self, step_start, step_interval, block_start, num_blocks, **kwargs):
         self.step_start = step_start
         self.step_interval = step_interval
         self.block_start = block_start
