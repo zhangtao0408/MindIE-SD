@@ -167,20 +167,18 @@ def get_attention_weights_from_diffusers(state_dict):
 
 
 def rotate_half(x):
-    x_real, x_imag = (
-        x.float().reshape(*x.shape[:-1], -1, 2).unbind(-1)
-    )  # [B, S, H, D//2]
+    x_real, x_imag = x.float().reshape(*x.shape[:-1], -1, 2).unbind(-1)  # [B, S, H, D//2]
     return torch.stack([-x_imag, x_real], dim=-1).flatten(3)
 
 
 def apply_rotary_emb(
-    xq: torch.Tensor,
-    xk: Optional[torch.Tensor],
-    freqs_cis: Union[torch.Tensor, Tuple[torch.Tensor]],
+        xq: torch.Tensor,
+        xk: Optional[torch.Tensor],
+        freqs_cis: Union[torch.Tensor, Tuple[torch.Tensor]],
 ) -> Tuple[torch.Tensor, torch.Tensor]:
 
     xk_out = None
-    shape = [d if i == xq.dim - 2 or i == xq.dim - 1 else 1 for i, d in enumerate(xq.shape)]
+    shape = [d if i == 1 or i == xq.dim - 1 else 1 for i, d in enumerate(xq.shape)]
     cos, sin = freqs_cis.view(*shape)
     cos, sin = cos.to(xq.device), sin.to(xq.device)
     xq_out = (xq.float() * cos + rotate_half(xq.float()) * sin).type_as(xq)
