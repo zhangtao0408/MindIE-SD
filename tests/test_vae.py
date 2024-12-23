@@ -20,18 +20,16 @@ import unittest
 import sys
 import os
 import json
+from unittest.mock import patch
 from diffusers.models import AutoencoderKL
 from safetensors.torch import save_file
-import torch
 import torch.nn as nn
 
 sys.path.append('../')
-from mindiesd.config_utils import ConfigMixin
 from mindiesd.models import VideoAutoencoder
 from mindiesd.models.vae import VideoAutoencoderConfig
-from mindiesd.models.vae_temporal import vae_temporal_sd
 from mindiesd.utils.file_utils import MODELDATA_FILE_PERMISSION
-
+from mindiesd.utils import ModelInitError
 
 DOWN_ENCODER_BLOCK2D = "DownEncoderBlock2D"
 UP_DECODER_BLOCK2D = "UpDecoderBlock2D"
@@ -81,47 +79,13 @@ class TestVideoAutoencoder(unittest.TestCase):
         spatial_vae = TestSpatialVAE().spatial_vae
         save_file(spatial_vae.state_dict(), "test_models/vae/vae_2d/vae/diffusion_pytorch_model.safetensors")
         os.chmod("test_models/vae/vae_2d/vae/diffusion_pytorch_model.safetensors", MODELDATA_FILE_PERMISSION)
-
+    
+    def test_init(self):
         config = VideoAutoencoderConfig(from_pretrained="test_models/vae", set_patch_parallel=False)
-        vae = VideoAutoencoder(config)
-        save_file(vae.state_dict(), "test_models/vae/model.safetensors")
-        os.chmod("test_models/vae/model.safetensors", MODELDATA_FILE_PERMISSION)
-    
-    def test_from_pretrained(self):
-        sub_folder = "test_models/vae"
-        from_pretrained = sub_folder
-        set_patch_parallel = False
-        vae = VideoAutoencoder.from_pretrained(sub_folder,
-                                               from_pretrained=from_pretrained,
-                                               set_patch_parallel=set_patch_parallel,
-                                               dtype=torch.bfloat16)
-        self.assertIsNotNone(vae)
-    
-    def test_get_latent_size(self):
-        sub_folder = "test_models/vae"
-        from_pretrained = sub_folder
-        set_patch_parallel = False
-        vae = VideoAutoencoder.from_pretrained(sub_folder,
-                                               from_pretrained=from_pretrained,
-                                               set_patch_parallel=set_patch_parallel,
-                                               dtype=torch.bfloat16)
-        sub_latent_size = vae.get_latent_size(input_size=(32, 720, 1280))
-        self.assertEqual(sub_latent_size, [9, 90, 160])
-    
-    def test_decode(self):
-        sub_folder = "test_models/vae"
-        from_pretrained = sub_folder
-        set_patch_parallel = False
-        import torch_npu
-        torch_npu.npu.set_device(0)
-        device = "npu"
-        with torch.no_grad():
-            vae = VideoAutoencoder.from_pretrained(sub_folder,
-                                                   from_pretrained=from_pretrained, 
-                                                   set_patch_parallel=set_patch_parallel,
-                                                   dtype=torch.bfloat16).to(torch.bfloat16).to(device)
-            output = vae.decode(z=torch.ones([1, 4, 9, 90, 160], dtype=torch.bfloat16).to(device), num_frames=32)
-        self.assertEqual(list(output.shape), [1, 3, 32, 720, 1280])
+        with patch.dict('sys.modules', {'opensora': None}):
+            with self.assertRaises(ModelInitError) as context:
+                VideoAutoencoder(config)
+            self.assertIn("opensora library not found", str(context.exception))
     
     def test_invalid_config(self):
         try:

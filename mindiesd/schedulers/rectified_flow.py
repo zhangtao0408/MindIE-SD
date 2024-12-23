@@ -131,15 +131,13 @@ class RFlowScheduler(DiffusionScheduler):
             num_sampling_steps: int = 30,
     ):
         super().__init__()
-
-        self.num_timesteps = num_timesteps
         self.num_sampling_steps = num_sampling_steps
-        self.use_discrete_timesteps = False
-        self.sample_method = UNIFORM_CONSTANT
-        self.loc = 0.0
-        self.scale = 1.0
-        self.use_timestep_transform = True
-        self.transform_scale = 1.0
+        try:
+            from opensora import RFlowScheduler as RFScheduler
+        except Exception as e:
+            raise ModelInitError("opensora library not found, please check mindiesd development manual \
+                                 to set environment path") from e
+        self.rflow_scheduler = RFScheduler(num_timesteps, num_sampling_steps)
 
     @validate_add_noise
     def add_noise(
@@ -160,16 +158,7 @@ class RFlowScheduler(DiffusionScheduler):
         Returns:
             torch.Tensor: The original samples with noise added.
         """
-        timepoints = timesteps.float() / self.num_timesteps
-        timepoints = 1 - timepoints  # [1,1/1000]
-
-        # timepoint  (bsz) noise: (bsz, 4, frame, w ,h)
-        # expand timepoint to noise shape
-        timepoints = timepoints.unsqueeze(1).unsqueeze(1).unsqueeze(1).unsqueeze(1)
-        timepoints = timepoints.repeat(1, noise.shape[1], noise.shape[2], noise.shape[3], noise.shape[4])
-        res = timepoints * original_samples + (1 - timepoints) * noise
-
-        return res
+        return self.rflow_scheduler.add_noise(original_samples, noise, timesteps)
 
     @validate_step
     def step(self, pred: torch.Tensor,
@@ -191,11 +180,4 @@ class RFlowScheduler(DiffusionScheduler):
         Returns:
             torch.Tensor: The updated noise.
         """
-        pred_cond, pred_uncond = pred.chunk(2, dim=0)
-        v_pred = pred_uncond + guidance_scale * (pred_cond - pred_uncond)
-
-        # update z
-        dt = timesteps[i] - timesteps[i + 1] if i < len(timesteps) - 1 else timesteps[i]
-        dt = dt / self.num_timesteps
-        noise = noise + v_pred * dt[:, None, None, None, None]
-        return noise
+        return self.rflow_scheduler.step(pred, timesteps, i, noise, guidance_scale)

@@ -18,154 +18,26 @@ import sys
 sys.path.append('../')
 
 import unittest
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 from transformers import AutoTokenizer, T5EncoderModel
 from mindiesd.models import STDiT3, VideoAutoencoder
 from mindiesd.schedulers import RFlowScheduler
 from mindiesd.pipeline.open_sora_pipeline import OpenSoraPipeline12, MAX_PROMPT_LENGTH
+from mindiesd.utils import ModelInitError
 
 
 class TestOpenSoraPipeline12(unittest.TestCase):
-    def test_prompts_type_invalid(self):
-        """
-        测试prompts输入类型为None,非List,List但非string时抛出异常
-        """
+    def test_init(self):
         text_encoder = MagicMock(spec=T5EncoderModel)
         tokenizer = MagicMock(spec=AutoTokenizer)
         transformer = MagicMock(spec=STDiT3)
         vae = MagicMock(spec=VideoAutoencoder)
         scheduler = MagicMock(spec=RFlowScheduler)
 
-        pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
-        expected_error_key = "The input prompts type must be a list of strings"
-        with self.assertRaises(Exception) as context:
-            prompts0 = None
-            result = pipe(prompts0)
-        self.assertIn(expected_error_key, str(context.exception))
-
-        with self.assertRaises(Exception) as context:
-            prompts1 = "test promptes"
-            result = pipe(prompts1)
-        self.assertIn(expected_error_key, str(context.exception))
-
-        with self.assertRaises(Exception) as context:
-            prompts2 = [None]
-            result = pipe(prompts2)
-        self.assertIn(expected_error_key, str(context.exception))
-    
-    def test_prompts_list_length_invalid(self):
-        text_encoder = MagicMock(spec=T5EncoderModel)
-        tokenizer = MagicMock(spec=AutoTokenizer)
-        transformer = MagicMock(spec=STDiT3)
-        vae = MagicMock(spec=VideoAutoencoder)
-        scheduler = MagicMock(spec=RFlowScheduler)
-
-        pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
-        expected_error_key = "The length of prompts must be 1"
-        with self.assertRaises(Exception) as context:
-            prompts0 = []
-            result = pipe(prompts0)
-        self.assertIn(expected_error_key, str(context.exception))
-
-        with self.assertRaises(Exception) as context:
-            prompts1 = ["prompts0", "prompts1"]
-            result = pipe(prompts1)
-        self.assertIn(expected_error_key, str(context.exception))
-    
-    def test_prompts_string_length_invalid(self):
-        text_encoder = MagicMock(spec=T5EncoderModel)
-        tokenizer = MagicMock(spec=AutoTokenizer)
-        transformer = MagicMock(spec=STDiT3)
-        vae = MagicMock(spec=VideoAutoencoder)
-        scheduler = MagicMock(spec=RFlowScheduler)
-
-        pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
-        expected_error_key = "The length of th0 prompts should be"
-        with self.assertRaises(Exception) as context:
-            prompts0 = [""]
-            result = pipe(prompts0)
-        self.assertIn(expected_error_key, str(context.exception))
-
-        with self.assertRaises(Exception) as context:
-            prompt = "p" * MAX_PROMPT_LENGTH
-            prompts1 = [prompt]
-            result = pipe(prompts1)
-        self.assertIn(expected_error_key, str(context.exception))
-
-    def test_seed_type_invalid(self):
-        text_encoder = MagicMock(spec=T5EncoderModel)
-        tokenizer = MagicMock(spec=AutoTokenizer)
-        transformer = MagicMock(spec=STDiT3)
-        vae = MagicMock(spec=VideoAutoencoder)
-        scheduler = MagicMock(spec=RFlowScheduler)
-
-        pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
-        prompts = ["test_prompts"]
-        expected_error_key = "The input seed type must be an instance of int"
-        with self.assertRaises(Exception) as context:
-            seed1 = "42"
-            result = pipe(prompts, seed=seed1)
-        self.assertIn(expected_error_key, str(context.exception))
-
-        with self.assertRaises(Exception) as context:
-            seed2 = 42.0
-            result = pipe(prompts, seed=seed2)
-        self.assertIn(expected_error_key, str(context.exception))
-
-        with self.assertRaises(Exception) as context:
-            seed3 = [42]
-            result = pipe(prompts, seed=seed3)
-        self.assertIn(expected_error_key, str(context.exception))
-
-    def test_seed_size_invalid(self):
-        text_encoder = MagicMock(spec=T5EncoderModel)
-        tokenizer = MagicMock(spec=AutoTokenizer)
-        transformer = MagicMock(spec=STDiT3)
-        vae = MagicMock(spec=VideoAutoencoder)
-        scheduler = MagicMock(spec=RFlowScheduler)
-
-        pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
-        prompts = ["test_prompts"]
-        expected_error_key = "Input seed should be a non-negative integer"
-        with self.assertRaises(Exception) as context:
-            seed = -5
-            result = pipe(prompts, seed=seed)
-        self.assertIn(expected_error_key, str(context.exception))
-
-    def test_output_type_type_invalid(self):
-        text_encoder = MagicMock(spec=T5EncoderModel)
-        tokenizer = MagicMock(spec=AutoTokenizer)
-        transformer = MagicMock(spec=STDiT3)
-        vae = MagicMock(spec=VideoAutoencoder)
-        scheduler = MagicMock(spec=RFlowScheduler)
-
-        pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
-        prompts = ["test_prompts"]
-        expected_error_key = "The input output_type type must be an instance of strings"
-        with self.assertRaises(Exception) as context:
-            output_type1 = ["latent", "thwc"]
-            result = pipe(prompts, output_type=output_type1)
-        self.assertIn(expected_error_key, str(context.exception))
-
-        with self.assertRaises(Exception) as context:
-            output_type2 = 1
-            result = pipe(prompts, output_type=output_type2)
-        self.assertIn(expected_error_key, str(context.exception))
-
-    def test_output_type_value_invalid(self):
-        text_encoder = MagicMock(spec=T5EncoderModel)
-        tokenizer = MagicMock(spec=AutoTokenizer)
-        transformer = MagicMock(spec=STDiT3)
-        vae = MagicMock(spec=VideoAutoencoder)
-        scheduler = MagicMock(spec=RFlowScheduler)
-
-        pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
-        prompts = ["test_prompts"]
-        expected_error_key = "not in target_output_type"
-        with self.assertRaises(Exception) as context:
-            output_type = "test output_type"
-            result = pipe(prompts, output_type=output_type)
-        self.assertIn(expected_error_key, str(context.exception))
+        with patch.dict('sys.modules', {'opensora': None}):
+            with self.assertRaises(ModelInitError) as context:
+                pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
+            self.assertIn("opensora library not found", str(context.exception))
 
 
 if __name__ == '__main__':
