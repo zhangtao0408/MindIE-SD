@@ -32,13 +32,6 @@ else
     git clone https://gitee.com/xixihahas/Open-Sora.git open_sora
 fi
 
-# 下载hunyuandit代码作为精度验证基线
-if [ -d "./hunyuandit" ]; then
-    echo "hunyuandit exists! "
-else
-    git clone https://gitee.com/Tencent/HunyuanDiT.git hunyuandit
-fi
-
 
 if command -v python3 &> /dev/null; then
     python_command=python3
