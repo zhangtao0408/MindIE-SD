@@ -58,7 +58,7 @@ class AdaStep:
         self.skip_prev_latents = 0
         self.skip_vote = torch.tensor([False], dtype=torch.bool, device=self.device)
 
-    def update_strategy(self, latents, seqence_parallel=False, sp_group=None):
+    def update_strategy(self, latents, sequence_parallel=False, sp_group=None):
 
         if self.if_skip:
             diff = latents - self.skip_prev_latents
@@ -70,7 +70,7 @@ class AdaStep:
 
             mask_value = self.skip_mask[-1]
             mask_value = torch.tensor([mask_value], dtype=torch.bool, device=self.device)
-            if seqence_parallel:
+            if sequence_parallel:
                 skip_vote = torch.zeros(torch.distributed.get_world_size(sp_group), 
                                         dtype=torch.bool, device=self.device)
                 torch.distributed.all_gather_into_tensor(skip_vote, mask_value, group=sp_group)
@@ -80,24 +80,23 @@ class AdaStep:
 
     def __call__(self, transformer, *model_args, **model_kwargs):
         if self.if_skip and torch.all(self.skip_vote):
-            noise_pred = self.skip_noise_pred
-        else:
-            noise_pred = transformer(
-                *model_args,
-                **model_kwargs
-            )[0]
-            if isinstance(noise_pred, tuple):
-                noise_pred = noise_pred[0]
-            elif isinstance(noise_pred, torch.Tensor):
-                noise_pred = noise_pred
-            else:
-                raise(ValueError, "transformer need return a tuple which the first element is the result" 
-                      "or a Tensor")
+            return self.skip_noise_pred
+        
+        noise_pred = transformer(*model_args, **model_kwargs)[0]
+        if isinstance(noise_pred, tuple):
+            self.skip_noise_pred = noise_pred[0]
+        elif isinstance(noise_pred, torch.Tensor):
             self.skip_noise_pred = noise_pred
-        return noise_pred
+        else:
+            raise(ValueError, "transformer need return a tuple which the first element is the result" 
+                    "or a Tensor")
+        return self.skip_noise_pred
     
 
     def _estimate(self):
+        # `self.skip_latents_diff[-1]` refers to the most recent difference in latent variables.
+        # `self.skip_latents_diff[-2]` refers to the second most recent difference in latent variables.
+        # `self.skip_latents_diff[-3]` refers to the third most recent difference in latent variables.
         cur_diff = self.skip_latents_diff[-1]
         prev_diff = self.skip_latents_diff[-2]
         prev_prev_diff = self.skip_latents_diff[-3]
