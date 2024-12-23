@@ -27,12 +27,27 @@ class CacheConfig():
 
 
 class CacheAgentConfig(CacheConfig):
+    """
+    The DitCache Config.
+
+    Parameters:
+    policy_dir: The file containing the policy.
+    """
     def __init__(self, policy_dir: str):
         super().__init__(method="CacheAgent")
         self.policy_dir = policy_dir
 
 
 class DitCacheConfig(CacheConfig):
+    """
+    The DitCache Config.
+
+    Parameters:
+    step_start: The starting step for caching.
+    step_interval: The interval at which caching should occur.
+    block_start: The starting block index for caching.
+    num_blocks: The number of blocks to cache.
+    """
     def __init__(self, step_start: int, step_interval: int, block_start: int, num_blocks: int):
         super().__init__(method="DitCache")
         self.step_start = step_start
