@@ -22,7 +22,7 @@ import torch.nn as nn
 
 
 class CacheConfig():
-    def __init__(self, method = None):
+    def __init__(self, method=None):
         self.method = method
 
 
@@ -63,7 +63,6 @@ class CacheManager:
     ):  
         if isinstance(config, CacheConfig):
             self.method = config.method
-            print(vars(config))
             self.cache_cls = Cache_cls[self.method](**vars(config))
 
     def __call__(self, block, time_step, block_idx, hidden_states, *args, **kwargs
