@@ -17,8 +17,20 @@
 import torch
 
 
-class SkipStrategy:
-
+class Adastep:
+    '''
+    The Adastep class is designed to optimize the sampling process in a diffusion model,
+    
+    Parameters:
+    - if_skip (bool): A flag indicating whether the adaptive skipping mechanism should be enabled. Default is False.
+    - skip_thr (float): The threshold for determining whether to skip a step based on the change in latent variables.
+        Recommended values are between 0.01 and 0.015. Default is 0.015.
+    - max_skip_steps (int): The maximum number of consecutive steps that can be skipped.
+        Recommended values are between 3 and 4. Default is 4.
+    - decay_ratio (float): The decay ratio for the skip threshold, which is used to dynamically adjust
+        the threshold over time. Recommended values are between 0.95 and 0.99. Default is 0.99.
+    - device (str): The device on which the computations will be performed. Default is "npu".
+    '''
     def __init__(self, if_skip=False, skip_thr=0.015, max_skip_steps=4, decay_ratio=0.99, device=None):
         # recommand 0.01(skip around 35 steps) ~ 0.015(skip around 50 steps)
         self.skip_thr = skip_thr   
@@ -62,7 +74,7 @@ class SkipStrategy:
                 skip_vote = mask_value
             self.skip_vote = skip_vote
 
-    def run(self, transformer, *model_args, **model_kwargs):
+    def __call__(self, transformer, *model_args, **model_kwargs):
         if self.if_skip and torch.all(self.skip_vote):
             noise_pred = self.skip_noise_pred
         else:
@@ -70,6 +82,13 @@ class SkipStrategy:
                 *model_args,
                 **model_kwargs
             )[0]
+            if isinstance(noise_pred, tuple):
+                noise_pred = noise_pred[0]
+            elif isinstance(noise_pred, torch.Tensor):
+                noise_pred = noise_pred
+            else:
+                raise(ValueError, "transformer need return a tuple which the first element is the result" 
+                      "or a Tensor")
             self.skip_noise_pred = noise_pred
         return noise_pred
     
