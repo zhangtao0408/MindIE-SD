@@ -15,44 +15,60 @@
 # limitations under the License.
 
 from dataclasses import dataclass, asdict
-from typing import Optional, Tuple, List
+from typing import Union
 
 import torch
 import torch.nn as nn
 
 
 @dataclass
-class CacheConfig:
+class CacheConfig():
     method = None
 
 
-@dataclass
 class CacheAgetnConfig(CacheConfig):
-    policy_dir: str
+    def __init__(self, policy_dir: str):
+        super().__init__(method="CacheAgent")
+        self.policy = policy_dir
 
-    def __post_init__(self):
-        self.method = "CacheAgent"
+    @property
+    def policy(self) -> str:
+        return self.policy
 
 
-@dataclass
 class DitCacheConfig(CacheConfig):
-    step_start: int
-    step_interval: int
-    block_start: int
-    num_blocks: int
+    def __init__(self, step_start: int, step_interval: int, block_start: int, num_blocks: int):
+        super().__init__(method="DitCache")
+        self.step_start = step_start
+        self.step_interval = step_interval
+        self.block_start = block_start
+        self.num_blocks = num_blocks
 
-    def __post_init__(self):
-        self.method = "DitCache"
+    @property
+    def step_start(self) -> int:
+        return self.step_start
+
+    @property
+    def step_interval(self) -> int:
+        return self.step_interval
+
+    @property
+    def block_start(self) -> int:
+        return self.block_start
+
+    @property
+    def num_blocks(self) -> int:
+        return self.num_blocks
 
 
 class CacheManager:
     def __init__(
         self,
-        policy = None,
+        config:CacheConfig
     ):  
-        self.policy = policy
-        self.method = None
-        self.cache_cls = None
+        if isinstance(config, CacheConfig):
+            self.method = config.method
+            self.cache_cls = Cache_cls[self.method](**asdict(config))
 
     def __call__(self, block, time_step, block_idx, hidden_states, *args, **kwargs
     ):  
@@ -68,15 +84,6 @@ class CacheManager:
             hidden_states += self._get_cache(time_step, block_idx)
         return hidden_states
     
-    @classmethod
-    def from_config(cls, config: CacheConfig):
-        cache = cls()
-        cache.method = config.method
-        if not isinstance(config, CacheConfig):
-            raise ValueError("config must be a CacheConfig instance")
-        cache.cache_cls = Cache_cls[cache.method](**asdict(config))
-        return cache
-
     def _use_cache(self, time_step, block_idx):
         return self.cache_cls.use_cache(time_step, block_idx)
 
