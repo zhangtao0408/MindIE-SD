@@ -29,11 +29,12 @@ class CacheConfig():
 class CacheAgentConfig(CacheConfig):
     """
     The DitCache Config.
-
-    Parameters:
-    policy_dir: The file containing the policy.
     """
     def __init__(self, policy_dir: str):
+        """
+        Args:
+        policy_dir: The file containing the policy.
+        """
         super().__init__(method="CacheAgent")
         self.policy_dir = policy_dir
 
@@ -41,14 +42,15 @@ class CacheAgentConfig(CacheConfig):
 class DitCacheConfig(CacheConfig):
     """
     The DitCache Config.
-
-    Parameters:
-    step_start: The starting step for caching.
-    step_interval: The interval at which caching should occur.
-    block_start: The starting block index for caching.
-    num_blocks: The number of blocks to cache.
     """
     def __init__(self, step_start: int, step_interval: int, block_start: int, num_blocks: int):
+        """
+        Args:
+        step_start: The starting step for caching.
+        step_interval: The interval at which caching should occur.
+        block_start: The starting block index for caching.
+        num_blocks: The number of blocks to cache.
+        """
         super().__init__(method="DitCache")
         self.step_start = step_start
         self.step_interval = step_interval
@@ -57,16 +59,32 @@ class DitCacheConfig(CacheConfig):
 
 
 class CacheManager:
+    """
+    The CacheManager class is interface to manage the cache algorithm.
+    """
     def __init__(
         self,
         config:CacheConfig
     ):  
+        """
+        Args:
+            config: The configuration for the cache algorithm.
+        """
         if isinstance(config, CacheConfig):
             self.method = config.method
             self.cache_cls = Cache_cls[self.method](**vars(config))
 
     def __call__(self, block, time_step, block_idx, hidden_states, *args, **kwargs
     ):  
+        """
+        Args:
+            block: The block in the DiT module.
+            time_step: The current time step.
+            block_idx: The index of the block.
+            hidden_states: The hidden states.
+            *args: Additional arguments.
+            **kwargs: Additional keyword arguments.
+        """
         if not self._use_cache(time_step, block_idx):
             old_hidden_states = hidden_states
             if isinstance(block, list):
