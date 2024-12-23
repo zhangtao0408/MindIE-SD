@@ -41,20 +41,6 @@ class SkipStrategy:
         else:
             self.skip_vote = torch.tensor([False], dtype=torch.bool, device=device)
 
-    def _estimate(self):
-        cur_diff = self.skip_latents_diff[-1]
-        prev_diff = self.skip_latents_diff[-2]
-        prev_prev_diff = self.skip_latents_diff[-3]
-
-        self.skip_thr = self.skip_thr * self.decay_ratio
-
-        if len(self.skip_mask) >= self.max_skip_steps and \
-            all(self.skip_mask[-self.max_skip_steps:]):
-            return False
-
-        if abs((cur_diff + prev_prev_diff) / 2 - prev_diff) <= prev_diff * self.skip_thr:
-            return True
-        return False
 
     def update_strategy(self, latents, seqence_parallel=False, sp_group=None):
 
@@ -69,14 +55,15 @@ class SkipStrategy:
             mask_value = self.skip_mask[-1]
             mask_value = torch.tensor([mask_value], dtype=torch.bool, device=self.device)
             if seqence_parallel:
-                skip_vote = torch.zeros(torch.distributed.get_world_size(sp_group), dtype=torch.bool, device=self.device)
+                skip_vote = torch.zeros(torch.distributed.get_world_size(sp_group), 
+                                        dtype=torch.bool, device=self.device)
                 torch.distributed.all_gather_into_tensor(skip_vote, mask_value, group=sp_group)
             else:
                 skip_vote = mask_value
             self.skip_vote = skip_vote
 
     def run(self, transformer, *model_args, **model_kwargs):
-        if self.if_skip and torch.all(self.skip_vote == True):
+        if self.if_skip and torch.all(self.skip_vote):
             noise_pred = self.skip_noise_pred
         else:
             noise_pred = transformer(
@@ -85,3 +72,19 @@ class SkipStrategy:
             )[0]
             self.skip_noise_pred = noise_pred
         return noise_pred
+    
+
+    def _estimate(self):
+        cur_diff = self.skip_latents_diff[-1]
+        prev_diff = self.skip_latents_diff[-2]
+        prev_prev_diff = self.skip_latents_diff[-3]
+
+        self.skip_thr = self.skip_thr * self.decay_ratio
+
+        if len(self.skip_mask) >= self.max_skip_steps and \
+            all(self.skip_mask[-self.max_skip_steps:]):
+            return False
+
+        if abs((cur_diff + prev_prev_diff) / 2 - prev_diff) <= prev_diff * self.skip_thr:
+            return True
+        return False
