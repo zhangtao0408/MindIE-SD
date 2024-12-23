@@ -42,9 +42,23 @@ class AdaStep:
         self.if_skip = self.max_skip_steps > 0
         self.reset_status()
 
+    def __call__(self, transformer, *model_args, **model_kwargs):
+        if self.if_skip and torch.all(self.skip_vote):
+            return self.skip_noise_pred
+        
+        noise_pred = transformer(*model_args, **model_kwargs)[0]
+        if isinstance(noise_pred, tuple):
+            self.skip_noise_pred = noise_pred[0]
+        elif isinstance(noise_pred, torch.Tensor):
+            self.skip_noise_pred = noise_pred
+        else:
+            raise(ValueError, "transformer need return a tuple which the first element is the result" 
+                    "or a Tensor")
+        return self.skip_noise_pred
+    
     def set_param(self, skip_thr=None, max_skip_steps=None, decay_ratio=None, device=None):
         self.skip_thr = skip_thr or self.skip_thr
-        self.max_skip_steps = max_skip_steps  or self.max_skip_steps
+        self.max_skip_steps = max_skip_steps or self.max_skip_steps
         self.decay_ratio = decay_ratio or self.decay_ratio
         if device :
             self.device = device
@@ -77,21 +91,6 @@ class AdaStep:
             else:
                 skip_vote = mask_value
             self.skip_vote = skip_vote
-
-    def __call__(self, transformer, *model_args, **model_kwargs):
-        if self.if_skip and torch.all(self.skip_vote):
-            return self.skip_noise_pred
-        
-        noise_pred = transformer(*model_args, **model_kwargs)[0]
-        if isinstance(noise_pred, tuple):
-            self.skip_noise_pred = noise_pred[0]
-        elif isinstance(noise_pred, torch.Tensor):
-            self.skip_noise_pred = noise_pred
-        else:
-            raise(ValueError, "transformer need return a tuple which the first element is the result" 
-                    "or a Tensor")
-        return self.skip_noise_pred
-    
 
     def _estimate(self):
         # `self.skip_latents_diff[-1]` refers to the most recent difference in latent variables.
