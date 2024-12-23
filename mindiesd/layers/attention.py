@@ -535,12 +535,12 @@ class OpenSoraPlanAttnProcessor:
             query, key, value = attn.qkv_proj(hidden_states, encoder_hidden_states)
             query = query.permute(1, 0, 2).contiguous()
             key = key.permute(1, 0, 2).contiguous()
-            value =  value.permute(1, 0, 2).contiguous()
+            value = value.permute(1, 0, 2).contiguous()
         else:
             query, key, value = attn.qkv_proj(hidden_states)
             query = query.permute(1, 0, 2).contiguous()
             key = key.permute(1, 0, 2).contiguous()
-            value =  value.permute(1, 0, 2).contiguous()
+            value = value.permute(1, 0, 2).contiguous()
 
         inner_dim = key.shape[-1]
         head_dim = inner_dim // attn.num_heads
