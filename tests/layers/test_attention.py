@@ -193,106 +193,63 @@ class HunyuanCrossAttention(nn.Module):
     """
     # 构建hunyuandit中用的CrossAttention模块作为UT的精度基线
     """
-    def __init__(
-        self,
-        qdim,
-        kdim,
-        num_heads,
-        qkv_bias=True,
-        qk_norm=False,
-        is_ipa=False,
-        attn_drop=0.0,
-        proj_drop=0.0,
-        device=None,
-        dtype=None,
-        norm_layer=nn.LayerNorm,
-    ):
-        factory_kwargs = {"device": device, "dtype": dtype}
+    def __init__(self,
+                 qdim,
+                 kdim,
+                 num_heads,
+                 qkv_bias=True,
+                 qk_norm=False,
+                 attn_drop=0.0,
+                 proj_drop=0.0,
+                 device=None,
+                 dtype=None,
+                 norm_layer=nn.LayerNorm,
+                 ):
+        factory_kwargs = {'device': device, 'dtype': dtype}
         super().__init__()
         self.qdim = qdim
         self.kdim = kdim
         self.num_heads = num_heads
+        assert self.qdim % num_heads == 0, "self.qdim must be divisible by num_heads"
         self.head_dim = self.qdim // num_heads
-        self.scale = self.head_dim**-0.5
-        self.is_ipa = is_ipa
+        assert self.head_dim % 8 == 0 and self.head_dim <= 128, "Only support head_dim <= 128 and divisible by 8"
+        self.scale = self.head_dim ** -0.5
 
         self.q_proj = nn.Linear(qdim, qdim, bias=qkv_bias, **factory_kwargs)
         self.kv_proj = nn.Linear(kdim, 2 * qdim, bias=qkv_bias, **factory_kwargs)
 
         # TODO: eps should be 1 / 65530 if using fp16
-        self.q_norm = (
-            norm_layer(self.head_dim, elementwise_affine=True, eps=1e-6)
-            if qk_norm
-            else nn.Identity()
-        )
-        self.k_norm = (
-            norm_layer(self.head_dim, elementwise_affine=True, eps=1e-6)
-            if qk_norm
-            else nn.Identity()
-        )
+        self.q_norm = norm_layer(self.head_dim, elementwise_affine=True, eps=1e-6) if qk_norm else nn.Identity()
+        self.k_norm = norm_layer(self.head_dim, elementwise_affine=True, eps=1e-6) if qk_norm else nn.Identity()
         self.attn_drop = nn.Dropout(attn_drop)
         self.out_proj = nn.Linear(qdim, qdim, bias=qkv_bias, **factory_kwargs)
         self.proj_drop = nn.Dropout(proj_drop)
 
-        if self.is_ipa:
-            self.kv_proj_ip_adapter = nn.Linear(
-                kdim, 2 * qdim, bias=qkv_bias, **factory_kwargs
-            )
-            self.k_norm_ip_adapter = norm_layer(
-                self.head_dim, elementwise_affine=True, eps=1e-6
-            )
+    def forward(self, x, y, freqs_cis_img=None):
 
-    def forward(self, x, y, z, t_scale, i_scale, freqs_cis_img=None, is_ipa=False):
+        b, s1, c = x.shape     # [b, s1, D]
+        _, s2, c = y.shape     # [b, s2, 1024]
 
-        b, s1, c = x.shape  # [b, s1, D]
-        _, s2, c = y.shape  # [b, s2, 1024]
-
-        q = self.q_proj(x).view(b, s1, self.num_heads, self.head_dim)  # [b, s1, h, d]
-        kv = self.kv_proj(y).view(
-            b, s2, 2, self.num_heads, self.head_dim
-        )  # [b, s2, 2, h, d]
-        k, v = kv.unbind(dim=2)  # [b, s, h, d]
+        q = self.q_proj(x).view(b, s1, self.num_heads, self.head_dim)   # [b, s1, h, d]
+        kv = self.kv_proj(y).view(b, s2, 2, self.num_heads, self.head_dim)    # [b, s2, 2, h, d]
+        k, v = kv.unbind(dim=2) # [b, s, h, d]
         q = self.q_norm(q)
         k = self.k_norm(k)
 
         # Apply RoPE if needed
         if freqs_cis_img is not None:
             qq, _ = apply_rotary_emb(q, None, freqs_cis_img)
+            assert qq.shape == q.shape, f'qq: {qq.shape}, q: {q.shape}'
             q = qq
 
-        if torch.__version__[0] == '1':
-            q = q * self.scale
-            q = q.transpose(-2, -3).contiguous()  # q ->  B, L1, H, C - B, H, L1, C
-            k = k.permute(0, 2, 3, 1).contiguous()  # k ->  B, L2, H, C - B, H, C, L2
-            attn = q.float() @ k.float()  # attn -> B, H, L1, L2
-            attn = attn.softmax(dim=-1).to(q.dtype)  # attn -> B, H, L1, L2
-            attn = self.attn_drop(attn)
-            x = attn @ v.transpose(-2, -3)  # v -> B, L2, H, C - B, H, L2, C    x-> B, H, L1, C
-
-        elif torch.__version__[0] == '2':
-            # import pdb;pdb.set_trace()
-            q = q.transpose(-2, -3)
-            k = k.transpose(-2, -3)
-            v = v.transpose(-2, -3)
-            x = F.scaled_dot_product_attention(q, k, v, dropout_p=self.attn_drop.p)
-        else:
-            raise NotImplementedError
-        
-        context = x.transpose(1, 2)  # context -> B, H, L1, C - B, L1, H, C
-
-        if is_ipa:
-            _, s3, c = z.shape
-            kv_2 = self.kv_proj_ip_adapter(z).view(
-                b, s3, 2, self.num_heads, self.head_dim
-            )
-            k_2, v_2 = kv_2.unbind(dim=2)  # [b, s, h, d]
-            k_2 = self.k_norm_ip_adapter(k_2)
-            k_2 = k_2.permute(0, 2, 3, 1).contiguous()
-            attn_2 = q @ k_2
-            attn_2 = attn_2.softmax(dim=-1).half()
-            x_2 = attn_2 @ v_2.transpose(-2, -3)
-            context_2 = x_2.transpose(1, 2)
-            context = context * t_scale + context_2 * i_scale
+        q = q * self.scale
+        q = q.transpose(-2, -3).contiguous()        # q ->  B, L1, H, C - B, H, L1, C
+        k = k.permute(0, 2, 3, 1).contiguous()      # k ->  B, L2, H, C - B, H, C, L2
+        attn = q @ k                                # attn -> B, H, L1, L2
+        attn = attn.softmax(dim=-1)                 # attn -> B, H, L1, L2
+        attn = self.attn_drop(attn)
+        x = attn @ v.transpose(-2, -3)              # v -> B, L2, H, C - B, H, L2, C    x-> B, H, L1, C
+        context = x.transpose(1, 2)                 # context -> B, H, L1, C - B, L1, H, C
 
         context = context.contiguous().view(b, s1, -1)
         out = self.out_proj(context)  # context.reshape - B, L1, -1
