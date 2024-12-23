@@ -148,9 +148,9 @@ def get_attn_weight(weights, prefix_key, cross_attention, fuse=True):
                 for w in weight_name:
                     qkv_weight.append(weights.pop(w))
                 mid_key = "".join(qkv) + "_" if cross_attention else ""
-                if wb is "weight":
+                if wb == "weight":
                     weights[prefix_key + "qkv_proj." + mid_key + wb] = torch.cat(
-                        qkv_weight, dim=0).transpose(-1,0).contiguous()
+                        qkv_weight, dim=0).transpose(-1, 0).contiguous()
                 else:
                     weights[prefix_key + "qkv_proj." + mid_key + wb] = torch.cat(qkv_weight, dim=0)
 
