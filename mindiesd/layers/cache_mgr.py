@@ -48,12 +48,11 @@ class DitCacheConfig(CacheConfig):
 class CacheManager:
     def __init__(
         self,
-        config: CacheConfig
+        policy = None,
     ):  
-        self.method = config.method
-        if not isinstance(config, CacheConfig):
-            raise ValueError("config must be a CacheConfig instance")
-        self.cache_cls = Cache_cls[self.method](**asdict(config))
+        self.policy = policy
+        self.method = None
+        self.cache_cls = None
 
     def __call__(self, block, time_step, block_idx, hidden_states, *args, **kwargs
     ):  
@@ -68,6 +67,15 @@ class CacheManager:
         else:
             hidden_states += self._get_cache(time_step, block_idx)
         return hidden_states
+    
+    @classmethod
+    def from_config(cls, config: CacheConfig):
+        cache = cls()
+        cache.method = config.method
+        if not isinstance(config, CacheConfig):
+            raise ValueError("config must be a CacheConfig instance")
+        cache.cache_cls = Cache_cls[cache.method](**asdict(config))
+        return cache
 
     def _use_cache(self, time_step, block_idx):
         return self.cache_cls.use_cache(time_step, block_idx)
