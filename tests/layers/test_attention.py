@@ -179,7 +179,7 @@ def apply_rotary_emb(
 
     xk_out = None
     shape = [d if i == 1 or i == xq.ndim - 1 else 1 for i, d in enumerate(xq.shape)]
-    cos, sin = freqs_cis.view(*shape)
+    cos, sin = freqs_cis[0].view(*shape), freqs_cis[1].view(*shape)
     cos, sin = cos.to(xq.device), sin.to(xq.device)
     xq_out = (xq.float() * cos + rotate_half(xq.float()) * sin).type_as(xq)
     if xk is not None:
