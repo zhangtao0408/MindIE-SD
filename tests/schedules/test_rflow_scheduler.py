@@ -17,6 +17,7 @@
 import logging
 import sys
 import unittest
+from unittest.mock import patch
 from typing import List
 
 import torch
@@ -78,18 +79,11 @@ class TestValidateInitParams(unittest.TestCase):
 
 
 class TestRFlowScheduler(unittest.TestCase):
-    def setUp(self):
-        self.scheduler = RFlowScheduler(num_timesteps=500, num_sampling_steps=20)
-
-    def test_step(self):
-        pred = torch.randn([2, 4, 9, 90, 160], dtype=torch.float32)
-        timesteps = [(1.0 - i / self.scheduler.num_sampling_steps) * self.scheduler.num_timesteps
-                     for i in range(self.scheduler.num_sampling_steps)]
-        timesteps = [torch.tensor([t]) for t in timesteps]
-        i = 9
-        noise = torch.randn([1, 4, 9, 90, 160], dtype=torch.float16)
-        result = self.scheduler.step(pred, timesteps, i, noise)
-        self.assertEqual(result.shape, (1, 4, 9, 90, 160))
+    def test_init(self):
+        with patch.dict('sys.modules', {'opensora': None}):
+            with self.assertRaises(ModelInitError) as context:
+                RFlowScheduler(num_timesteps=500, num_sampling_steps=20)
+            self.assertIn("opensora library not found", str(context.exception))
 
 
 class TestValidateAddNoise(unittest.TestCase):
@@ -152,91 +146,6 @@ class TestValidateAddNoise(unittest.TestCase):
 
         with self.assertRaises(ParametersInvalid):
             _ = self.add_noise(original_samples, noise, timesteps)
-
-
-class TestValidateStep(unittest.TestCase):
-    def setUp(self):
-        self.rflowscheduler = RFlowScheduler(num_timesteps=1000, num_sampling_steps=30)
-
-    def test_invalid_pred_type(self):
-        pred = [1.0, 1.0, 1.0, 1.0, 1.0]
-        timesteps = [0.0, 1.0, 2.0, 3.0, 4.0]
-        i = 1
-        noise = torch.randn(3, 3, 3, 3, 3)
-        guidance_scale = 7.0
-
-        with self.assertRaises(ParametersInvalid):
-            self.rflowscheduler.step(pred, timesteps, i, noise, guidance_scale)
-
-    def test_invalid_pred_dim(self):
-        pred = torch.randn(3, 3, 3, 3)
-        timesteps = [0.0, 1.0, 2.0, 3.0, 4.0]
-        i = 1
-        noise = torch.randn(3, 3, 3, 3, 3)
-        guidance_scale = 7.0
-
-        with self.assertRaises(ParametersInvalid):
-            self.rflowscheduler.step(pred, timesteps, i, noise, guidance_scale)
-
-    def test_invalid_timesteps_type(self):
-        pred = torch.randn(3, 3, 3, 3, 3)
-        timesteps = "0.0, 1.0, 2.0, 3.0, 4.0"
-        i = 1
-        noise = torch.randn(3, 3, 3, 3, 3)
-        guidance_scale = 7.0
-
-        with self.assertRaises(ParametersInvalid):
-            self.rflowscheduler.step(pred, timesteps, i, noise, guidance_scale)
-    
-    def test_invalid_timesteps_dim(self):
-        pred = torch.randn(3, 3, 3, 3, 3)
-        timesteps = [0.0, 1.0, 2.0, 3.0]
-        i = 1
-        noise = torch.randn(3, 3, 3, 3, 3)
-        guidance_scale = 7.0
-
-        with self.assertRaises(ParametersInvalid):
-            self.rflowscheduler.step(pred, timesteps, i, noise, guidance_scale)
-
-    def test_invalid_i_type(self):
-        pred = torch.randn(3, 3, 3, 3, 3)
-        timesteps = [0.0, 1.0, 2.0, 3.0, 4.0]
-        i = "1"
-        noise = torch.randn(3, 3, 3, 3, 3)
-        guidance_scale = 7.0
-
-        with self.assertRaises(ParametersInvalid):
-            self.rflowscheduler.step(pred, timesteps, i, noise, guidance_scale)
-    
-    def test_invalid_i_range(self):
-        pred = torch.randn(3, 3, 3, 3, 3)
-        timesteps = [0.0, 1.0, 2.0, 3.0, 4.0]
-        i = 5
-        noise = torch.randn(3, 3, 3, 3, 3)
-        guidance_scale = 7.0
-
-        with self.assertRaises(ParametersInvalid):
-            self.rflowscheduler.step(pred, timesteps, i, noise, guidance_scale)
-
-    def test_invalid_noise_type(self):
-        pred = torch.randn(3, 3, 3, 3, 3)
-        timesteps = [0.0, 1.0, 2.0, 3.0, 4.0]
-        i = 1
-        noise = torch.randn(3, 3, 3, 3, 3).detach().numpy()
-        guidance_scale = 7.0
-
-        with self.assertRaises(ParametersInvalid):
-            self.rflowscheduler.step(pred, timesteps, i, noise, guidance_scale)
-
-    def test_invalid_guidance_scale_type(self):
-        pred = torch.randn(3, 3, 3, 3, 3)
-        timesteps = [0.0, 1.0, 2.0, 3.0, 4.0]
-        i = 1
-        noise = torch.randn(3, 3, 3, 3, 3)
-        guidance_scale = 7.0
-
-        with self.assertRaises(ParametersInvalid):
-            self.rflowscheduler.step(pred, timesteps, i, noise, guidance_scale)
 
 
 if __name__ == '__main__':
