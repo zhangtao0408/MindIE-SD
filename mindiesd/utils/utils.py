@@ -14,13 +14,51 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-
+import inspect
 import importlib
 import random
 import torch
 import numpy as np
 
 IMG_FPS = 8
+
+
+class QuantModeWrapper:
+
+    def __init__(self, objs):
+        self.objs = objs
+
+    def __getattr__(self, item):
+
+        def method_wrapper(*args, **kwargs):
+            result = False
+            for obj in self.objs:
+                attr = getattr(obj, item)
+                if callable(attr):
+                    result |= attr(*args, **kwargs)
+            return result
+        return method_wrapper
+
+    def __repr__(self):
+        return f"QuantModeWrapper({self.objs})"
+
+    def __str__(self):
+        obj_strs = [str(obj) for obj in self.objs]
+        return f"[{', '.join(obj_strs)}]"
+
+    def __getitem__(self, index):
+        return self.objs[index]
+
+
+def get_init_params(obj, cls=None):
+    names = None
+    if cls is not None:
+        names = set(list(inspect.signature(cls.__init__).parameters)[1:])
+    return {
+        name: getattr(obj, name, None)
+        for name in list(inspect.signature(obj.__class__.__init__).parameters)[1:]
+        if names is None or name in names
+    }
 
 
 def is_npu_available():

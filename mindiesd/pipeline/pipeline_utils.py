@@ -6,7 +6,7 @@
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
 #
-#     http://www.apache.org/licenses/LICENSE-2.0 
+#     http://www.apache.org/licenses/LICENSE-2.0
 #
 # Unless required by applicable law or agreed to in writing, software
 # distributed under the License is distributed on an "AS IS" BASIS,
@@ -15,18 +15,17 @@
 # limitations under the License.
 
 
-import os
+import importlib
 import inspect
 import logging
-import importlib
-from typing import Callable, Dict, List, Optional, Tuple, Union
+import os
+from typing import List, Optional, Union
 
 import torch
 from tqdm import tqdm
 
 from ..config_utils import ConfigMixin
 from ..utils import file_utils, logger, ParametersInvalid
-
 
 PIPELINE_CONFIG_NAME = "model_index.json"
 OPEN_SORA_DEFAULT_VIDEO_FRAME = 32
@@ -52,7 +51,7 @@ logger = logging.getLogger(__name__)  # init python log
 class OpenSoraPipeline(ConfigMixin):
     r"""
     Base class for all OpenSora pipelines.
-    The OpenSoraPipeline class is mainly provides `from_pretrained` method to 
+    The OpenSoraPipeline class is mainly provides `from_pretrained` method to
     initialize the OpenSora pipeline components from `config_name` file,
     and loads the weights of the components from `model_path` directory.
     """
@@ -65,7 +64,7 @@ class OpenSoraPipeline(ConfigMixin):
     @classmethod
     def from_pretrained(cls, model_path, **kwargs):
         r"""
-        The from_pretrained class method is used to initialize the OpenSora pipeline components 
+        The from_pretrained class method is used to initialize the OpenSora pipeline components
         and loads the weights of the components from the model directory.
 
         Args:
@@ -80,6 +79,7 @@ class OpenSoraPipeline(ConfigMixin):
         fps = kwargs.pop(FPS, OPEN_SORA_DEFAULT_FPS)
         enable_sequence_parallelism = kwargs.pop(ENABLE_SEQUENCE_PARALLELISM,
                                                  ENABLE_SEQUENCE_PARALLELISM_DEFAULT_VALUE)
+        use_quant = kwargs.pop('use_quant', None)
         set_patch_parallel = kwargs.pop(SET_PATCH_PARALLEL, False)
         dtype = kwargs.pop("dtype", torch.bfloat16)
         file_utils.check_path_is_none(model_path)
@@ -115,8 +115,10 @@ class OpenSoraPipeline(ConfigMixin):
                     in_channels = pipe_init_dict.get(VAE).out_channels
                     caption_channels = pipe_init_dict.get(TEXT_ENCODER).config.d_model
                     pipe_init_dict[key] = class_obj.from_pretrained(sub_folder, input_size=latent_size,
-                        in_channels=in_channels, caption_channels=caption_channels,
-                        enable_sequence_parallelism=enable_sequence_parallelism, dtype=dtype, **kwargs)
+                        in_channels=in_channels,
+                        caption_channels=caption_channels,
+                        enable_sequence_parallelism=enable_sequence_parallelism,
+                        use_quant=use_quant, dtype=dtype, **kwargs)
                 else:
                     initializer = _get_initializers().get(key, init_default)
                     pipe_init_dict[key] = initializer(class_obj, sub_folder, from_pretrained,
@@ -175,7 +177,7 @@ class DiffusionPipeline(ConfigMixin):
 
     def __init__(self):
         super().__init__()
-    
+
     @classmethod
     def from_pretrained(cls, model_path, **kwargs):
         real_path = os.path.abspath(model_path)
@@ -207,7 +209,7 @@ class DiffusionPipeline(ConfigMixin):
                 sub_folder = os.path.join(real_path, key)
                 init_dict[key] = class_obj.from_pretrained(sub_folder, **kwargs)
         return cls(**init_dict)
-    
+
 
 def rescale_noise_cfg(noise_cfg, noise_pred_text, guidance_rescale=0.0):
 

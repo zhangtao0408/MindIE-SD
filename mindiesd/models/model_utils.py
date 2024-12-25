@@ -21,8 +21,9 @@ import torch
 import torch.nn as nn
 
 from .model_load_utils import load_state_dict
-from ..config_utils import ConfigMixin
+from ..config_utils import ConfigMixin, QuantConfig
 from ..utils import file_utils
+
 from ..utils import ModelInitError
 
 DIFFUSER_SAFETENSORS_WEIGHTS_NAME = "diffusion_pytorch_model.safetensors"
@@ -44,7 +45,8 @@ class DiffusionModel(nn.Module):
     @property
     def device(self):
         return next(self.parameters()).device
-    
+
+
     @classmethod
     def from_pretrained(cls, model_path, **kwargs):
         dtype = kwargs.pop('dtype', None) # get dtype from kwargs
@@ -52,8 +54,21 @@ class DiffusionModel(nn.Module):
         file_utils.check_dir_safety(model_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
         if not issubclass(cls.config_class, ConfigMixin):
             raise ModelInitError("config_class is not subclass of ConfigMixin.")
+
+        # 2. load config_class from json
+        init_dict, _ = cls.config_class.load_config(model_path, **kwargs)
+        config = cls.config_class(**init_dict)
+
+        # 3. init model with config
+        model = cls(config)
+        if hasattr(model, "init_quantize"):
+            model.init_quantize()
+        if hasattr(model, "quant_config") and isinstance(model.quant_config, QuantConfig):
+            cls.weigths_name = f'quant_model_weight_{model.quant_config.quant_algo}.safetensors'
+            cls.weigths_name = cls.weigths_name.lower()
+
         weights_path = os.path.join(model_path, cls.weigths_name)
-        
+
         is_sharded = weights_path.endswith(".index.json")
         # 1. check weights_path and weight file
 
@@ -74,21 +89,13 @@ class DiffusionModel(nn.Module):
                 weight_file = file_utils.standardize_path(weight_file)
                 file_utils.check_file_safety(weight_file)
                 weights_path[i] = weight_file
-
-        # 2. load config_class from json
-        init_dict, _ = cls.config_class.load_config(model_path, **kwargs)
-        config = cls.config_class(**init_dict)
-
-        # 3. init model with config
-        model = cls(config)
-
         # 4. load model weights
         model = cls._load_model(model, weights_path, is_sharded)
         # 5. model to dtype
         if dtype is not None:
             model.to(dtype)
         return model
-        
+
     @classmethod
     def _load_model(cls, model, weights_path, is_sharded):
         if not is_sharded:
@@ -108,7 +115,7 @@ class DiffusionModel(nn.Module):
                     else:
                         loaded_keys = loadkey_cache
                 need_key = need_key.symmetric_difference(set(loaded_keys))
-                
+
             if len(need_key) > 0:
                 raise ModelInitError(f"The weight miss key: {need_key}")
         return model
@@ -144,7 +151,7 @@ def get_attn_weight(weights, prefix_key, cross_attention, fuse=True):
                         cache_weights[w] = weights.pop(w)
             # weights contain all the q k v weight
             if all(conds):
-                qkv_weight = [] 
+                qkv_weight = []
                 for w in weight_name:
                     qkv_weight.append(weights.pop(w))
                 weights[prefix_key + "".join(qkv) + "_proj." + wb] = torch.cat(qkv_weight, dim=0)
