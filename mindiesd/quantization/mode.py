@@ -40,7 +40,7 @@ class QuantAlgo(StrEnum):
     NO_QUANT = auto()
 
 
-W8A8_SQ_PLUGIN_LIST = [
+W8A8_SQ_LIST = [
     QuantAlgo.W8A8,
     QuantAlgo.W8A8_SQ_PER_CHANNEL,
     QuantAlgo.W8A8_SQ_PER_TENSOR,
@@ -58,8 +58,6 @@ class QuantModeDescriptor:
     per_channel: bool = field(default=False)
     per_group: bool = field(default=False)
     use_int4_weights: bool = field(default=False)
-    use_int8_kv_cache: bool = field(default=False)
-    use_fp8_kv_cache: bool = field(default=False)
     use_fp8_qdq: bool = field(default=False)
     use_fp8_rowwise: bool = field(default=False)
 
@@ -78,10 +76,6 @@ class QuantMode(IntFlag):
     PER_TOKEN = auto()
 
     PER_GROUP = auto()
-
-    INT8_KV_CACHE = auto()
-
-    FP8_KV_CACHE = auto()
 
     FP8_QDQ = auto()
 
@@ -126,12 +120,6 @@ class QuantMode(IntFlag):
             mode |= QuantMode.PER_TOKEN
         if desc.per_group:
             mode |= QuantMode.PER_GROUP
-
-        if desc.use_int8_kv_cache:
-            mode |= QuantMode.INT8_KV_CACHE
-
-        if desc.use_fp8_kv_cache:
-            mode |= QuantMode.FP8_KV_CACHE
         if desc.use_fp8_qdq:
             mode |= QuantMode.FP8_QDQ
         if desc.use_fp8_rowwise:
@@ -160,41 +148,23 @@ class QuantMode(IntFlag):
 
     @staticmethod
     def from_quant_algo(quant_algo: Optional[QuantAlgo] = None):
-        if quant_algo == QuantAlgo.W8A16:
-            quant_mode = QuantMode.use_weight_only(use_int4_weights=False)
-        elif quant_algo == QuantAlgo.W4A16:
-            quant_mode = QuantMode.use_weight_only(use_int4_weights=True)
-        elif quant_algo == QuantAlgo.W4A16_AWQ:
-            quant_mode = QuantMode.use_weight_only(use_int4_weights=True, per_group=True)
-        elif quant_algo == QuantAlgo.W4A8_AWQ:
-            quant_mode = QuantMode.use_weight_only(use_int4_weights=True, per_group=True)
-        elif quant_algo == QuantAlgo.W4A16_GPTQ:
-            quant_mode = QuantMode.use_weight_only(use_int4_weights=True, per_group=True)
-        elif quant_algo == QuantAlgo.W8A16_GPTQ:
-            quant_mode = QuantMode.use_weight_only(use_int4_weights=False, per_group=True)
-        elif quant_algo == QuantAlgo.W8A8_SQ_PER_CHANNEL:
-            quant_mode = QuantMode.use_smooth_quant(per_token=False, per_channel=True)
-        elif quant_algo == QuantAlgo.W8A8_SQ_PER_TENSOR:
-            quant_mode = QuantMode.use_smooth_quant(per_token=False, per_channel=False)
-        elif quant_algo == QuantAlgo.W8A8_SQ_PER_CHANNEL_PER_TENSOR:
-            quant_mode = QuantMode.use_smooth_quant(per_token=False, per_channel=True)
-        elif quant_algo == QuantAlgo.W8A8:
-            quant_mode = QuantMode.use_smooth_quant(per_token=False, per_channel=False)
-        elif quant_algo == QuantAlgo.W8A8_SQ_PER_CHANNEL_PER_TOKEN:
-            quant_mode = QuantMode.use_smooth_quant(per_token=True, per_channel=True)
-        elif quant_algo == QuantAlgo.W8A8_SQ_PER_TENSOR_PER_TOKEN:
-            quant_mode = QuantMode.use_smooth_quant(per_token=True, per_channel=False)
-        elif quant_algo == QuantAlgo.FP8:
-            desc = QuantModeDescriptor()
-            desc.use_fp8_qdq = True
-            quant_mode = QuantMode.from_descriptor(desc)
-        elif quant_algo == QuantAlgo.FP8_PER_CHANNEL_PER_TOKEN:
-            desc = QuantModeDescriptor()
-            desc.use_fp8_rowwise = True
-            quant_mode = QuantMode.from_descriptor(desc)
-        else:
-            quant_mode = QuantMode(0)
-        return quant_mode
+        quant_mode_map = {
+            QuantAlgo.W8A16: QuantMode.use_weight_only(use_int4_weights=False),
+            QuantAlgo.W4A16: QuantMode.use_weight_only(use_int4_weights=True),
+            QuantAlgo.W4A16_AWQ: QuantMode.use_weight_only(use_int4_weights=True, per_group=True),
+            QuantAlgo.W4A8_AWQ: QuantMode.use_weight_only(use_int4_weights=True, per_group=True),
+            QuantAlgo.W4A16_GPTQ: QuantMode.use_weight_only(use_int4_weights=True, per_group=True),
+            QuantAlgo.W8A16_GPTQ: QuantMode.use_weight_only(use_int4_weights=False, per_group=True),
+            QuantAlgo.W8A8_SQ_PER_CHANNEL: QuantMode.use_smooth_quant(per_token=False, per_channel=True),
+            QuantAlgo.W8A8_SQ_PER_TENSOR: QuantMode.use_smooth_quant(per_token=False, per_channel=False),
+            QuantAlgo.W8A8_SQ_PER_CHANNEL_PER_TENSOR: QuantMode.use_smooth_quant(per_token=False, per_channel=True),
+            QuantAlgo.W8A8: QuantMode.use_smooth_quant(per_token=False, per_channel=False),
+            QuantAlgo.W8A8_SQ_PER_CHANNEL_PER_TOKEN: QuantMode.use_smooth_quant(per_token=True, per_channel=True),
+            QuantAlgo.W8A8_SQ_PER_TENSOR_PER_TOKEN: QuantMode.use_smooth_quant(per_token=True, per_channel=False),
+            QuantAlgo.FP8: QuantMode.from_descriptor(QuantModeDescriptor(use_fp8_qdq=True)),
+            QuantAlgo.FP8_PER_CHANNEL_PER_TOKEN: QuantMode.from_descriptor(QuantModeDescriptor(use_fp8_rowwise=True)),
+        }
+        return quant_mode_map.get(quant_algo, QuantMode(0))
 
     def is_int8_weight_only(self):
         return self._all(self.INT8_WEIGHTS, self.WEIGHTS_AND_ACTIVATION)
@@ -232,15 +202,6 @@ class QuantMode(IntFlag):
     def has_per_group_scaling(self):
         return self._any(self.PER_GROUP)
 
-    def has_int8_kv_cache(self):
-        return self._any(self.INT8_KV_CACHE)
-
-    def has_fp8_kv_cache(self):
-        return self._any(self.FP8_KV_CACHE)
-
-    def has_kv_cache_quant(self):
-        return self._any(self.INT8_KV_CACHE | self.FP8_KV_CACHE)
-
     def has_fp8_qdq(self):
         return self._any(self.FP8_QDQ)
 
@@ -249,12 +210,6 @@ class QuantMode(IntFlag):
 
     def has_weight_quant(self):
         return self._any(self.INT4_WEIGHTS | self.INT8_WEIGHTS)
-
-    def set_int_kv_cache(self):
-        return self | self.INT8_KV_CACHE
-
-    def set_fp8_kv_cache(self):
-        return self | self.FP8_KV_CACHE
 
     def set_fp8_qdq(self):
         return self | self.FP8_QDQ
@@ -270,8 +225,6 @@ class QuantMode(IntFlag):
             "per_group": self.has_per_group_scaling(),
             "use_fp8_qdq": self.has_fp8_qdq(),
             "use_fp8_rowwise": self.has_fp8_rowwise(),
-            "use_int8_kv_cache": self.has_int8_kv_cache(),
-            "use_fp8_kv_cache": self.has_fp8_kv_cache(),
             "use_weight_only": self.is_weights_only(),
             "weight_only"
             "_precision": 'int8' if self.is_int8_weight_only() else 'int4',

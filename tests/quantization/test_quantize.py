@@ -30,40 +30,35 @@ class TestSmoothQuantize(unittest.TestCase):
     def test_smooth_quantize_atb_mode_with_adalayernorm(self):
         layer = AdaLayerNorm(hidden_size=[2, 256])
         cfg = QuantConfig()
-        dtype = torch.float16
-        quant_layer, is_modified = smooth_quantize_atb_mode("test_layer", layer, cfg, dtype)
+        quant_layer, is_modified = smooth_quantize_atb_mode("test_layer", layer, cfg)
         self.assertIsInstance(quant_layer, QuantAdaLayerNorm)
         self.assertTrue(is_modified)
 
     def test_smooth_quantize_atb_mode_with_linear(self):
         layer = nn.Linear(10, 10)
         cfg = QuantConfig()
-        dtype = torch.float16
-        quant_layer, is_modified = smooth_quantize_atb_mode("test_layer", layer, cfg, dtype)
+        quant_layer, is_modified = smooth_quantize_atb_mode("test_layer", layer, cfg)
         self.assertIsInstance(quant_layer, QuantLinear)
         self.assertTrue(is_modified)
 
     def test_smooth_quantize_atb_mode_with_unsupported_layer(self):
         layer = nn.ReLU()
         cfg = QuantConfig()
-        dtype = torch.float16
-        quant_layer, is_modified = smooth_quantize_atb_mode("test_layer", layer, cfg, dtype)
+        quant_layer, is_modified = smooth_quantize_atb_mode("test_layer", layer, cfg)
         self.assertEqual(quant_layer, layer)
         self.assertFalse(is_modified)
 
     def test_smooth_quantize_with_supported_algo(self):
         layer = nn.Linear(10, 10)
         cfg = QuantConfig(quant_algo=QuantAlgo.W8A8)
-        dtype = torch.float16
-        quant_layer, is_modified = smooth_quantize("test_layer", layer, cfg, dtype)
+        quant_layer, is_modified = smooth_quantize("test_layer", layer, cfg)
         self.assertIsInstance(quant_layer, QuantLinear)
         self.assertTrue(is_modified)
 
     def test_smooth_quantize_with_unsupported_algo(self):
         layer = nn.Linear(10, 10)
         cfg = QuantConfig(quant_algo=QuantAlgo.FP8)
-        dtype = torch.float16
-        quant_layer, is_modified = smooth_quantize("test_layer", layer, cfg, dtype)
+        quant_layer, is_modified = smooth_quantize("test_layer", layer, cfg)
         self.assertEqual(quant_layer, layer)
         self.assertFalse(is_modified)
 
@@ -84,7 +79,7 @@ class TestQuantize(unittest.TestCase):
 
     def test_quantize_with_excluded_layer(self):
         model = nn.Sequential(nn.Linear(10, 10))
-        cfg = LayerQuantConfig(exclude_layers=["0.weight"])
+        cfg = LayerQuantConfig(exclude_layers=tuple(["0.weight"]))
         quantized_model = quantize(model, cfg)
         self.assertEqual(quantized_model, model)
 

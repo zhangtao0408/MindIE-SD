@@ -19,14 +19,13 @@ import dataclasses
 import inspect
 import json
 import os
-from functools import cached_property
+from functools import cached_property, wraps
 from typing import Dict, Optional, Tuple, List
 
-from mindiesd.quantization import QuantAlgo, QuantMode, W8A8_SQ_PLUGIN_LIST
+from mindiesd.quantization import QuantAlgo, QuantMode, W8A8_SQ_LIST
 from mindiesd.utils import QuantModeWrapper
-
 from .utils import file_utils
-from .utils import logger, ParametersInvalid
+from .utils import logger, ParametersInvalid, ModelInitError
 
 
 class ConfigMixin:
@@ -72,16 +71,7 @@ class ConfigMixin:
             init_keys.remove('kwargs')
 
         init_dict = {}
-        quant_config = config_dict.get('quantization', None)
-        if quant_config is not None and quant_config.get('quant_algo', None) is not None:
-            quant_des_name = f'quant_model_description_{quant_config["quant_algo"]}.json'
-            quant_des_path = os.path.join(model_path, quant_des_name.lower())
-            quant_des_dict = _load_json_dict(quant_des_path)  # 这里有safe open的检查
-            exclude_layers = [k for k, v in quant_des_dict.items() if v == "FLOAT"]
-            quantized_layers = {k: {"quant_algo": QuantAlgo(v)} for k, v in quant_des_dict.items() if v != "FLOAT"}
-            if isinstance(quant_config, dict):
-                quant_config.update({'exclude_layers': tuple(exclude_layers)})
-                quant_config.update({'quantized_layers': quantized_layers})
+        cls.update_quant_cfg_from_json(model_path, config_dict)
         for key in init_keys:
             # if key in config, use config
             if key in config_dict:
@@ -94,12 +84,50 @@ class ConfigMixin:
             logger.warning("%s was not found in config and kwargs! Use default values.", init_keys - in_keys)
         return init_dict, config_dict
 
+    @classmethod
+    def update_quant_cfg_from_json(cls, model_path, config_dict):
+        quant_config = config_dict.get('quantization', None)
+        quant_algo_str = "quant_algo"
+        if isinstance(quant_config, dict) and quant_config.get(quant_algo_str, None) is not None:
+            quant_des_name = f'quant_model_description_{quant_config[quant_algo_str]}.json'
+            quant_des_path = os.path.join(model_path, quant_des_name.lower())
+            quant_des_dict = _load_json_dict(quant_des_path)  # 这里有safe open的检查
+            exclude_layers = [k for k, v in quant_des_dict.items() if v == "FLOAT"]
+            quantized_layers = {k: {quant_algo_str: QuantAlgo(v)} for k, v in quant_des_dict.items() if v != "FLOAT"}
+            quant_config.update({'exclude_layers': tuple(exclude_layers)})
+            quant_config.update({'quantized_layers': quantized_layers})
+            quant_config.update({quant_algo_str: QuantAlgo(quant_config.get(quant_algo_str))})
+
     def _init(self, value):
         init_signature = inspect.signature(self.__init__)
         parameters = init_signature.parameters
         for param_name, _ in parameters.items():
             if param_name != 'self':
-                setattr(self, param_name, value[param_name])  
+                setattr(self, param_name, value[param_name])
+
+
+def validate_quant_config_init_params(func):
+    @wraps(func)
+    def wrapper(self):
+        # 校验 quant_algo
+        if self.quant_algo is not None and not isinstance(self.quant_algo, QuantAlgo):
+            raise ModelInitError(
+                f"self.quant_algo must be an instance of QuantAlgo, need QuantAlgo, actually{type(self.quant_algo)}")
+
+        # 校验 exclude_layers
+        if self.exclude_layers is not None:
+            if not isinstance(self.exclude_layers, tuple):
+                raise ModelInitError("self.exclude_layers must be a tuple")
+            for layer in self.exclude_layers:
+                if not isinstance(layer, str):
+                    raise ModelInitError("Items in exclude_layers must be strings")
+
+        # 调用原函数
+        result = func(self)
+
+        return result
+
+    return wrapper
 
 
 @dataclasses.dataclass
@@ -108,9 +136,13 @@ class QuantConfig:
 
     exclude_layers: Optional[Tuple[str]] = None
 
+    @validate_quant_config_init_params
+    def __post_init__(self):
+        pass
+
     @property
     def use_plugin_sq(self):
-        return self.quant_algo in W8A8_SQ_PLUGIN_LIST
+        return self.quant_algo in W8A8_SQ_LIST
 
     @classmethod
     def from_dict(cls, config: dict):
@@ -135,22 +167,47 @@ class QuantConfig:
         return dataclasses.asdict(self)
 
 
+def validate_layer_quant_config_init_params(func):
+    @wraps(func)
+    def wrapper(self):
+        # 校验 self.quant_algo
+        if self.quant_algo is not None and not isinstance(self.quant_algo, QuantAlgo):
+            raise ModelInitError(
+                f"self.quant_algo must be an instance of QuantAlgo, need QuantAlgo, actually{type(self.quant_algo)}")
+
+        if self.quantized_layers is not None:
+            if not isinstance(self.quantized_layers, dict):
+                raise ModelInitError("self.quantized_layers must be a dictionary")
+            for name, layer_config in self.quantized_layers.items():
+                if not isinstance(name, str):
+                    raise ModelInitError("Keys in self.quantized_layers must be strings")
+                if not isinstance(layer_config, QuantConfig):
+                    raise ModelInitError("Values in self.quantized_layers must be instances of QuantConfig")
+
+        # 校验 self.exclude_layers
+        if self.exclude_layers is not None:
+            if not isinstance(self.exclude_layers, list):
+                raise ModelInitError("self.exclude_layers must be a list")
+            for layer in self.exclude_layers:
+                if not isinstance(layer, str):
+                    raise ModelInitError("Items in self.exclude_layers must be strings")
+
+        # 调用原函数
+        result = func(self)
+
+        return result
+
+    return wrapper
+
+
 @dataclasses.dataclass
 class LayerQuantConfig(QuantConfig):
     quant_algo: Optional[QuantMode] = None
     quantized_layers: Optional[Dict[str, QuantConfig]] = None
-    exclude_layers: Optional[List[str]] = None
+    exclude_layers: Optional[Tuple[str]] = None
 
-    def __init__(self,
-                 *,
-                 quant_algo: Optional[QuantAlgo] = None,
-                 quantized_layers: Optional[Dict[str, QuantConfig]] = None,
-                 exclude_layers: Optional[List[str]] = None,
-                 **kwargs):
-        super().__init__(quant_algo=quant_algo, exclude_layers=exclude_layers, **kwargs)
-        self.quant_algo = quant_algo
-        self.quantized_layers = quantized_layers
-        self.exclude_layers = exclude_layers
+    @validate_quant_config_init_params
+    def __post_init__(self):
         self.auto_quant_mode = {}
         if self.quantized_layers:
             for name, layer_config in self.quantized_layers.items():
@@ -158,8 +215,6 @@ class LayerQuantConfig(QuantConfig):
                     name:
                         QuantMode.from_quant_algo(layer_config.quant_algo)
                 })
-        for key in kwargs:
-            logger.warning(f"Warnning: {key} is not used in LayerQuantConfig")
 
     @property
     def layer_quant_mode(self) -> Dict[str, QuantMode]:
