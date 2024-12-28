@@ -193,6 +193,7 @@ class ReconstitutionAttention(nn.Module):
         scale_attention: bool = True,
         eps: float = 1e-5,
         processor: Optional["AttnProcessor"] = None,
+        out_dim: int = None,
     ):
         r"""
         Attention layer init function.
@@ -266,10 +267,11 @@ class ReconstitutionAttention(nn.Module):
         
         # Additional qkv linear for Multi-Modal Diffusion Transformer
         if add_proj_dim is not None:
-            self.add_qkv_proj = nn.Linear(add_proj_dim, 3 * hidden_size, bias=add_proj_bias) # 3: qkv
+            self.add_qkv_proj = QKVLinear(add_proj_dim, hidden_size, add_proj_bias)
 
         # OutLinear
-        self.out_proj = nn.Linear(hidden_size, attention_dim, bias=out_proj_bias)
+        self.out_dim = out_dim if out_dim is not None else attention_dim
+        self.out_proj = nn.Linear(hidden_size, self.out_dim, bias=out_proj_bias)
         
         # Additional out linear for Multi-Modal Diffusion Transformer
         if add_proj_dim is not None:
@@ -478,18 +480,22 @@ class JointAttnProcessor:
         encoder_seqlen = encoder_hidden_states.shape[1]
 
         # joint attention linear
-        qkv = attn.qkv_proj(hidden_states) 
-        add_qkv = attn.add_qkv_proj(encoder_hidden_states)
-        qkv = torch.cat([qkv, add_qkv], dim=1)
-        qkv = qkv.reshape(batch_size, -1, 3, attn.num_heads, attn.head_dim) # 3: q,k,v
+        q, k, v = attn.qkv_proj(hidden_states) 
+        add_q, add_k, add_v = attn.add_qkv_proj(encoder_hidden_states)
 
-        query, key, value = qkv.permute(2, 0, 3, 1, 4).unbind(0) # B S 3 N D -> 3 B N S D -> 3 * B N S D
+        query = torch.cat([q, add_q], dim=1)
+        key = torch.cat([k, add_k], dim=1)
+        value = torch.cat([v, add_v], dim=1)
+
+        query = query.reshape(batch_size, -1, attn.num_heads, attn.pad_dim).transpose(1, 2)  # BNSD
+        key = key.reshape(batch_size, -1, attn.num_heads, attn.pad_dim).transpose(1, 2)  # BNSD
+        value = value.reshape(batch_size, -1, attn.num_heads, attn.pad_dim).transpose(1, 2)  # BNSD
 
         # need replaced by dispatch flash_attention function
         hidden_states = npu_flash_attn_func(
             query, key, value, attn_mask=attention_mask, scale=attn.scale_value)
         # transform the hidden_states layout from BNSD to BSH
-        hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.head_dim)
+        hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.pad_dim)
         
         hidden_states, encoder_hidden_states = hidden_states.split([seqlen, encoder_seqlen], dim=1)
         hidden_states = attn.out_proj(hidden_states)
@@ -646,3 +652,58 @@ class OpenSoraPlanAttnProcessor:
         """
         x = repeat(x, 's b d -> s (k b) d', k=self.sparse_n)
         return x
+
+
+class HunyuanAttnProcessor:
+    """
+    The Hunyuan attention processor.
+    """
+    def __call__(
+        self,
+        attn: ReconstitutionAttention,
+        hidden_states: torch.Tensor,
+        encoder_hidden_states: Optional[torch.Tensor] = None,
+        attention_mask: Optional[torch.Tensor] = None,
+        rotary_emb: Optional[torch.Tensor] = None,
+        **kwargs,
+    ) -> torch.Tensor:
+
+        if hidden_states is None:
+            raise ParametersInvalid("Input hidden_states should not be none.")
+
+        # only support BNC now.
+        if hidden_states.ndim != 3: # 3: BNC
+            raise ParametersInvalid(f"The dimensions of hidden_states should be 3, but got {hidden_states.ndim}")
+
+        batch_size = hidden_states.shape[0]
+        
+        if attn.is_cross_attention:
+            query, key, value = attn.qkv_proj(hidden_states, encoder_hidden_states)
+        else:
+            query, key, value = attn.qkv_proj(hidden_states)
+
+        query = query.reshape(batch_size, -1, attn.num_heads, attn.pad_dim).transpose(1, 2)  # BNSD
+        key = key.reshape(batch_size, -1, attn.num_heads, attn.pad_dim).transpose(1, 2)  # BNSD
+        value = value.reshape(batch_size, -1, attn.num_heads, attn.pad_dim).transpose(1, 2)  # BNSD
+        
+        # norm q and k
+        query = attn.norm_q(query)
+        key = attn.norm_k(key)
+
+        # position embedding q and k
+        query = attn.position_embedding(query, rotary_emb)
+        if not attn.is_cross_attention:
+            key = attn.position_embedding(key, rotary_emb)
+
+        # need replaced by dispatch flash_attention function
+        hidden_states = torch_npu.npu_fusion_attention(
+            query, key, value,
+            head_num=attn.num_heads,
+            input_layout="BNSD",
+            scale=attn.scale_value,
+        )[0]
+
+        # transform the hidden_states layout from BNSD to BSH
+        hidden_states = hidden_states.transpose(1, 2).reshape(batch_size, -1, attn.num_heads * attn.pad_dim)
+        hidden_states = attn.out_proj(hidden_states)
+        return hidden_states
