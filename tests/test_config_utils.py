@@ -24,7 +24,7 @@ import unittest
 from typing import Dict, List
 
 from mindiesd.config_utils import ConfigMixin, QuantConfig, LayerQuantConfig
-from mindiesd.quantization import QuantAlgo, QuantMode, W8A8_SQ_PLUGIN_LIST
+from mindiesd.quantization import QuantAlgo, QuantMode, W8A8_SQ_LIST
 from mindiesd.utils import QuantModeWrapper
 
 logger = logging.getLogger()
@@ -94,11 +94,11 @@ class TestConfigMixin(unittest.TestCase):
 class TestQuantConfig(unittest.TestCase):
 
     def test_use_plugin_sq(self):
-        # Test when quant_algo is in W8A8_SQ_PLUGIN_LIST
-        config = QuantConfig(quant_algo=W8A8_SQ_PLUGIN_LIST[0])
+        # Test when quant_algo is in W8A8_SQ_LIST
+        config = QuantConfig(quant_algo=W8A8_SQ_LIST[0])
         self.assertTrue(config.use_plugin_sq)
 
-        # Test when quant_algo is not in W8A8_SQ_PLUGIN_LIST
+        # Test when quant_algo is not in W8A8_SQ_LIST
         config = QuantConfig(quant_algo=QuantAlgo.NO_QUANT)
         self.assertFalse(config.use_plugin_sq)
 

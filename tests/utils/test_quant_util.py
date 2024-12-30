@@ -83,7 +83,7 @@ class TestGetInitParams(unittest.TestCase):
         self.assertEqual(get_init_params(obj), expected_params)
 
         # Test that get_init_params with a class argument returns the correct parameters
-        expected_params_with_class = {'a': 1, 'b': 2}
+        expected_params_with_class = {'a': 1, 'b': 2, 'c': 3}
         self.assertEqual(get_init_params(obj, SampleClass), expected_params_with_class)
 
 if __name__ == '__main__':

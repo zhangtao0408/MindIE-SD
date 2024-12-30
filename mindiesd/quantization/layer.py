@@ -23,8 +23,8 @@ import torch_npu
 class QuantAdaLayerNorm(nn.Module):
     def __init__(self, hidden_size, eps=1e-6, dtype=torch.float16, fuse_algo=None):
         super(QuantAdaLayerNorm, self).__init__()
-        self.input_scale = nn.Parameter(torch.ones(1, dtype=dtype), requires_grad=False)
-        self.input_offset = nn.Parameter(torch.zeros(1, dtype=torch.int8), requires_grad=False)
+        self.input_scale = nn.Parameter(torch.empty(1, dtype=dtype), requires_grad=False)
+        self.input_offset = nn.Parameter(torch.empty(1, dtype=torch.int8), requires_grad=False)
         self.hidden_size = hidden_size
         self.eps = eps
         layernorm_param = torch_atb.LayerNormParam()
@@ -63,12 +63,12 @@ class QuantLinear(nn.Module):
         else:
             self.init_dynamic_quant_param()
 
-        self.weight = nn.Parameter(torch.ones((out_features, in_features), dtype=torch.int8), requires_grad=False)
         if bias:
             self.bias = nn.Parameter(torch.empty(out_features), requires_grad=False)
 
     def forward(self, x):
-        if x.ndim > 3:
+        # dynamic场景算子虽然也支持3维，但性能会劣化，这里展平做运算
+        if x.ndim > 3 or (x.ndim == 3 and self.is_dynamic):
             return self.flatten_linear(x)
         output = self.quant_matmul(x)
         return output
@@ -96,12 +96,12 @@ class QuantLinear(nn.Module):
             output = self.linear.forward([x_int8, self.weight, self.quant_bias, self.deq_scale])[0]
         else:
             if not self.fuse_algo:
-                x_int8, input_scale = torch_npu.npu_dynamic_quant(x)
-                scale = input_scale[0, :].to(torch.float).clone()
+                x_int8, input_scale = self.quant.forward([x])
+
             else:
                 x_int8 = x
-            output = torch_npu.npu_quant_matmul(x_int8, self.weight.t(), self.weight_scale.to(torch.float),
-                                                pertoken_scale=scale, output_dtype=self.dtype)
+            output = torch_npu.npu_quant_matmul(x_int8, self.weight, self.weight_scale,
+                                                pertoken_scale=input_scale, output_dtype=self.dtype)
         return output
 
     def init_static_quant_param(self):
@@ -110,7 +110,7 @@ class QuantLinear(nn.Module):
 
         self.quant_bias = nn.Parameter(torch.empty(self.output_feature, dtype=torch.int32), requires_grad=False)
         deq_scale_type = torch.int64 if self.dtype == torch.float16 else torch.float32
-        self.deq_scale = nn.Parameter(torch.ones(self.output_feature, dtype=deq_scale_type), requires_grad=False)
+        self.deq_scale = nn.Parameter(torch.empty(self.output_feature, dtype=deq_scale_type), requires_grad=False)
 
         linear_param = torch_atb.LinearParam()
         linear_param.has_bias = True
@@ -118,15 +118,19 @@ class QuantLinear(nn.Module):
         linear_param.transpose_a = False
         linear_param.transpose_b = True
         self.linear = torch_atb.Operation(linear_param)
+        self.weight = nn.Parameter(torch.empty((self.output_feature, self.input_feature), dtype=torch.int8),
+            requires_grad=False)
 
     def init_dynamic_quant_param(self):
         if not self.fuse_algo:
             self.init_dynamic_no_fuse_param()
-        self.weight_scale = nn.Parameter(torch.ones(self.output_feature, dtype=self.dtype), requires_grad=False)
+        self.weight_scale = nn.Parameter(torch.empty(self.output_feature, dtype=self.dtype), requires_grad=False)
+        self.weight = nn.Parameter(torch.empty((self.input_feature, self.output_feature), dtype=torch.int8),
+                                   requires_grad=False)
 
     def init_static_no_fuse_param(self):
-        self.input_scale = nn.Parameter(torch.ones(1, dtype=self.dtype), requires_grad=False)
-        self.input_offset = nn.Parameter(torch.zeros(1, dtype=self.dtype), requires_grad=False)
+        self.input_scale = nn.Parameter(torch.empty(1, dtype=self.dtype), requires_grad=False)
+        self.input_offset = nn.Parameter(torch.empty(1, dtype=self.dtype), requires_grad=False)
 
         elewise_param = torch_atb.ElewiseParam()
         elewise_param.elewise_type = torch_atb.ElewiseParam.ElewiseType.ELEWISE_QUANT_PER_CHANNEL
