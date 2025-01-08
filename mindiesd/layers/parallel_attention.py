@@ -20,7 +20,7 @@ import torch
 import torch_npu
 
 
-def gather_parrellel_gA(
+def gather_parrellel_ga(
     qkv_list: List[torch.Tensor],
     head_dim,
     world_size,

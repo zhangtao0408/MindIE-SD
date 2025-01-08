@@ -24,7 +24,8 @@ class AdaStep:
     """
     The Adastep class is designed to optimize the sampling process in a diffusion model,
     """
-    def __init__(self, skip_thr=0.015, max_skip_steps=4, decay_ratio=0.99, device="npu", forward_value=None, step_value=None):
+    def __init__(self, skip_thr=0.015, max_skip_steps=4, decay_ratio=0.99,
+                 device="npu", forward_value=None, step_value=None):
         """
         Args:
         skip_thr (float): The threshold for determining whether to skip a step based on the change in latent variables.
@@ -74,14 +75,14 @@ class AdaStep:
         return noise_pred
     
     @staticmethod
-    def _get_input(input, inptype):
-        if isinstance(inptype, type):
-            if inptype is tuple:
-                return input[0]
+    def _get_input(input_value, inp_type):
+        if isinstance(inp_type, type):
+            if inp_type is tuple:
+                return input_value[0]
             else:
-                return input
+                return input_value
         else:
-            return input[inptype]
+            return input_value[inp_type]
         
     @staticmethod
     def _return_output(output, outptype):
