@@ -14,9 +14,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-import torch
 import functools
 from functools import reduce
+
+import torch
+
 
 class AdaStep:
     """
@@ -57,22 +59,41 @@ class AdaStep:
         The noise prediction from the transformer function.
         """
         if self.if_skip and torch.all(self.skip_vote):
-            # return self.skip_noise_pred if self.forwardretype == torch.Tensor else (self.skip_noise_pred)
-            return self._return_input(self.skip_noise_pred, self.forwardretype)
+            return self._return_output(self.skip_noise_pred, self.forwardretype)
         
         noise_pred = transformer(*model_args, **model_kwargs)
         if not self.forwardretype: 
             if isinstance(noise_pred, tuple):
-                # self.skip_noise_pred = noise_pred[0]
                 self.forwardretype = tuple
             elif isinstance(noise_pred, torch.Tensor):
-                # self.skip_noise_pred = noise_pred
                 self.forwardretype = torch.Tensor
             else:
                 raise(ValueError, "transformer need return a tuple which the first element is the result" 
                         "or a Tensor. Otherwith please input the `forward_value`")
         self.skip_noise_pred = self._get_input(noise_pred, self.forwardretype)
         return noise_pred
+    
+    @staticmethod
+    def _get_input(input, inptype):
+        if isinstance(inptype, type):
+            if inptype is tuple:
+                return input[0]
+            else:
+                return input
+        else:
+            return input[inptype]
+        
+    @staticmethod
+    def _return_output(output, outptype):
+        if isinstance(outptype, type):
+            if outptype is tuple:
+                return (output,)
+            else:
+                return output
+        elif isinstance(outptype, str):
+            return {outptype : output}
+        else:
+            return (0,) * outptype + (output,)     
     
     def set_param(self, skip_thr=None, max_skip_steps=None, decay_ratio=None, device=None):
         """
@@ -144,35 +165,15 @@ class AdaStep:
         if abs((cur_diff + prev_prev_diff) / 2 - prev_diff) <= prev_diff * self.skip_thr:
             return True
         return False
-
-    def _get_input(self, input, inptype):
-        if isinstance(inptype, type):
-            if inptype is tuple:
-                return input[0]
-            else:
-                return input
-        else:
-            return input[inptype]
-         
-    def _return_input(self, input, inptype):
-        if isinstance(inptype, type):
-            if inptype is tuple:
-                return (input,)
-            else:
-                return input
-        elif isinstance(inptype, str):
-            return {inptype : input}
-        else:
-            return (0,)*inptype + (input, )
-
+    
 
 class SamplingOptm:
-    def __init__(self, pipe, dit_forward= "transformer.forward", scheduler_step="scheduler.step", 
-                    forward_value=None, step_value=None, parallel = False, group=None, config=None):
+    def __init__(self, pipe, dit_forward="transformer.forward", scheduler_step="scheduler.step", 
+                    forward_value=None, step_value=None, parallel=False, group=None, config=None):
         self.parallel = parallel
         self.group = group
         self.skip = False
-        if config and config["method"]=="AdaStep":
+        if config and config["method"] == "AdaStep":
             self.skip = True
             ditforward_lst = dit_forward.split(".")
             schedulerstep_lst = scheduler_step.split(".")
@@ -182,7 +183,7 @@ class SamplingOptm:
             self.forward = ditforward_lst.pop()
             self.ori_dit = reduce(getattr, ditforward_lst, self.pipe)
 
-            self.ori_step = reduce(getattr, schedulerstep_lst, self.pipe ) 
+            self.ori_step = reduce(getattr, schedulerstep_lst, self.pipe) 
             self.step = schedulerstep_lst.pop()
             self.ori_scheduler = reduce(getattr, schedulerstep_lst, self.pipe)
 
@@ -190,6 +191,16 @@ class SamplingOptm:
             max_skip_steps = config.get("max_skip_steps", 4)
             decay_ratio = config.get("decay_ratio", 0.99)
             self.skip_strategy = AdaStep(skip_thr=shik_thr, max_skip_steps=max_skip_steps, decay_ratio=decay_ratio)
+
+    def __enter__(self):
+        if self.skip:
+            self._sub_forward()
+            self._sub_step()
+
+    def __exit__(self, t, v, trace):
+        if self.skip:
+            self._revert_forward()
+            self._revert_step()
 
     def _sub_forward(self):
         @functools.wraps(self.ori_forward)
@@ -205,7 +216,6 @@ class SamplingOptm:
             self.skip_strategy.update_strategy(latents, self.parallel, self.group)
             return latents
         setattr(self.ori_scheduler, self.step, _optm_step)
-
         
     def _revert_forward(self):
         setattr(self.ori_dit, self.forward, self.ori_forward)
@@ -213,12 +223,3 @@ class SamplingOptm:
     def _revert_step(self):
         setattr(self.ori_scheduler, self.step, self.ori_step)
 
-    def __enter__(self):
-        if self.skip:
-            self._sub_forward()
-            self._sub_step()
-
-    def __exit__(self, t, v, trace):
-        if self.skip:
-            self._revert_forward()
-            self._revert_step()

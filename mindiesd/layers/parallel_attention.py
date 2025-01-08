@@ -14,26 +14,25 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+from typing import List
+
 import torch
-import torch.distributed as dist
 import torch_npu
 
-def Gather_Parrellel_FA(
-    q: torch.Tensor,
-    k: torch.Tensor,
-    v: torch.Tensor,
+
+def gather_parrellel_gA(
+    qkv_list: List[torch.Tensor],
     head_dim,
     world_size,
     num_head_split=8,
 ):
-
+    q, k, v = qkv_list
     scale_value = head_dim ** -0.5
     q_list = q.chunk(num_head_split, dim=1)
 
     kv = torch.cat((k, v), dim=0)
     kv_list = kv.chunk(num_head_split, dim=1)
     kv_split = kv_list[0].contiguous()
-    ## n = n// world_size
     b, n, s, d = kv_split.shape
     kv_full = torch.empty([world_size, b, n, s, d], dtype=kv_split.dtype, device=kv_split.device)
     torch.distributed.all_gather_into_tensor(kv_full, kv_split)
@@ -43,7 +42,7 @@ def Gather_Parrellel_FA(
     for step in range(num_head_split):
         k, v = kv_full.chunk(2, dim=0)
         if step != num_head_split - 1:
-            kv_split = kv_list[step+1].contiguous()
+            kv_split = kv_list[step + 1].contiguous()
             b, n, s, d = kv_split.shape
             kv_full = torch.empty([world_size, b, n, s, d], dtype=kv_split.dtype, device=kv_split.device)
             req = torch.distributed.all_gather_into_tensor(kv_full, kv_split, async_op=True)
