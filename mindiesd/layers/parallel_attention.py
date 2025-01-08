@@ -67,8 +67,7 @@ def gather_parrellel_ga(
             head_num=k.shape[1],
             input_layout="BNSD",
             scale=scale_value,
-            pre_tockens=2147483647,
-            next_tockens=2147483647)[0]
+            )[0]
         out.append(output)
 
         if step != num_head_split - 1:
