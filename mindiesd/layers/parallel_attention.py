@@ -26,6 +26,21 @@ def gather_parrellel_ga(
     world_size,
     num_head_split=8,
 ):
+    """
+    All Gather key-value pairs in parallel for Flash attention .
+
+
+    Args:
+        qkv_list (List[torch.Tensor]): A list containing query (q), key (k), and value (v) tensors.
+                the key and value should in the shape [B N S D]
+        head_dim (int): The dimension of each attention head.
+        world_size (int): The number of distributed processes.
+        num_head_split (int, optional): The number of splits for the attention heads. Defaults to 8.
+
+    Returns:
+        torch.Tensor: The output tensor after applying parallel attention. 
+        The shape [B N S D]
+    """
     q, k, v = qkv_list
     scale_value = head_dim ** -0.5
     q_list = q.chunk(num_head_split, dim=1)
@@ -60,5 +75,4 @@ def gather_parrellel_ga(
             req.wait()
             kv_full = kv_full.permute(1, 2, 0, 3, 4).reshape(b, n, -1, d)
     out = torch.cat(out, dim=1)
-    out = out.transpose(1, 2)
     return out
