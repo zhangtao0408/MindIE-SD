@@ -22,7 +22,7 @@ from typing import Dict, Optional
 import torch
 import torch.nn as nn
 import torch_npu
-from rotary_embedding_torch import RotaryEmbedding as rope
+from rotary_embedding_torch import RotaryEmbedding
 
 from mindiesd.layers.attention import ReconstitutionAttention
 
@@ -216,7 +216,7 @@ def prefix_weights(prefix_dict: Dict, weights):
 
 class TestAttentionLayer(unittest.TestCase):
     def setUp(self):
-        self.rope = rope(72)  # 72 is head_dim
+        self.rope = RotaryEmbedding(72)  # 72 is head_dim
         self.attn = Attention(
             dim=1152,
             num_heads=16,
