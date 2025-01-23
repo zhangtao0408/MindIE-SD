@@ -48,8 +48,10 @@ FROM_PRETRAINED = 'from_pretrained'
 logger = logging.getLogger(__name__)  # init python log
 
 key_default_values = {NUM_FRAMES: OPEN_SORA_DEFAULT_VIDEO_FRAME, IMAGE_SIZE: OPEN_SORA_DEFAULT_IMAGE_SIZE,
-                      FPS: OPEN_SORA_DEFAULT_FPS, ENABLE_SEQUENCE_PARALLELISM: ENABLE_SEQUENCE_PARALLELISM_DEFAULT_VALUE,
+                      FPS: OPEN_SORA_DEFAULT_FPS, 
+                      ENABLE_SEQUENCE_PARALLELISM: ENABLE_SEQUENCE_PARALLELISM_DEFAULT_VALUE,
                       'use_quant': None, SET_PATCH_PARALLEL: False, "dtype": torch.bfloat16}
+
 
 class OpenSoraPipeline(ConfigMixin):
     r"""
@@ -131,11 +133,13 @@ class OpenSoraPipeline(ConfigMixin):
 
         return cls(**pipe_init_dict)
 
+
 def _get_values_from_kwargs(kwargs, key_values:dict):
     ret_key_values = []
     for key, value in key_values.items():
         ret_key_values.append(kwargs.pop(key, value))
     return ret_key_values
+
 
 def _get_initializers():
     initializers = {
