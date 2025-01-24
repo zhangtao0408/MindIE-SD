@@ -27,29 +27,3 @@ def rearrange_unflatten_t(x, b):
     x_shape = x.shape
     x = x.view(b, x_shape[0] // b, x_shape[1], x_shape[2], x_shape[3])
     return x.transpose(1, 2)
-
-
-def video_to_image(func):
-    def wrapper(self, x, *args, **kwargs):
-        if x.dim() == 5:
-            t = x.shape[2]
-            x = rearrange(x, "b c t h w -> (b t) c h w")
-            x = func(self, x, *args, **kwargs)
-            x = rearrange(x, "(b t) c h w -> b c t h w", t=t)
-        return x
-    return wrapper
-
-
-def cast_tuple(t, length=1):
-    return t if isinstance(t, tuple) or isinstance(t, list) else ((t,) * length)
-
-
-MODULES_BASE = "mindiesd.layers."
-
-
-def resolve_str_to_obj(str_val, append=True):
-    if append:
-        str_val = MODULES_BASE + str_val
-    module_name, class_name = str_val.rsplit('.', 1)
-    module = importlib.import_module(module_name)
-    return getattr(module, class_name)
