@@ -69,7 +69,7 @@ class AdaStep:
             elif isinstance(noise_pred, torch.Tensor):
                 self.forwardretype = torch.Tensor
             else:
-                raise(ValueError, "transformer need return a tuple which the first element is the result" 
+                raise(ValueError, "transformer need return a tuple which the first element is the result "
                         "or a Tensor. Otherwith please input the `forward_value`")
         self.skip_noise_pred = self._get_input(noise_pred, self.forwardretype)
         return noise_pred
@@ -128,7 +128,7 @@ class AdaStep:
             elif isinstance(latents, torch.Tensor):
                 self.stepretype = torch.Tensor
             else:
-                raise(ValueError, "step need return a tuple which the first element is the result" 
+                raise(ValueError, "step need return a tuple which the first element is the result "
                         "or a Tensor. Otherwith please input the `step_value`")
         if self.if_skip:
             latents = self._get_input(latents, self.stepretype)

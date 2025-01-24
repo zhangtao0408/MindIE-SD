@@ -135,7 +135,7 @@ class DitCache:
         self.block_start = block_start
         self.num_blocks = num_blocks
         self.block_end = block_start + num_blocks - 1
-        self.cache = None
+        self.cache = 0
         self.time_cache = {}
 
     def use_cache(self, time_step, block_idx):

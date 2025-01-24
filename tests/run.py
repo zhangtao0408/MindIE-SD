@@ -25,7 +25,7 @@ sys.path.append('./')
 def load_tests_from_files(folder_path):
     test_suite = unittest.TestSuite()
     for foldername, _, filenames in os.walk(folder_path):
-        if foldername == "UT":
+        if "UT" in foldername:
             continue
         for filename in filenames:
             if 'open_sora' in foldername:
