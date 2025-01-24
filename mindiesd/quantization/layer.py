@@ -124,7 +124,7 @@ class QuantLinear(nn.Module):
     def init_dynamic_quant_param(self):
         if not self.fuse_algo:
             self.init_dynamic_no_fuse_param()
-        self.weight_scale = nn.Parameter(torch.empty(self.output_feature, dtype=self.dtype), requires_grad=False)
+        self.weight_scale = nn.Parameter(torch.empty(self.output_feature, dtype=torch.float), requires_grad=False)
         self.weight = nn.Parameter(torch.empty((self.input_feature, self.output_feature), dtype=torch.int8),
                                    requires_grad=False)
 

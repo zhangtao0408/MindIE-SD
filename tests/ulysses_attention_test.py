@@ -32,8 +32,13 @@ def all_gather(tensor: torch.Tensor):
     return torch.cat(tensor_list, dim=1)
 
 
-# ASCEND_RT_VISIABLE_DEVICES=2,3 torchrun --master_port=2003 --nproc_per_node=2 ./ulysses_attention_test.py
 if __name__ == '__main__':
+
+    '''
+    Example:
+    >>>ASCEND_RT_VISIABLE_DEVICES=2,3 torchrun --master_port=2003 --nproc_per_node=2 ./ulysses_attention_test.py
+    '''
+
     torch.manual_seed(1234) # 1234: rand seed
     rank = int(os.environ["RANK"])
     local_rank = int(os.environ["LOCAL_RANK"])
