@@ -47,6 +47,11 @@ SET_PATCH_PARALLEL = 'set_patch_parallel'
 FROM_PRETRAINED = 'from_pretrained'
 logger = logging.getLogger(__name__)  # init python log
 
+key_default_values = {NUM_FRAMES: OPEN_SORA_DEFAULT_VIDEO_FRAME, IMAGE_SIZE: OPEN_SORA_DEFAULT_IMAGE_SIZE,
+                      FPS: OPEN_SORA_DEFAULT_FPS, 
+                      ENABLE_SEQUENCE_PARALLELISM: ENABLE_SEQUENCE_PARALLELISM_DEFAULT_VALUE,
+                      'use_quant': None, SET_PATCH_PARALLEL: False, "dtype": torch.bfloat16}
+
 
 class OpenSoraPipeline(ConfigMixin):
     r"""
@@ -74,14 +79,8 @@ class OpenSoraPipeline(ConfigMixin):
         Returns:
             OpenSoraPipeline: The initialized OpenSora pipeline.
         """
-        num_frames = kwargs.pop(NUM_FRAMES, OPEN_SORA_DEFAULT_VIDEO_FRAME)
-        image_size = kwargs.pop(IMAGE_SIZE, OPEN_SORA_DEFAULT_IMAGE_SIZE)
-        fps = kwargs.pop(FPS, OPEN_SORA_DEFAULT_FPS)
-        enable_sequence_parallelism = kwargs.pop(ENABLE_SEQUENCE_PARALLELISM,
-                                                 ENABLE_SEQUENCE_PARALLELISM_DEFAULT_VALUE)
-        use_quant = kwargs.pop('use_quant', None)
-        set_patch_parallel = kwargs.pop(SET_PATCH_PARALLEL, False)
-        dtype = kwargs.pop("dtype", torch.bfloat16)
+        [num_frames, image_size, fps, enable_sequence_parallelism, use_quant, set_patch_parallel, dtype] =\
+            _get_values_from_kwargs(kwargs, key_default_values)
         file_utils.check_path_is_none(model_path)
         init_dict, _ = cls.load_config(model_path, **kwargs)
 
@@ -102,7 +101,10 @@ class OpenSoraPipeline(ConfigMixin):
                 pipe_init_dict[key] = passed_module.pop(key)
             else:
                 modules, cls_name = init_dict[key]
-                library = importlib.import_module(modules)
+                if modules == "mindiesd":
+                    library = importlib.import_module("opensora")
+                else:
+                    library = importlib.import_module(modules)    
                 class_obj = getattr(library, cls_name)
 
                 sub_folder = os.path.join(model_path, key)
@@ -130,6 +132,13 @@ class OpenSoraPipeline(ConfigMixin):
         pipe_init_dict[DTYPE] = dtype
 
         return cls(**pipe_init_dict)
+
+
+def _get_values_from_kwargs(kwargs, key_values:dict):
+    ret_key_values = []
+    for key, value in key_values.items():
+        ret_key_values.append(kwargs.pop(key, value))
+    return ret_key_values
 
 
 def _get_initializers():
