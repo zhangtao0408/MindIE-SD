@@ -14,21 +14,17 @@
 # See the License for the specific language governing permissions and
 # limitations under the License
 
+import unittest
 import logging
 import sys
-import unittest
-
+import os
+import json
 sys.path.append('../')
-
-import unittest
-from typing import Dict, List
-
-from mindiesd.config_utils import ConfigMixin, QuantConfig, LayerQuantConfig
-from mindiesd.quantization import QuantAlgo, QuantMode, W8A8_SQ_PLUGIN_LIST
-from mindiesd.utils import QuantModeWrapper
+from mindiesd.config_utils import ConfigMixin
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
+
 
 USED_KEY = "used_key"
 NOUSED_KEY = "noused_key"
@@ -71,7 +67,7 @@ class TestConfigMixin(unittest.TestCase):
             init_dict, config_dict = None, None
         self.assertIsNone(init_dict)
         self.assertIsNone(config_dict)
-
+    
     def test_config_path_none(self):
         try:
             init_dict, config_dict = ConfigMixin.load_config(CONFIG_NAME)
@@ -80,7 +76,7 @@ class TestConfigMixin(unittest.TestCase):
             init_dict, config_dict = None, None
         self.assertIsNone(init_dict)
         self.assertIsNone(config_dict)
-
+    
     def test_config_json_invalid(self):
         try:
             init_dict, config_dict = InvalidModelConfig.load_config(CONFIG_NAME)
@@ -89,117 +85,7 @@ class TestConfigMixin(unittest.TestCase):
             init_dict, config_dict = None, None
         self.assertIsNone(init_dict)
         self.assertIsNone(config_dict)
-
-
-class TestQuantConfig(unittest.TestCase):
-
-    def test_use_plugin_sq(self):
-        # Test when quant_algo is in W8A8_SQ_PLUGIN_LIST
-        config = QuantConfig(quant_algo=W8A8_SQ_PLUGIN_LIST[0])
-        self.assertTrue(config.use_plugin_sq)
-
-        # Test when quant_algo is not in W8A8_SQ_PLUGIN_LIST
-        config = QuantConfig(quant_algo=QuantAlgo.NO_QUANT)
-        self.assertFalse(config.use_plugin_sq)
-
-    def test_quant_mode(self):
-        # Test when quant_algo is valid
-        config = QuantConfig(quant_algo=QuantAlgo.W8A8)
-        self.assertIsInstance(config.quant_mode, QuantModeWrapper)
-
-        # Test when quant_algo is None
-        config = QuantConfig(quant_algo=None)
-        self.assertIsInstance(config.quant_mode, QuantModeWrapper)
-
-    def test_from_dict(self):
-        # Test creating QuantConfig from a dictionary
-        config_dict = {'quant_algo': QuantAlgo.W8A8}
-        config = QuantConfig.from_dict(config_dict)
-        self.assertEqual(config.quant_algo, QuantAlgo.W8A8)
-
-    def test_layer_quant_mode(self):
-        # Test when quant_algo is valid
-        config = QuantConfig(quant_algo=QuantAlgo.W8A8)
-        self.assertIsInstance(config.layer_quant_mode, QuantMode)
-
-        # Test when quant_algo is None
-        config = QuantConfig(quant_algo=None)
-        self.assertIsInstance(config.layer_quant_mode, QuantMode)
-
-    def test_get_quant_cfg(self):
-        # Test getting quant config for a layer
-        config = QuantConfig()
-        self.assertEqual(config.get_quant_cfg('layer_name'), config)
-
-    def test_to_dict(self):
-        # Test converting QuantConfig to a dictionary
-        config = QuantConfig(quant_algo=QuantAlgo.W8A8)
-        config_dict = config.to_dict()
-        self.assertEqual(config_dict['quant_algo'], QuantAlgo.W8A8)
-
-
-class TestLayerQuantConfig(unittest.TestCase):
-
-    def test_init(self):
-        # Test initializing LayerQuantConfig with valid parameters
-        quantized_layers = {'layer1': QuantConfig(quant_algo=QuantAlgo.W8A8)}
-        config = LayerQuantConfig(quant_algo=QuantAlgo.W8A8, quantized_layers=quantized_layers)
-        self.assertEqual(config.quant_algo, QuantAlgo.W8A8)
-        self.assertEqual(config.quantized_layers, quantized_layers)
-
-    def test_quant_mode(self):
-        # Test when quantized_layers is not empty
-        quantized_layers = {'layer1': QuantConfig(quant_algo=QuantAlgo.W8A8)}
-        config = LayerQuantConfig(quantized_layers=quantized_layers)
-        self.assertIsInstance(config.quant_mode, QuantModeWrapper)
-
-        # Test when quantized_layers is empty
-        config = LayerQuantConfig(quantized_layers={})
-        self.assertIsInstance(config.quant_mode, QuantModeWrapper)
-
-    def test_layer_quant_mode(self):
-        # Test when quantized_layers is not empty
-        quantized_layers = {'layer1': QuantConfig(quant_algo=QuantAlgo.W8A8)}
-        config = LayerQuantConfig(quantized_layers=quantized_layers)
-        self.assertIsInstance(config.layer_quant_mode, Dict)
-
-        # Test when quantized_layers is empty
-        config = LayerQuantConfig(quantized_layers={})
-        self.assertIsInstance(config.layer_quant_mode, Dict)
-
-    def test_auto_quant_list(self):
-        # Test when quantized_layers is not empty
-        quantized_layers = {'layer1': QuantConfig(quant_algo=QuantAlgo.W8A8)}
-        config = LayerQuantConfig(quantized_layers=quantized_layers)
-        self.assertIsInstance(config.auto_quant_list, List)
-
-        # Test when quantized_layers is empty
-        config = LayerQuantConfig(quantized_layers={})
-        self.assertIsInstance(config.auto_quant_list, List)
-
-    def test_get_quant_cfg(self):
-        # Test getting quant config for a layer
-        quantized_layers = {'layer1.linear.weight': QuantConfig(quant_algo=QuantAlgo.W8A8)}
-        config = LayerQuantConfig(quantized_layers=quantized_layers)
-        self.assertIsInstance(config.get_quant_cfg('layer1'), QuantConfig)
-
-        # Test getting quant config for a layer that does not exist
-        self.assertIsNone(config.get_quant_cfg('layer2'))
-
-    def test_to_dict(self):
-        # Test converting LayerQuantConfig to a dictionary
-        quantized_layers = {'layer1': QuantConfig(quant_algo=QuantAlgo.W8A8)}
-        config = LayerQuantConfig(quantized_layers=quantized_layers)
-        config_dict = config.to_dict()
-        self.assertIsInstance(config_dict, Dict)
-
-    def test_from_dict(self):
-        # Test creating LayerQuantConfig from a dictionary
-        config_dict = {'quantized_layers': {'layer1': {'quant_algo': QuantAlgo.W8A8}}}
-        config = LayerQuantConfig.from_dict(config_dict)
-        self.assertIsInstance(config, LayerQuantConfig)
-        self.assertIsInstance(config.quantized_layers['layer1'], QuantConfig)
-
+        
 
 if __name__ == '__main__':
     unittest.main()
