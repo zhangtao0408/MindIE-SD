@@ -83,7 +83,7 @@ class TestQuantLinear(unittest.TestCase):
         linear = QuantLinear(in_features, out_features, bias=True, is_dynamic=True).npu()
 
         x = torch.randn(2, 32, in_features).to(torch.float16).npu()
-        output = linear.forward(x)
+        output = linear.quant_matmul(x)
         self.stream.synchronize()
         self.assertEqual(output.shape, (2, 32, out_features))
         self.assertIsInstance(output, torch.Tensor)

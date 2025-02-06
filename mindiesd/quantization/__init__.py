@@ -15,10 +15,10 @@
 # limitations under the License.
 
 __all__ = [
-    'W8A8_SQ_LIST',
+    'W8A8_SQ_PLUGIN_LIST',
     'QuantAlgo',
     'QuantMode',
 ]
 
-from .mode import (W8A8_SQ_LIST, QuantAlgo, QuantMode)
+from .mode import (W8A8_SQ_PLUGIN_LIST, QuantAlgo, QuantMode)
 

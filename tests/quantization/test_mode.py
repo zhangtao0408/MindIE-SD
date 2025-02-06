@@ -51,6 +51,8 @@ class TestQuantization(unittest.TestCase):
         self.assertFalse(desc.per_channel)
         self.assertFalse(desc.per_group)
         self.assertFalse(desc.use_int4_weights)
+        self.assertFalse(desc.use_int8_kv_cache)
+        self.assertFalse(desc.use_fp8_kv_cache)
         self.assertFalse(desc.use_fp8_qdq)
         self.assertFalse(desc.use_fp8_rowwise)
 
@@ -62,6 +64,8 @@ class TestQuantization(unittest.TestCase):
         self.assertIsInstance(QuantMode.PER_TENSOR, IntFlag)
         self.assertIsInstance(QuantMode.PER_TOKEN, IntFlag)
         self.assertIsInstance(QuantMode.PER_GROUP, IntFlag)
+        self.assertIsInstance(QuantMode.INT8_KV_CACHE, IntFlag)
+        self.assertIsInstance(QuantMode.FP8_KV_CACHE, IntFlag)
         self.assertIsInstance(QuantMode.FP8_QDQ, IntFlag)
         self.assertIsInstance(QuantMode.FP8_ROWWISE, IntFlag)
         self.assertIsInstance(QuantMode.COUNT, IntFlag)
@@ -140,6 +144,18 @@ class TestQuantization(unittest.TestCase):
         mode = QuantMode(QuantMode.PER_GROUP)
         self.assertTrue(mode.has_per_group_scaling())
 
+    def test_quant_mode_has_int8_kv_cache(self):
+        mode = QuantMode(QuantMode.INT8_KV_CACHE)
+        self.assertTrue(mode.has_int8_kv_cache())
+
+    def test_quant_mode_has_fp8_kv_cache(self):
+        mode = QuantMode(QuantMode.FP8_KV_CACHE)
+        self.assertTrue(mode.has_fp8_kv_cache())
+
+    def test_quant_mode_has_kv_cache_quant(self):
+        mode = QuantMode(QuantMode.INT8_KV_CACHE | QuantMode.FP8_KV_CACHE)
+        self.assertTrue(mode.has_kv_cache_quant())
+
     def test_quant_mode_has_fp8_qdq(self):
         mode = QuantMode(QuantMode.FP8_QDQ)
         self.assertTrue(mode.has_fp8_qdq())
@@ -151,6 +167,16 @@ class TestQuantization(unittest.TestCase):
     def test_quant_mode_has_weight_quant(self):
         mode = QuantMode(QuantMode.INT4_WEIGHTS | QuantMode.INT8_WEIGHTS)
         self.assertTrue(mode.has_weight_quant())
+
+    def test_quant_mode_set_int_kv_cache(self):
+        mode = QuantMode(0)
+        mode = mode.set_int_kv_cache()
+        self.assertTrue(mode.has_int8_kv_cache())
+
+    def test_quant_mode_set_fp8_kv_cache(self):
+        mode = QuantMode(0)
+        mode = mode.set_fp8_kv_cache()
+        self.assertTrue(mode.has_fp8_kv_cache())
 
     def test_quant_mode_set_fp8_qdq(self):
         mode = QuantMode(0)
@@ -173,6 +199,8 @@ class TestQuantization(unittest.TestCase):
         self.assertFalse(mode_dict["per_group"])
         self.assertFalse(mode_dict["use_fp8_qdq"])
         self.assertFalse(mode_dict["use_fp8_rowwise"])
+        self.assertFalse(mode_dict["use_int8_kv_cache"])
+        self.assertFalse(mode_dict["use_fp8_kv_cache"])
         self.assertFalse(mode_dict["use_weight_only"])
         self.assertEqual(mode_dict["weight_only_precision"], 'int4')
 
@@ -210,6 +238,14 @@ class TestFromDescriptor(unittest.TestCase):
         desc = QuantModeDescriptor(quantize_weights=True, use_int4_weights=True)
         self.assertEqual(QuantMode.from_descriptor(desc), QuantMode.INT4_WEIGHTS)
 
+    def test_int8_kv_cache(self):
+        desc = QuantModeDescriptor(use_int8_kv_cache=True)
+        self.assertEqual(QuantMode.from_descriptor(desc), QuantMode.INT8_KV_CACHE)
+
+    def test_fp8_kv_cache(self):
+        desc = QuantModeDescriptor(use_fp8_kv_cache=True)
+        self.assertEqual(QuantMode.from_descriptor(desc), QuantMode.FP8_KV_CACHE)
+
     def test_fp8_qdq(self):
         desc = QuantModeDescriptor(use_fp8_qdq=True)
         self.assertEqual(QuantMode.from_descriptor(desc), QuantMode.FP8_QDQ)
@@ -221,10 +257,10 @@ class TestFromDescriptor(unittest.TestCase):
 
     def test_all_options(self):
         desc = QuantModeDescriptor(quantize_weights=True, quantize_activations=True, use_int4_weights=True,
-                                   per_token=True, per_channel=True, per_group=True, use_fp8_qdq=True,
-                                   use_fp8_rowwise=True)
+                                   per_token=True, per_channel=True, per_group=True, use_int8_kv_cache=True,
+                                   use_fp8_kv_cache=True, use_fp8_qdq=True, use_fp8_rowwise=True)
         expected_mode = QuantMode.INT4_WEIGHTS | QuantMode.ACTIVATION | QuantMode.PER_CHANNEL | QuantMode.PER_TOKEN | \
-                        QuantMode.PER_GROUP | \
+                        QuantMode.PER_GROUP | QuantMode.INT8_KV_CACHE | QuantMode.FP8_KV_CACHE | \
                         QuantMode.FP8_QDQ | QuantMode.FP8_ROWWISE
         self.assertEqual(QuantMode.from_descriptor(desc), expected_mode)
 
