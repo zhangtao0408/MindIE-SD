@@ -15,17 +15,18 @@
 # limitations under the License.
 
 
-import importlib
+import os
 import inspect
 import logging
-import os
-from typing import List, Optional, Union
+import importlib
+from typing import Callable, Dict, List, Optional, Tuple, Union
 
 import torch
 from tqdm import tqdm
 
 from ..config_utils import ConfigMixin
 from ..utils import file_utils, logger, ParametersInvalid
+
 
 PIPELINE_CONFIG_NAME = "model_index.json"
 OPEN_SORA_DEFAULT_VIDEO_FRAME = 32
@@ -48,9 +49,9 @@ FROM_PRETRAINED = 'from_pretrained'
 logger = logging.getLogger(__name__)  # init python log
 
 key_default_values = {NUM_FRAMES: OPEN_SORA_DEFAULT_VIDEO_FRAME, IMAGE_SIZE: OPEN_SORA_DEFAULT_IMAGE_SIZE,
-                      FPS: OPEN_SORA_DEFAULT_FPS, 
+                      FPS: OPEN_SORA_DEFAULT_FPS,
                       ENABLE_SEQUENCE_PARALLELISM: ENABLE_SEQUENCE_PARALLELISM_DEFAULT_VALUE,
-                      'use_quant': None, SET_PATCH_PARALLEL: False, "dtype": torch.bfloat16}
+                      SET_PATCH_PARALLEL: False, "dtype": torch.bfloat16}
 
 
 class OpenSoraPipeline(ConfigMixin):
@@ -104,7 +105,7 @@ class OpenSoraPipeline(ConfigMixin):
                 if modules == "mindiesd":
                     library = importlib.import_module("opensora")
                 else:
-                    library = importlib.import_module(modules)    
+                    library = importlib.import_module(modules)
                 class_obj = getattr(library, cls_name)
 
                 sub_folder = os.path.join(model_path, key)
@@ -117,10 +118,8 @@ class OpenSoraPipeline(ConfigMixin):
                     in_channels = pipe_init_dict.get(VAE).out_channels
                     caption_channels = pipe_init_dict.get(TEXT_ENCODER).config.d_model
                     pipe_init_dict[key] = class_obj.from_pretrained(sub_folder, input_size=latent_size,
-                        in_channels=in_channels,
-                        caption_channels=caption_channels,
-                        enable_sequence_parallelism=enable_sequence_parallelism,
-                        use_quant=use_quant, dtype=dtype, **kwargs)
+                        in_channels=in_channels, caption_channels=caption_channels,
+                        enable_sequence_parallelism=enable_sequence_parallelism, dtype=dtype, **kwargs)
                 else:
                     initializer = _get_initializers().get(key, init_default)
                     pipe_init_dict[key] = initializer(class_obj, sub_folder, from_pretrained,
