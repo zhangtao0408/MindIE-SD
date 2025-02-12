@@ -25,14 +25,6 @@ do
     chmod 640 $config_path
 done
 
-# 下载open-sora代码作为精度验证基线
-if [ -d "./open_sora" ]; then
-    echo "open_sora exists! "
-else
-    git clone https://gitee.com/xixihahas/Open-Sora.git open_sora
-fi
-
-
 if command -v python3 &> /dev/null; then
     python_command=python3
 else
