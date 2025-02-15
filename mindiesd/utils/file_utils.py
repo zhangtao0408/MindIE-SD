@@ -17,6 +17,7 @@
 import os
 from functools import reduce
 from .exception import ParametersInvalid
+from .logs.logging import logger
 
 MAX_PATH_LENGTH = 4096
 MAX_FILE_SIZE = 10 * 1024 * 1024 * 1024
@@ -99,7 +100,7 @@ def check_path_is_none(path: str):
 
 def check_path_is_link(path: str):
     if os.path.islink(os.path.normpath(path)):
-        raise ParametersInvalid(f"The path:{path} is a symbolic link file.")
+        logger.warning(f"The path:{path} is a symbolic link file.")
 
 
 def check_path_length_lt(path: str, max_path_length=MAX_PATH_LENGTH):
@@ -118,7 +119,7 @@ def check_owner(path: str):
     path_owner, path_gid = path_stat.st_uid, path_stat.st_gid
     user_check = path_owner == os.getuid() and path_owner == os.geteuid()
     if not (os.geteuid() == 0 or path_gid in os.getgroups() or user_check):
-        raise ParametersInvalid(f"The path:{path} is not owned by current user or root")
+        logger.warning(f"The path:{path} is not owned by current user or root.")
     
 
 def check_max_permission(file_path: str, permission_mode=0o640):
@@ -130,7 +131,7 @@ def check_max_permission(file_path: str, permission_mode=0o640):
     max_mode_bin = bin(permission_mode)[2:].zfill(9)
     for i in range(9): # 9 means 9-bit binary number, checking every bit
         if file_mode_bin[i] > max_mode_bin[i]:
-            raise ParametersInvalid(f'The permission of {file_path} is higher than {oct(permission_mode)}')
+            logger.warning(f"The permission of {file_path} is higher than {oct(permission_mode)}.")
 
 
 def check_file_safety(file_path: str, max_file_size=MAX_FILE_SIZE, is_check_file_size=True, permission_mode=0o640):

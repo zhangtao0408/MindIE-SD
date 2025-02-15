@@ -15,19 +15,16 @@
 # limitations under the License
 
 import unittest
-import logging
-import sys
-import types
-from typing import Dict, Optional
+from typing import Dict
 import torch
 import torch.nn as nn
 import torch_npu
+from device import device_id
 from rotary_embedding_torch import RotaryEmbedding
 
 from mindiesd.layers.attention import ReconstitutionAttention
 
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+
 COSINE_THRESHOLD = 0.99
 PREFIX_DICT_CROSS_ATTENTION = {
     "q_linear.weight": "qkv_proj.q_weight",
@@ -472,5 +469,5 @@ class TestAttentionLayer(unittest.TestCase):
 
 if __name__ == '__main__':
     torch.manual_seed(1234)  # 1234: rand seed
-    torch_npu.npu.set_device(0)
+    torch_npu.npu.set_device(device_id)
     unittest.main()

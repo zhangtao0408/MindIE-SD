@@ -15,21 +15,14 @@
 # limitations under the License
 
 import unittest
-import logging
 import sys
-import os
-import json
 sys.path.append('../')
 from mindiesd.schedulers.scheduler_utils import DiffusionScheduler
-
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+from mindiesd.utils.logs.logging import logger
 
 CONFIG_NAME = "./configs"
 SCHEDULER_CONFIG_NAME = 'scheduler_config_test.json'
 SCHEDULER_CONFIG_INVALID_NAME = 'scheduler_config_invalid_test.json'
-
-logger = logging.getLogger(__name__)
 
 
 class Scheduler(DiffusionScheduler):

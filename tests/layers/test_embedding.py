@@ -28,7 +28,8 @@ from einops import repeat, rearrange
 import torch.nn.functional as F
 
 import torch_npu
-torch_npu.npu.set_device(7)
+from device import device_id
+torch_npu.npu.set_device(device_id)
 
 sys.path.append('../')
 from mindiesd.layers.embedding import RotaryEmbedding, TimestepEmbedder, SizeEmbedder, \
