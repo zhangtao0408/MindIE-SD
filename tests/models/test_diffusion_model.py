@@ -22,12 +22,13 @@ sys.path.append('../')
 import torch
 import torch.nn as nn
 from safetensors.torch import save_file
-from device import device_id
+from device import DEVICE_ID
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.config_utils import ConfigMixin
 from mindiesd.layers.attention import Attention
 from mindiesd.utils.file_utils import MODELDATA_FILE_PERMISSION
 from mindiesd.utils.logs.logging import logger
+
 
 class TestModel(nn.Module):
     def __init__(self):
@@ -140,7 +141,7 @@ class TestDiffusionModel(unittest.TestCase):
         test_model = TestModelPth.from_pretrained("./test_models", dtype=torch.float16)
         inputs = torch.randn([1, 64, 1280], dtype=torch.float16)
         import torch_npu
-        torch_npu.npu.set_device(device_id)
+        torch_npu.npu.set_device(DEVICE_ID)
         device = "npu"
         test_model.to(device)
         self.model.to(device)
@@ -153,7 +154,7 @@ class TestDiffusionModel(unittest.TestCase):
         test_model = TestModelSafetensors.from_pretrained("./test_models", dtype=torch.float16)
         inputs = torch.randn([1, 64, 1280], dtype=torch.float16)
         import torch_npu
-        torch_npu.npu.set_device(device_id)
+        torch_npu.npu.set_device(DEVICE_ID)
         device = "npu"
         test_model.to(device)
         self.model.to(device)

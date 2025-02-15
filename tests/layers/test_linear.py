@@ -19,7 +19,7 @@ from typing import Dict
 import torch
 import torch.nn as nn
 import torch_npu
-from device import device_id
+from device import DEVICE_ID
 from rotary_embedding_torch import RotaryEmbedding
 
 from mindiesd.layers.attention import ReconstitutionAttention
@@ -469,5 +469,5 @@ class TestAttentionLayer(unittest.TestCase):
 
 if __name__ == '__main__':
     torch.manual_seed(1234)  # 1234: rand seed
-    torch_npu.npu.set_device(device_id)
+    torch_npu.npu.set_device(DEVICE_ID)
     unittest.main()

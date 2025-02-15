@@ -19,7 +19,7 @@ import sys
 import torch
 import torch_npu
 from torch.nn import functional as F
-from device import device_id
+from device import DEVICE_ID
 sys.path.append('../')
 from mindiesd.layers.flash_attention import npu_flash_attn_func
 
@@ -85,5 +85,5 @@ class TestFlashAttentionLayer(unittest.TestCase):
 
 if __name__ == '__main__':
     torch.manual_seed(1234) # 1234: rand seed
-    torch_npu.npu.set_device(device_id)
+    torch_npu.npu.set_device(DEVICE_ID)
     unittest.main()

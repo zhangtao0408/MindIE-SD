@@ -20,11 +20,11 @@ from unittest.mock import patch
 sys.path.append('../')
 
 import torch
-from device import device_id
+from device import DEVICE_ID
 from mindiesd.models import STDiT3, STDiT3Config
 from mindiesd.utils import ModelInitError
 
-torch.npu.set_device(device_id)
+torch.npu.set_device(DEVICE_ID)
 NPU = "npu"
 
 

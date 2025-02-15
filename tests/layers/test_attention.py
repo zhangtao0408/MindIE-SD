@@ -25,15 +25,11 @@ import torch.nn as nn
 from torch.nn import functional as F
 import torch_npu
 from rotary_embedding_torch import RotaryEmbedding
-from device import device_id
+from device import DEVICE_ID
 
-sys.path.append('./open_sora')
 sys.path.append('../')
 from mindiesd.layers.attention import ReconstitutionAttention, JointAttnProcessor, HunyuanAttnProcessor
-
-
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
+from mindiesd.utils.logs.logging import logger
 
 
 class LlamaRMSNorm(nn.Module):
@@ -675,5 +671,5 @@ class TestAttentionLayer(unittest.TestCase):
 
 if __name__ == '__main__':
     torch.manual_seed(1234) # 1234: rand seed
-    torch_npu.npu.set_device(device_id)
+    torch_npu.npu.set_device(DEVICE_ID)
     unittest.main()

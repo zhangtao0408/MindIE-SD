@@ -14,4 +14,4 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-device_id = 0  # 用于控制test使用的设备ID
+DEVICE_ID = 0  # 用于控制test使用的设备ID
