@@ -106,7 +106,6 @@ class TestFileUtils(unittest.TestCase):
         test_path = [
             self.path_test_none,
             self.path_test_path_length,
-            self.path_test_link,
         ]
         for path in test_path:
             try:
@@ -169,6 +168,16 @@ class TestFileUtils(unittest.TestCase):
             logger.error(e)
             flag = False
         self.assertTrue(flag)
+
+    """对于权限/软链接/属主等不进行强校验，出现错误进行告警，采用日志捕获的方式进行测试"""
+    def test_check_soft_link(self):
+        self.enable_log_capture()
+        file_utils.standardize_path(self.path_test_link)
+        self.assertIn("WARNING", self.string_io.getvalue().rstrip('\n'))
+        # 清空StringIO
+        self.string_io.truncate(0)
+        self.string_io.seek(0)
+        self.disable_log_capture()
 
     def test_check_max_permission(self):
         self.enable_log_capture()
