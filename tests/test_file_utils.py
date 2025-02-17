@@ -15,13 +15,14 @@
 # limitations under the License
 
 import unittest
-import logging
 import sys
+from io import StringIO
+import logging
 import stat
 import os
 sys.path.append('../')
 from mindiesd.utils import file_utils
-
+from mindiesd.utils.logs.logging import logger
 
 TEST_PATH = "./test_file"
 TEST_PATH_LINK = './test_file/link'
@@ -30,10 +31,6 @@ TEST_PATH_FILE_SIZE = "./test_file/large_file.txt"
 TEST_PATH_FILENUM_PER_DIR = "./test_file/large_dir"
 TEST_PATH_FILE_PERMISSION = "./test_file/permission_file.txt"
 TEST_PATH_UNDER_DIR = "./test_file/test_under_dir_file"
-
-
-logger = logging.getLogger()
-logger.setLevel(logging.INFO)
 
 
 def create_file(file_path, size=file_utils.MAX_FILE_SIZE + 1):
@@ -89,13 +86,26 @@ class TestFileUtils(unittest.TestCase):
         create_dir(self.path_test_under_dir, size=0)
         self.path_test_under_dir_file = os.path.join(self.path_test_under_dir, "test.txt")
         create_file(self.path_test_under_dir_file, size=1)
+        self.string_io = StringIO()
+ 
+    def enable_log_capture(self):
+        """修改logger中的stream为StringIO,进行日志捕获"""
+        
+        for handler in logger.handlers:
+            if handler.__class__ is logging.StreamHandler:
+                handler.stream = self.string_io
+
+    def disable_log_capture(self):
+        """回退StringIO为正常日志功能"""
+        for handler in logger.handlers:
+            if handler.__class__ is logging.StreamHandler:
+                handler.stream = sys.stdout
 
     def test_standardize_path(self):
         error_nums = 0
         test_path = [
             self.path_test_none,
             self.path_test_path_length,
-            self.path_test_link,
         ]
         for path in test_path:
             try:
@@ -159,61 +169,60 @@ class TestFileUtils(unittest.TestCase):
             flag = False
         self.assertTrue(flag)
 
+    """对于权限/软链接/属主等不进行强校验，出现错误进行告警，采用日志捕获的方式进行测试"""
+    def test_check_soft_link(self):
+        self.enable_log_capture()
+        file_utils.standardize_path(self.path_test_link)
+        self.assertIn("WARNING", self.string_io.getvalue().rstrip('\n'))
+        # 清空StringIO
+        self.string_io.truncate(0)
+        self.string_io.seek(0)
+        self.disable_log_capture()
+
     def test_check_max_permission(self):
+        self.enable_log_capture()
         # when file permission is 0o777, larger than MAX_PERMISSION
         os.chmod(self.path_test_file_permission, 0o777)
 
         # then check the file permission
-        pass_flag = False
-        try:
-            file_utils.check_max_permission(self.path_test_file_permission, file_utils.CONFIG_FILE_PERMISSION)
-        except Exception as e:
-            logger.error(e)
-            pass_flag = True
-
-        self.assertTrue(pass_flag)
+        file_utils.check_max_permission(self.path_test_file_permission, file_utils.CONFIG_FILE_PERMISSION)
+        self.assertIn("WARNING", self.string_io.getvalue().rstrip('\n'))
+        # 清空StringIO
+        self.string_io.truncate(0)
+        self.string_io.seek(0)
 
         # when file permission is 0o440, smaller than MAX_PERMISSION
         os.chmod(self.path_test_file_permission, 0o440)
-
-        #then check the file permssion
-        pass_flag = True
-        try:
-            file_utils.check_max_permission(self.path_test_file_permission, file_utils.CONFIG_FILE_PERMISSION)
-        except Exception as e:
-            logger.error(e)
-            pass_flag = False
         
-        self.assertTrue(pass_flag)
+        file_utils.check_max_permission(self.path_test_file_permission, file_utils.CONFIG_FILE_PERMISSION)
+        self.assertNotIn("WARNING", self.string_io.getvalue().rstrip('\n'))
+        # 清空StringIO
+        self.string_io.truncate(0)
+        self.string_io.seek(0)
+        self.disable_log_capture()
 
     def test_check_file_under_dir(self):
+        self.enable_log_capture()
         # when the files under dir do not meeet the check requirements
         os.chmod(self.path_test_under_dir, 0o750)
         os.chmod(self.path_test_under_dir_file, 0o777)
 
-        pass_flag = False
-        
-        try:
-            file_utils.check_file_under_dir(self.path_test_under_dir)
-        except Exception as e:
-            logger.error(e)
-            pass_flag = True
-
-        self.assertTrue(pass_flag)
+        file_utils.check_file_under_dir(self.path_test_under_dir)
+        self.assertIn("WARNING", self.string_io.getvalue().rstrip('\n'))
+        # 清空StringIO
+        self.string_io.truncate(0)
+        self.string_io.seek(0)
 
         # when the files under dir meeet the check requirements
         os.chmod(self.path_test_under_dir, 0o750)
         os.chmod(self.path_test_under_dir_file, 0o440)
 
-        pass_flag = True
-        
-        try:
-            file_utils.check_file_under_dir(self.path_test_under_dir)
-        except Exception as e:
-            logger.error(e)
-            pass_flag = False
-
-        self.assertTrue(pass_flag)
+        file_utils.check_file_under_dir(self.path_test_under_dir)
+        self.assertNotIn("WARNING", self.string_io.getvalue().rstrip('\n'))
+        # 清空StringIO
+        self.string_io.truncate(0)
+        self.string_io.seek(0)
+        self.disable_log_capture()
 
 if __name__ == '__main__':
     unittest.main()
