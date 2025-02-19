@@ -185,7 +185,7 @@ class EnvVar:
                 raise ValueError(f"The log rotation file size needs to be between [1, {MAX_FILE_SIZE}]MB, "
                     f"but got {self.rotate_max_file_size}MB")
         
-        fc_match = re.search(r'-fc (\d+)', component_log_rotate) # match '-fc 1000'
+        fc_match = re.search(r'-r (\d+)', component_log_rotate) # match '-r 1000'
         if fc_match is not None:
             self.rotate_max_file_num = int(fc_match.group(1))
             if self.rotate_max_file_num < 1 or self.rotate_max_file_num > MAX_FILE_NUM:
