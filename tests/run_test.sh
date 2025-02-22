@@ -31,6 +31,16 @@ else
     python_command=python
 fi
 
+${python_command} setup.py build_ext --inplace
+
+target_dir="../mindiesd/runtime/cache_agent"
+
+for so_file in *.so; do
+    if [ -f "$so_file" ]; then
+        mv "$so_file" "$target_dir"
+    fi
+done
+
 current_directory=$(dirname "$(readlink -f "$0")")
 
 ${python_command} -m coverage run --source=../mindiesd ${current_directory}/run.py 2>&1 | tee ${current_directory}/run.log

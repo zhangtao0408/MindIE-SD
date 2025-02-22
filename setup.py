@@ -35,12 +35,14 @@ logging.info(sys.argv)
 
 mindie_sd_version = args.version
 
-extensions = [
-    Extension(
-        "mindiesd.runtime.cache_manager.attention_cache",
-        ["mindiesd/runtime/cache_manager/attention_cache.pyx"]
-    )
+CACHE_AGENT_PATH = "mindiesd/runtime/cache_agent"
+pyx_files = [
+    os.path.join(CACHE_AGENT_PATH, 'cache_agent.pyx'),
+    os.path.join(CACHE_AGENT_PATH, 'cache.pyx'),
+    os.path.join(CACHE_AGENT_PATH, 'attention_cache.pyx'),
 ]
+extensions = cythonize(pyx_files)
+
 setup(
     name="mindiesd",
     version=mindie_sd_version,
