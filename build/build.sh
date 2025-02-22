@@ -35,7 +35,7 @@ MindIESDWheelVersion=$(echo $MindIESDVersion | sed -s 's!.T!.alpha!')
 MindIESDVersion=$(echo $MindIESDVersion | sed -s 's!.T!+t!')
 echo "MindIESDVersion $MindIESDVersion"
 echo "MindIESDWheelVersion $MindIESDWheelVersion"
-python3 ${PROJ_ROOT_DIR}/setup.py --setup_cmd='bdist_wheel' --version=${MindIESDWheelVersion}
+python3 ${PROJ_ROOT_DIR}/setup.py --setup_cmd='bdist_wheel' --version=${MindIESDWheelVersion} build_ext --inplace
 
 cd $OUTPUT_DIR
 rm -rf $OUTPUT_DIR/*
