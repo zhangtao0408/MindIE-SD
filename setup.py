@@ -17,8 +17,7 @@ import logging
 import os
 import sys
 import argparse
-from setuptools import setup, find_packages, Extension
-from Cython.Build import cythonize
+from setuptools import setup, find_packages
 
 
 os.environ["SOURCE_DATE_EPOCH"] = "0"
@@ -28,20 +27,12 @@ parser.add_argument("--setup_cmd", type=str, default="bdist_wheel")
 parser.add_argument("--version", type=str, default="1.0.RC1")
 
 # 开始解析
-args, unknown = parser.parse_known_args()
+args = parser.parse_args()
 # 把路径参数从系统命令中移除，只保留setup需要的参数
-sys.argv = [sys.argv[0], args.setup_cmd] + unknown
+sys.argv = [sys.argv[0], args.setup_cmd]
 logging.info(sys.argv)
 
 mindie_sd_version = args.version
-
-CACHE_AGENT_PATH = "mindiesd/runtime/cache_agent"
-pyx_files = [
-    os.path.join(CACHE_AGENT_PATH, 'cache_agent.pyx'),
-    os.path.join(CACHE_AGENT_PATH, 'cache.pyx'),
-    os.path.join(CACHE_AGENT_PATH, 'attention_cache.pyx'),
-]
-extensions = cythonize(pyx_files)
 
 setup(
     name="mindiesd",
@@ -53,5 +44,4 @@ setup(
     python_requires=">=3.10",
     include_package_data=True,
     packages=find_packages(),
-    ext_modules=cythonize(extensions)
 )
