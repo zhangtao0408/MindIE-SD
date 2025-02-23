@@ -39,4 +39,5 @@ from .models.stdit3 import STDiT3, STDiT3Config
 from .models.vae import VideoAutoencoder, VideoAutoencoderConfig
 from .pipeline.open_sora_pipeline import OpenSoraPipeline12
 from .pipeline.compile_pipe import compile_pipe
-from .runtime.cache_agent import CacheConfig, CacheAgent
+
+from .runtime import CacheConfig, CacheAgent

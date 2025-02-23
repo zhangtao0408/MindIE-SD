@@ -14,4 +14,4 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from .cache_agent import CacheConfig, CacheAgent
+from .cache_agent import CacheAgent, CacheConfig
