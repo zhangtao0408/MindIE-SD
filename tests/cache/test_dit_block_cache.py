@@ -51,7 +51,7 @@ class TestDiTBlockCache(unittest.TestCase):
 
         res = 0
         for step in range(steps_count):
-            for block in range(blocks_count):
+            for _ in range(blocks_count):
                 res = agent.apply(test_cache_func, hidden_states=res, delta=(step + 1))
                 cache_result.append(res)
         self.assertEqual(cache_result, result)
@@ -84,12 +84,12 @@ class TestDiTBlockCache(unittest.TestCase):
         hidden_states = 0
         encoder_hidden_states = 0
         for step in range(steps_count):
-            for block in range(blocks_count):
+            for _ in range(blocks_count):
                 hidden_states = agent.apply(
                     test_cache_func,
                     hidden_states=hidden_states,
                     encoder_hidden_states=encoder_hidden_states,
-                    delta=step+1)
+                    delta=(step + 1))
                 cache_result.append((hidden_states))
         self.assertEqual(cache_result, result)
     
@@ -121,11 +121,11 @@ class TestDiTBlockCache(unittest.TestCase):
         encoder_hidden_states = 0
         with self.assertRaises(ParametersInvalid) as context:
             for step in range(steps_count):
-                for block in range(blocks_count):
+                for _ in range(blocks_count):
                     hidden_states, encoder_hidden_states = agent.apply(
                         test_cache_func,
                         hidden_states=hidden_states,
-                        delta=step+1)
+                        delta=(step + 1))
                     cache_result.append((hidden_states, encoder_hidden_states))
         self.assertIn("DiTBlockCache] 'encoder_hidden_states' is required", str(context.exception))
 
@@ -156,12 +156,12 @@ class TestDiTBlockCache(unittest.TestCase):
         hidden_states = 0
         encoder_hidden_states = 0
         for step in range(steps_count):
-            for block in range(blocks_count):
+            for _ in range(blocks_count):
                 hidden_states, encoder_hidden_states = agent.apply(
                     test_cache_func,
                     hidden_states=hidden_states,
                     encoder_hidden_states=encoder_hidden_states,
-                    delta=step+1)
+                    delta=(step + 1))
                 cache_result.append((hidden_states, encoder_hidden_states))
         self.assertEqual(cache_result, result)
 
@@ -186,12 +186,12 @@ class TestDiTBlockCache(unittest.TestCase):
         encoder_hidden_states = 0
         with self.assertRaises(ModelExecError) as context:
             for step in range(steps_count):
-                for block in range(blocks_count):
+                for _ in range(blocks_count):
                     hidden_states, encoder_hidden_states, _ = agent.apply(
                         test_cache_func,
                         hidden_states=hidden_states,
                         encoder_hidden_states=encoder_hidden_states,
-                        delta=step+1)
+                        delta=(step + 1))
         self.assertIn("[DiTBlockCache] The output count of cache function must be 1 or 2", str(context.exception))
     
     def test_cache_func_invliad_hidden_states_empty(self):
@@ -214,11 +214,11 @@ class TestDiTBlockCache(unittest.TestCase):
         hidden_states = None
         with self.assertRaises(ParametersInvalid) as context:
             for step in range(steps_count):
-                for block in range(blocks_count):
+                for _ in range(blocks_count):
                     hidden_states = agent.apply(
                         test_cache_func,
                         hidden_states,
-                        delta=step+1)
+                        delta=(step + 1))
         self.assertIn("[DiTBlockCache]: Cannot find 'hidden_states' in kwargs.", str(context.exception))
     
     def test_cache_func_invliad_hidden_states_none(self):
@@ -242,12 +242,12 @@ class TestDiTBlockCache(unittest.TestCase):
         encoder_hidden_states = 0
         with self.assertRaises(ParametersInvalid) as context:
             for step in range(steps_count):
-                for block in range(blocks_count):
+                for _ in range(blocks_count):
                     hidden_states, encoder_hidden_states = agent.apply(
                         test_cache_func,
                         hidden_states=hidden_states,
                         encoder_hidden_states=encoder_hidden_states,
-                        delta=step+1)
+                        delta=(step + 1))
         self.assertIn("[DiTBlockCache]: Input 'hidden_states' is None.", str(context.exception))
     
     def test_cache_func_invliad_output_none(self):
@@ -273,11 +273,11 @@ class TestDiTBlockCache(unittest.TestCase):
         hidden_states = 0
         with self.assertRaises(ModelExecError) as context:
             for step in range(steps_count):
-                for block in range(blocks_count):
+                for _ in range(blocks_count):
                     hidden_states = agent.apply(
                         test_cache_func,
                         hidden_states=hidden_states,
-                        delta=step+1)
+                        delta=(step + 1))
         self.assertIn("The output of cache function is None.", str(context.exception))
     
     def test_cache_func_invliad_two_output_none(self):
@@ -301,12 +301,12 @@ class TestDiTBlockCache(unittest.TestCase):
         encoder_hidden_states = 0
         with self.assertRaises(ModelExecError) as context:
             for step in range(steps_count):
-                for block in range(blocks_count):
+                for _ in range(blocks_count):
                     hidden_states, encoder_hidden_states = agent.apply(
                         test_cache_func,
                         hidden_states=hidden_states,
                         encoder_hidden_states=encoder_hidden_states,
-                        delta=step+1)
+                        delta=(step + 1))
         self.assertIn("The output of cache function is None.", str(context.exception))
 
 
