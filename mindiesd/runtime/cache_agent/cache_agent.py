@@ -16,11 +16,13 @@
 
 from .cache import CacheConfig
 from .attention_cache import AttentionCache
+from .dit_block_cache import DiTBlockCache
 from ...utils.exception import ConfigError, ParametersInvalid
 
 
 CACHE_METHOD = {
-    "attention_cache": AttentionCache
+    "attention_cache": AttentionCache,
+    "dit_block_cache": DiTBlockCache
 }
 
 
