@@ -33,7 +33,7 @@ class TestAttentionCache(unittest.TestCase):
                   30, 31, 32, 33, 34]
         steps_count = 7
         blocks_count = 5
-        cache_result = []
+
         config = CacheConfig(
             method="attention_cache",
             blocks_count=blocks_count,
@@ -46,11 +46,13 @@ class TestAttentionCache(unittest.TestCase):
         def test_cache_func(i):
             return i
 
-        for step in range(steps_count):
-            for block in range(blocks_count):
-                res = agent.apply(test_cache_func, step * blocks_count + block)
-                cache_result.append(res)
-        self.assertEqual(cache_result, result)
+        for _ in range(5):  # 多次运行测试
+            cache_result = []
+            for step in range(steps_count):
+                for block in range(blocks_count):
+                    res = agent.apply(test_cache_func, step * blocks_count + block)
+                    cache_result.append(res)
+            self.assertEqual(cache_result, result)
     
     def test_cache_func_two_result(self):
         result = [
@@ -63,7 +65,7 @@ class TestAttentionCache(unittest.TestCase):
             (6, 0), (6, 1), (6, 2), (6, 3), (6, 4)]
         steps_count = 7
         blocks_count = 5
-        cache_result = []
+        
         config = CacheConfig(
             method="attention_cache",
             blocks_count=blocks_count,
@@ -76,11 +78,13 @@ class TestAttentionCache(unittest.TestCase):
         def test_cache_func(i, j):
             return i, j
 
-        for step in range(steps_count):
-            for block in range(blocks_count):
-                res = agent.apply(test_cache_func, step, block)
-                cache_result.append(res)
-        self.assertEqual(cache_result, result)
+        for _ in range(5):  # 多次运行测试
+            cache_result = []
+            for step in range(steps_count):
+                for block in range(blocks_count):
+                    res = agent.apply(test_cache_func, step, block)
+                    cache_result.append(res)
+            self.assertEqual(cache_result, result)
 
 
 if __name__ == '__main__':

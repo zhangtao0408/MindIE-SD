@@ -35,7 +35,7 @@ class TestDiTBlockCache(unittest.TestCase):
                   
         steps_count = 5
         blocks_count = 7
-        cache_result = []
+
         config = CacheConfig(
             method="dit_block_cache",
             blocks_count=blocks_count,
@@ -49,12 +49,14 @@ class TestDiTBlockCache(unittest.TestCase):
         def test_cache_func(i, delta):
             return i + delta
 
-        res = 0
-        for step in range(steps_count):
-            for _ in range(blocks_count):
-                res = agent.apply(test_cache_func, hidden_states=res, delta=(step + 1))
-                cache_result.append(res)
-        self.assertEqual(cache_result, result)
+        for _ in range(5):  # 多次运行测试
+            cache_result = []
+            res = 0
+            for step in range(steps_count):
+                for _ in range(blocks_count):
+                    res = agent.apply(test_cache_func, hidden_states=res, delta=(step + 1))
+                    cache_result.append(res)
+            self.assertEqual(cache_result, result)
     
     def test_cache_func_one_output_with_two_input(self):
         """测试2个输入,但只有1个输出场景,cache只缓存一个"""
@@ -67,7 +69,7 @@ class TestDiTBlockCache(unittest.TestCase):
                   
         steps_count = 5
         blocks_count = 7
-        cache_result = []
+
         config = CacheConfig(
             method="dit_block_cache",
             blocks_count=blocks_count,
@@ -81,17 +83,19 @@ class TestDiTBlockCache(unittest.TestCase):
         def test_cache_func(i, j, delta):
             return i + delta
 
-        hidden_states = 0
-        encoder_hidden_states = 0
-        for step in range(steps_count):
-            for _ in range(blocks_count):
-                hidden_states = agent.apply(
-                    test_cache_func,
-                    hidden_states=hidden_states,
-                    encoder_hidden_states=encoder_hidden_states,
-                    delta=(step + 1))
-                cache_result.append((hidden_states))
-        self.assertEqual(cache_result, result)
+        for _ in range(5):  # 多次运行测试
+            cache_result = []
+            hidden_states = 0
+            encoder_hidden_states = 0
+            for step in range(steps_count):
+                for _ in range(blocks_count):
+                    hidden_states = agent.apply(
+                        test_cache_func,
+                        hidden_states=hidden_states,
+                        encoder_hidden_states=encoder_hidden_states,
+                        delta=(step + 1))
+                    cache_result.append((hidden_states))
+            self.assertEqual(cache_result, result)
     
     def test_cache_func_invalid_two_output_with_one_input(self):
         """测试1个输入,2个输出场景"""
@@ -139,7 +143,7 @@ class TestDiTBlockCache(unittest.TestCase):
             (71, 71), (76, 76), (92, 92), (92, 92), (92, 92), (92, 92), (97, 97)]
         steps_count = 5
         blocks_count = 7
-        cache_result = []
+
         config = CacheConfig(
             method="dit_block_cache",
             blocks_count=blocks_count,
@@ -153,17 +157,19 @@ class TestDiTBlockCache(unittest.TestCase):
         def test_cache_func(i, j, delta):
             return i + delta, j + delta
 
-        hidden_states = 0
-        encoder_hidden_states = 0
-        for step in range(steps_count):
-            for _ in range(blocks_count):
-                hidden_states, encoder_hidden_states = agent.apply(
-                    test_cache_func,
-                    hidden_states=hidden_states,
-                    encoder_hidden_states=encoder_hidden_states,
-                    delta=(step + 1))
-                cache_result.append((hidden_states, encoder_hidden_states))
-        self.assertEqual(cache_result, result)
+        for _ in range(5):  # 多次运行测试
+            cache_result = []
+            hidden_states = 0
+            encoder_hidden_states = 0
+            for step in range(steps_count):
+                for _ in range(blocks_count):
+                    hidden_states, encoder_hidden_states = agent.apply(
+                        test_cache_func,
+                        hidden_states=hidden_states,
+                        encoder_hidden_states=encoder_hidden_states,
+                        delta=(step + 1))
+                    cache_result.append((hidden_states, encoder_hidden_states))
+            self.assertEqual(cache_result, result)
 
     def test_cache_func_invliad_function_output(self):
         """测试cache的函数有2个以上输出"""

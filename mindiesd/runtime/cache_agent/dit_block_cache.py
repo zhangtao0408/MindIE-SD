@@ -115,5 +115,5 @@ class DiTBlockCache(CacheBase):
                         "'encoder_hidden_states' is not None, cache 'encoder_hidden_states' will be ignored.")
 
     def _release(self):
-        self._cache = None
+        self._cache = [None] * 2
         
