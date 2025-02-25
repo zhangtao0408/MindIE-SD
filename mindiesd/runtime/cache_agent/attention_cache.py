@@ -38,5 +38,5 @@ class AttentionCache(CacheBase):
         return attn
 
     def _release(self):
-        self._cache = None
+        self._cache = [None] * self._config.blocks_count
         

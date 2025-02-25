@@ -24,7 +24,7 @@ class CacheConfig:
     blocks_count: int
     steps_count: int
     step_start: int = 0
-    step_interval: int = 1
+    step_interval: int = 10000
     step_end: int = 10000
     block_start: int = 0
     block_end: int = 10000
