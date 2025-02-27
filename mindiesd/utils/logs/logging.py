@@ -190,15 +190,17 @@ class MindIELogFileHandler(BaseRotatingHandler):
     
     def _get_log_name(self):
         now_time_str = time.strftime("_%Y%m%d%H%M%S", time.localtime())
-        log_file_name = "mindie-sd" + str(get_pid()) + now_time_str + ".log"
+        log_file_name = "mindie-sd_" + str(get_pid()) + now_time_str + ".log"
         return log_file_name
     
     def _get_time_str(self, file_name):
         log_time = None
-        reg = re.compile(R"mindie-sd_\d+_(\d{4}\d{2}\d{2}\d{6}).log")
+        reg = re.compile(R"mindie-sd_(\d+)_(\d{4}\d{2}\d{2}\d{6}).log")
         match = re.match(reg, file_name)
-        if match and len(match.groups()) > 0:
-            log_time = match.group(1)
+        if match and len(match.groups()) > 1:
+            log_pid = match.group(1)
+            if log_pid == get_pid():
+                log_time = match.group(2)
         return log_time
 
     def _get_rollover_timepoint(self):
@@ -354,10 +356,14 @@ def init_logger():
         logger.disabled=True
         return logger
     
-    # time pid tid 
-    formatter = LoggerFormatter(
-        '%(asctime)s [%(process)d] [%(thread)d] [MindIE-SD] [%(levelname)s] %(filename)s:%(lineno)d: %(message)s'
-    )
+    if ENV.component_log_verbose in POSITIVE_BOOLEAN:
+        formatter = LoggerFormatter(
+            '%(asctime)s [%(process)d] [%(thread)d] [MindIE-SD] [%(levelname)s] %(filename)s:%(lineno)d: %(message)s'
+        )
+    else:
+        formatter = LoggerFormatter(
+            '%(asctime)s [%(levelname)s]: %(message)s'
+        )
 
     if ENV.component_log_stdout in POSITIVE_BOOLEAN:
         print_handler = logging.StreamHandler(stream=sys.stdout)
@@ -365,32 +371,33 @@ def init_logger():
         print_handler.setLevel(log_level)
         logger.addHandler(print_handler)
     
-    # check and standarlize the path
-    log_base_path = ENV.mindie_log_path
-    log_base_path = os.path.expanduser(log_base_path) # expand '~'
-    # relative path
-    if not log_base_path.startswith("/"):
-        log_base_path = os.path.join(MINDIE_DEFAULTS_LOG_PATH, log_base_path)
+    if ENV.component_log_to_file in POSITIVE_BOOLEAN:
+        # check and standarlize the path
+        log_base_path = ENV.mindie_log_path
         log_base_path = os.path.expanduser(log_base_path) # expand '~'
-    
-    real_log_path = ""
-    if check_path(log_base_path):
-        real_log_path = os.path.realpath(log_base_path)
-    need_add_handler = False
-    if real_log_path:
-        debug_log_path = os.path.join(real_log_path, "debug")
-        need_add_handler = create_directory_with_permissions(debug_log_path, PATH_OWNER_SHIP)
-        if need_add_handler:
-            file_handler = MindIELogFileHandler(debug_log_path,
-                                                max_file_num=ENV.rotate_max_file_num,
-                                                max_file_size=ENV.rotate_max_file_size*MB,
-                                                rotate_cycle_num=ENV.rotate_cycle_num,
-                                                rotate_cycle=ENV.rotate_cycle)
-            file_handler.setFormatter(formatter)
-            file_handler.setLevel(log_level)
-            logger.addHandler(file_handler)
-    else:
-        logging.warning("Log file path is invalid or not exist, will not save log to log file!")
+        # relative path
+        if not log_base_path.startswith("/"):
+            log_base_path = os.path.join(MINDIE_DEFAULTS_LOG_PATH, log_base_path)
+            log_base_path = os.path.expanduser(log_base_path) # expand '~'
+        
+        real_log_path = ""
+        if check_path(log_base_path):
+            real_log_path = os.path.realpath(log_base_path)
+        need_add_handler = False
+        if real_log_path:
+            debug_log_path = os.path.join(real_log_path, "debug")
+            need_add_handler = create_directory_with_permissions(debug_log_path, PATH_OWNER_SHIP)
+            if need_add_handler:
+                file_handler = MindIELogFileHandler(debug_log_path,
+                                                    max_file_num=ENV.rotate_max_file_num,
+                                                    max_file_size=ENV.rotate_max_file_size*MB,
+                                                    rotate_cycle_num=ENV.rotate_cycle_num,
+                                                    rotate_cycle=ENV.rotate_cycle)
+                file_handler.setFormatter(formatter)
+                file_handler.setLevel(log_level)
+                logger.addHandler(file_handler)
+        else:
+            logging.warning("Log file path is invalid or not exist, will not save log to log file!")
     logger.propagate = False
 
 
