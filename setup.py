@@ -32,7 +32,7 @@ if process.returncode == 0:
     logging.info("pyarmor code success.")
 else:
     logging.error("pyarmor code error.")
-    exit(1)
+    raise SystemExit(1)
 
 os.environ["SOURCE_DATE_EPOCH"] = "0"
 # 创建一个参数解析实例
