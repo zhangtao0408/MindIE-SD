@@ -14,6 +14,8 @@
 # limitations under the License.
 set -e
 
+pyarmor gen -O ../mindiesd/runtime/ -i ../encrypt/cache_agent
+
 # 修改test_models以及configs文件夹及子文件夹权限
 chmod -R 750 ./test_models/
 chmod -R 750 ./configs/ 

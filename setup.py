@@ -17,8 +17,22 @@ import logging
 import os
 import sys
 import argparse
+import subprocess
 from setuptools import setup, find_packages
 
+command = [
+    'pyarmor', 'gen',
+    '-O', 'mindiesd/runtime/',
+    '-i', 'encrypt/cache_agent'
+]
+
+# 加密cache部分代码
+process = subprocess.run(command, capture_output=True, text=True)
+if process.returncode == 0:
+    logging.info("pyarmor code success.")
+else:
+    logging.error("pyarmor code error.")
+    exit(1)
 
 os.environ["SOURCE_DATE_EPOCH"] = "0"
 # 创建一个参数解析实例
@@ -44,4 +58,5 @@ setup(
     python_requires=">=3.10",
     include_package_data=True,
     packages=find_packages(),
+    package_data={"mindiesd": ["*.so"]},
 )

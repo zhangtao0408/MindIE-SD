@@ -37,12 +37,31 @@ echo "MindIESDVersion $MindIESDVersion"
 echo "MindIESDWheelVersion $MindIESDWheelVersion"
 python3 ${PROJ_ROOT_DIR}/setup.py --setup_cmd='bdist_wheel' --version=${MindIESDWheelVersion}
 
+# "aarch64" / "x86_64"
+ARCH=$(uname -m)
+if [[ "${ARCH}" != "aarch64" && "${ARCH}" != "x86_64" ]]; then
+    echo "It is not system of aarch64 or x86_64"
+    exit 1
+fi
+
+PYTHON_VERSION=""
+if command -v python3 &> /dev/null; then
+    version=$(python3 --version | awk '{print$2}')
+    major=$(echo $version | cut -d '.' -f 1)
+    minor=$(echo $version | cut -d '.' -f 2)
+    PYTHON_VERSION="py${major}${minor}"
+    echo "python version is: $PYTHON_VERSION"
+else
+    echo "cannot get python version"
+    exit 1
+fi
+
 cd $OUTPUT_DIR
 rm -rf $OUTPUT_DIR/*
-mkdir -p $OUTPUT_DIR/Ascend-mindie-sd_${MindIESDVersion}_linux
-cp ${PROJ_ROOT_DIR}/dist/mindie*.whl ./Ascend-mindie-sd_${MindIESDVersion}_linux
-cp ${PROJ_ROOT_DIR}/requirements.txt ./Ascend-mindie-sd_${MindIESDVersion}_linux
+mkdir -p $OUTPUT_DIR/Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}
+cp ${PROJ_ROOT_DIR}/dist/mindie*.whl ./Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}
+cp ${PROJ_ROOT_DIR}/requirements.txt ./Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}
 
-tar_package_name="Ascend-mindie-sd_${MindIESDVersion}_linux.tar.gz"
-tar czf $tar_package_name ./Ascend-mindie-sd_${MindIESDVersion}_linux --owner=0 --group=0
-rm -rf ./Ascend-mindie-sd_${MindIESDVersion}_linux
+tar_package_name="Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}.tar.gz"
+tar czf $tar_package_name ./Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH} --owner=0 --group=0
+rm -rf ./Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}
