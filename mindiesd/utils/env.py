@@ -73,7 +73,7 @@ class EnvVar:
     # The path to write logs, the default is `~/mindie/log`.
     mindie_log_path: str = os.getenv("MINDIE_LOG_PATH", "~/mindie/log")
     
-    mindie_log_verbose: str = "true"
+    mindie_log_verbose: str = os.getenv("MINDIE_LOG_VERBOSE", "true")
 
     mindie_log_rotate: str = os.getenv("MINDIE_LOG_ROTATE", "")
 
