@@ -48,7 +48,8 @@ def check_init_params(func):
         for param_name, param_type in expected_params.items():
             if not isinstance(getattr(config, param_name), param_type):
                 raise ConfigError(
-                    f'Parameter:{param_name} must be of type:{param_type}, but got {type(getattr(config, param_name))}'
+                    f'The data type of the parameter:{param_name} must be:{param_type}, '
+                    f'but got {type(getattr(config, param_name))}.'
                 )
         
         # Define expected parameter targets
@@ -61,7 +62,8 @@ def check_init_params(func):
         for param_name, param_target in expected_targets.items():
             if getattr(config, param_name) < 1 or getattr(config, param_name) > param_target:
                 raise ConfigError(
-                    f"Parameter:{param_name} must be in {[1, param_target]}, but got {getattr(config, param_name)}"
+                    f"The value of the parameter:{param_name} must be in {[1, param_target]}, "
+                    f"but got {getattr(config, param_name)}."
                 )
 
         return func(self, config)
@@ -87,22 +89,23 @@ def check_forward_params(func):
         for param_name, expected_type in param_types.items():
             param_value = locals()[param_name]
             if not isinstance(param_value, expected_type):
-                raise ParametersInvalid(f"{param_name} must be of type {expected_type}, but get {type(param_value)}")
+                raise ParametersInvalid(f"The data type of the parameter:{param_name} must be {expected_type}, "
+                                        f"but got {type(param_value)}.")
 
         if x.dim() != 5:
-            raise ParametersInvalid(f"x must be a 5D tensor, but got {x.dim()}")
+            raise ParametersInvalid(f"x must be a 5D tensor, but got {x.dim()}D.")
         if timestep.dim() != 1:
-            raise ParametersInvalid(f"The dimension of timestep must be a 1D tensor, but got {timestep.dim()}")
+            raise ParametersInvalid(f"The timestep must be a 1D tensor, but got {timestep.dim()}D.")
         if y.dim() != 4:
-            raise ParametersInvalid(f"y must be a 4D tensor, but got {y.dim()}")
+            raise ParametersInvalid(f"y must be a 4D tensor, but got {y.dim()}D.")
         if mask is not None and mask.dim() != 2:
-            raise ParametersInvalid(f"mask must be a 2D tensor or None, but got {mask.dim()}")
+            raise ParametersInvalid(f"mask must be a 2D tensor or None, but got {mask.dim()}D.")
         if x_mask is not None and x_mask.dim() != 2:
-            raise ParametersInvalid(f"x_mask must be a 2D tensor or None, but got {x_mask.dim()}")
+            raise ParametersInvalid(f"x_mask must be a 2D tensor or None, but got {x_mask.dim()}D.")
         if height is not None and height.dim() != 1:
-            raise ParametersInvalid(f"height must be a 1D tensor or None, but got {height.dim()}")
+            raise ParametersInvalid(f"height must be a 1D tensor or None, but got {height.dim()}D.")
         if width is not None and width.dim() != 1:
-            raise ParametersInvalid(f"width must be a 1D tensor or None, but got {width.dim()}")
+            raise ParametersInvalid(f"width must be a 1D tensor or None, but got {width.dim()}D.")
 
         return func(self, x, timestep, y, mask, x_mask, fps, height, width, t_idx, **kwargs)
 
@@ -148,8 +151,8 @@ class STDiT3(DiffusionModel):
         try:
             from opensora import STDiT3 as STDiT3Model
         except Exception as e:
-            raise ModelInitError("opensora library not found, please check mindiesd development manual \
-                                 to set environment path") from e
+            raise ModelInitError("Failed to find the opensora library. Please set the environment path \
+                                 by referring to the mindiesd development manual.") from e
         self.stdit3_model = STDiT3Model(config)
 
     @check_forward_params

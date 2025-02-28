@@ -72,7 +72,7 @@ class ConfigMixin:
                 init_dict[key] = kwargs.pop(key)
         in_keys = set(init_dict.keys())
         if len(init_keys - in_keys) > 0:
-            logger.warning("%s was not found in config and kwargs! Use default values.", init_keys - in_keys)
+            logger.warning("%s cannot be found in config and kwargs! Please use default values.", init_keys - in_keys)
         return init_dict, config_dict
 
     def _init(self, value):

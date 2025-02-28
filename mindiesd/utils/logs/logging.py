@@ -397,7 +397,7 @@ def init_logger():
                 file_handler.setLevel(log_level)
                 logger.addHandler(file_handler)
         else:
-            logging.warning("Log file path is invalid or not exist, will not save log to log file!")
+            logging.warning("The log file path is invalid or does not exist. The log cannot be saved!")
     logger.propagate = False
 
 

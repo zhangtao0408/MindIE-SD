@@ -59,7 +59,7 @@ class TestCheckGetLatentSize(unittest.TestCase):
         try:
             self.forward_func(input_size)
         except ParametersInvalid:
-            self.fail("ParametersInvalid raised unexpectedly!")
+            self.fail("Invalid parameters raised unexpectedly!")
 
     def test_invalid_input_size_type(self):
         input_size = [32, 720, 1280]
@@ -93,7 +93,7 @@ class TestCheckDecode(unittest.TestCase):
         try:
             self.forward_func(z, num_frames)
         except ParametersInvalid:
-            self.fail("ParametersInvalid raised unexpectedly!")
+            self.fail("Invalid parameters raised unexpectedly!")
 
     def test_invalid_z_type(self):
         z = (1, 4, 9, 90, 160)

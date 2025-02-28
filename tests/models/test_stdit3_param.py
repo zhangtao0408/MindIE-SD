@@ -70,7 +70,7 @@ class TestCheckForwardParams(unittest.TestCase):
         try:
             self.forward_func(x, timestep, y, mask, x_mask, fps, height, width, t_idx)
         except ParametersInvalid:
-            self.fail("ParametersInvalid raised unexpectedly!")
+            self.fail("Invalid parameters raised unexpectedly!")
 
     def test_invalid_x_dimension(self):
         x = torch.randn(1, 2, 3, 4)

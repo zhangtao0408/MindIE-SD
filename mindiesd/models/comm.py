@@ -46,7 +46,7 @@ def split_sequence(input_, process_group: dist.ProcessGroup, dim: int, pad: int)
     dim_size = input_.size(dim)
     if dim_size % world_size != 0:
         raise ParametersInvalid(
-            f"The th{dim} dimensions of input_:{input_.size()} is not divisible by world_size:{world_size}.")
+            f"The {dim}th dimension of input_:{input_.size()} cannot be divisible by world_size:{world_size}.")
 
     tensor_list = torch.split(input_, dim_size // world_size, dim=dim)
     output = tensor_list[rank].contiguous()
@@ -120,7 +120,7 @@ def all_to_all_with_pad(
     world_size = dist.get_world_size(process_group)
     if input_.shape[scatter_dim] % world_size != 0:
         raise ParametersInvalid(
-            f"The scatter_dim:{scatter_dim} of input_:{input_.shape} is not divisible by world_size:{world_size}.")
+            f"The scatter_dim:{scatter_dim} of input_:{input_.shape} cannot be divisible by world_size:{world_size}.")
 
     input_ = _all_to_all_func(input_, world_size, process_group, scatter_dim, gather_dim)
 

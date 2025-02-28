@@ -40,16 +40,16 @@ MAX_PROMPT_LENGTH = 1024 # the limits of open-sora1.2
 
 def check_call_input(output_type, prompts, seed):
     if not (isinstance(prompts, list) and all(isinstance(item, str) for item in prompts)):
-        raise ParametersInvalid("The input prompts type must be a list of strings.")
+        raise ParametersInvalid("The data type of the input prompts must be a list of strings.")
     if not isinstance(seed, int):
-        raise ParametersInvalid("The input seed type must be an instance of int.")
+        raise ParametersInvalid("The data type of the input seed must be int.")
     if not isinstance(output_type, str):
-        raise ParametersInvalid("The input output_type type must be an instance of strings.")
+        raise ParametersInvalid("The data type of the input output_type must be string.")
     if len(prompts) != 1:
         raise ParametersInvalid(f"The length of prompts must be 1, but got {len(prompts)}.")
     if len(prompts[0]) == 0 or len(prompts[0]) >= MAX_PROMPT_LENGTH:
         raise ParametersInvalid(
-            f"The length of th0 prompts should be (0, {MAX_PROMPT_LENGTH}), but got {len(prompts[0])}.")
+            f"The length of the 0th prompt should be in range (0, {MAX_PROMPT_LENGTH}), but got {len(prompts[0])}.")
     if seed < 0:
         raise ParametersInvalid(f"Input seed should be a non-negative integer, but got {seed}.")
     if output_type not in target_output_type:
@@ -67,8 +67,8 @@ class OpenSoraPipeline12(OpenSoraPipeline):
         try:
             from opensora import OpenSoraPipeline12 as opensora12
         except Exception as e:
-            raise ModelInitError("opensora library not found, please check mindiesd development manual \
-                                 to set environment path") from e
+            raise ModelInitError("Failed to find the opensora library. Please set the environment path \
+                                 by referring to the mindiesd development manual.") from e
         self.opensora_pipeline = opensora12(text_encoder, tokenizer, transformer,
                                             vae, scheduler, num_frames, image_size, fps, dtype)
 
