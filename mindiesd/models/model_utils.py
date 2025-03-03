@@ -51,7 +51,7 @@ class DiffusionModel(nn.Module):
         model_path = file_utils.standardize_path(model_path)
         file_utils.check_dir_safety(model_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
         if not issubclass(cls.config_class, ConfigMixin):
-            raise ModelInitError("config_class is not subclass of ConfigMixin.")
+            raise ModelInitError("config_class is not a subclass of ConfigMixin.")
         weights_path = os.path.join(model_path, cls.weigths_name)
 
         is_sharded = weights_path.endswith(".index.json")
@@ -110,7 +110,7 @@ class DiffusionModel(nn.Module):
                 need_key = need_key.symmetric_difference(set(loaded_keys))
 
             if len(need_key) > 0:
-                raise ModelInitError(f"The weight miss key: {need_key}")
+                raise ModelInitError(f"The weight misses key: {need_key}.")
         return model
 
     def load_weights(self, state_dict, shard=False):

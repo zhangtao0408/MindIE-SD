@@ -132,11 +132,11 @@ class MultiHeadCrossAttention(nn.Module):
     def __init__(self, d_model, num_heads):
         super(MultiHeadCrossAttention, self).__init__()
         if num_heads <= 0:
-            raise ParametersInvalid(f"Input num_heads should be greater than zero, but got {num_heads}.")
+            raise ParametersInvalid(f"The value of input num_heads should be greater than zero, but got {num_heads}.")
         if d_model <= 0:
-            raise ParametersInvalid(f"Input d_model should be greater than zero, but got {d_model}.")
+            raise ParametersInvalid(f"The value of input d_model should be greater than zero, but got {d_model}.")
         if d_model % num_heads != 0:
-            raise ParametersInvalid(f"Input d_model:{d_model} must be divisible by num_heads:{num_heads}.")
+            raise ParametersInvalid(f"The value of input d_model:{d_model} must be divisible by num_heads:{num_heads}.")
 
         self.d_model = d_model
         self.num_heads = num_heads
@@ -235,7 +235,7 @@ class ReconstitutionAttention(nn.Module):
 
         self.num_heads = num_heads
         if head_dim <= 0:
-            raise ParametersInvalid(f"Input head_dim should be greater than zero, but got {head_dim}.")
+            raise ParametersInvalid(f"The value of input head_dim should be greater than zero, but got {head_dim}.")
         self.head_dim = head_dim
         self.pad_dim = self.head_dim
 
@@ -355,7 +355,7 @@ class AttnProcessor:
 
         # only support BNC now.
         if hidden_states.ndim != 3: # 3: BNC
-            raise ParametersInvalid(f"The dimensions of hidden_states should be 3, but got {hidden_states.ndim}")
+            raise ParametersInvalid(f"The dimension of hidden_states should be 3, but got {hidden_states.ndim}")
 
         batch_size = hidden_states.shape[0]
         
@@ -409,7 +409,7 @@ class SeqParallelAttnProcessor:
 
         # only support BNC now.
         if hidden_states.ndim != 3: # 3: BNC
-            raise ParametersInvalid(f"The dimensions of hidden_states should be 3, but got {hidden_states.ndim}")
+            raise ParametersInvalid(f"The dimension of hidden_states should be 3, but got {hidden_states.ndim}")
         
         batch_size = hidden_states.shape[0]
         sp_group = dist.get_world_size()
@@ -466,7 +466,7 @@ class JointAttnProcessor:
 
         # only support BNC now.
         if hidden_states.ndim != 3: # 3: BNC
-            raise ParametersInvalid(f"The dimensions of hidden_states should be 3, but got {hidden_states.ndim}")
+            raise ParametersInvalid(f"The dimension of hidden_states should be 3, but got {hidden_states.ndim}")
 
         if encoder_hidden_states is None:
             raise ParametersInvalid("Input encoder_hidden_states should not be none.")
@@ -474,7 +474,7 @@ class JointAttnProcessor:
         # only support BNC now.
         if encoder_hidden_states.ndim != 3: # 3: BNC
             raise ParametersInvalid(
-                f"The dimensions of encoder_hidden_states should be 3, but got {encoder_hidden_states.ndim}")
+                f"The dimension of encoder_hidden_states should be 3, but got {encoder_hidden_states.ndim}")
 
         batch_size, seqlen, _ = hidden_states.shape
         encoder_seqlen = encoder_hidden_states.shape[1]
@@ -522,7 +522,7 @@ class HunyuanAttnProcessor:
 
         # only support BNC now.
         if hidden_states.ndim != 3: # 3: BNC
-            raise ParametersInvalid(f"The dimensions of hidden_states should be 3, but got {hidden_states.ndim}")
+            raise ParametersInvalid(f"The dimension of hidden_states should be 3, but got {hidden_states.ndim}")
 
         batch_size = hidden_states.shape[0]
         

@@ -44,8 +44,8 @@ def check_init_params(func):
             raise ConfigError(f"Input config must be {VideoAutoencoderConfig.__name__}")
         for param_name, param_type in expected_params.items():
             if not isinstance(getattr(config, param_name), param_type):
-                raise ConfigError(f"Initial parameter {param_name} in the config must be of"
-                                  f"type {param_type}, but got {type(getattr(config, param_name))}")
+                raise ConfigError(f"The data type of the initial parameter:{param_name} in the config must be"
+                                  f"{param_type}, but got {type(getattr(config, param_name))}.")
         return func(self, config)
 
     return wrapper
@@ -55,14 +55,16 @@ def check_get_latent_size(func):
     @wraps(func)
     def wrapper(self, input_size: tuple):
         if not isinstance(input_size, tuple):
-            raise ParametersInvalid(f"Input type of input_size:{type(input_size)} must be a tuple")
+            raise ParametersInvalid(f"The data type of input_size must be tuple, but got {type(input_size)}.")
         if len(input_size) != 3:
-            raise ParametersInvalid(f"Input length of input_size:{len(input_size)} must be 3")
+            raise ParametersInvalid(f"The length of input_size must be 3, but got {len(input_size)}.")
         if input_size[0] not in VAE_TARGET_NUM_FRAMES:
-            raise ParametersInvalid(f"Input input_size[0]:{input_size[0]} must be in {VAE_TARGET_NUM_FRAMES}")
+            raise ParametersInvalid(f"The value of input_size[0] must be in {VAE_TARGET_NUM_FRAMES}, "
+                                    f"but got {input_size[0]}.")
         if (input_size[1], input_size[2]) not in VAE_TARGET_IMAGE_SIZE:
             raise ParametersInvalid(
-                f"Input input_size[1:]:{(input_size[1], input_size[2])} must be in {VAE_TARGET_IMAGE_SIZE}")
+                f"The value of input_size[1:] must be in {VAE_TARGET_IMAGE_SIZE}, "
+                f"but got {(input_size[1], input_size[2])}.")
         return func(self, input_size)
 
     return wrapper
@@ -72,13 +74,14 @@ def check_decode(func):
     @wraps(func)
     def wrapper(self, z: torch.Tensor, num_frames: int):
         if not isinstance(z, torch.Tensor):
-            raise ParametersInvalid(f"Input type of z:{type(z)} must be a torch.Tensor")
+            raise ParametersInvalid(f"The data type of z must be torch.Tensor, but got {type(z)}.")
         if not isinstance(num_frames, int):
-            raise ParametersInvalid(f"Input type of num_frames:{type(num_frames)} must be an int")
+            raise ParametersInvalid(f"The data type of num_frames must be int, but got {type(num_frames)}.")
         if z.dim() != 5:
             raise ParametersInvalid(f"The dimension of input z must be 5, but got {z.ndim}")
         if num_frames not in VAE_TARGET_NUM_FRAMES:
-            raise ParametersInvalid(f"Input num_frames:{num_frames} must be in {VAE_TARGET_NUM_FRAMES}")
+            raise ParametersInvalid(f"The value of input num_frames must be in {VAE_TARGET_NUM_FRAMES}, "
+                                    f"but got {num_frames}.")
         return func(self, z, num_frames)
 
     return wrapper
@@ -121,8 +124,8 @@ class VideoAutoencoder(DiffusionModel):
         try:
             from opensora import VideoAutoencoder as VideoAutoencoderModel
         except Exception as e:
-            raise ModelInitError("opensora library not found, please check mindiesd development manual \
-                                 to set environment path") from e
+            raise ModelInitError("Failed to find the opensora library. Please set the environment path \
+                                 by referring to the mindiesd development manual.") from e
         self.vae_model = VideoAutoencoderModel(config)
 
     @check_get_latent_size

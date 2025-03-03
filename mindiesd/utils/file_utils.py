@@ -160,7 +160,7 @@ def check_file_num_lt(path: str, max_file_num=MAX_FILENUM_PER_DIR):
     filenames = os.listdir(path)
     if len(filenames) > max_file_num:
         raise ParametersInvalid(
-            f"The file num in dir{path} is {len(filenames)}, which exceeds the limit {max_file_num}."
+            f"The number of files in dir:{path} is {len(filenames)}, which exceeds the limit {max_file_num}."
         )
 
 
@@ -168,7 +168,7 @@ def safe_listdir(file_path: str, max_file_num=MAX_FILENUM_PER_DIR):
     filenames = os.listdir(file_path)
     if len(filenames) > max_file_num:
         raise ParametersInvalid(
-            f"The file num in dir:{file_path} is {len(filenames)}, which exceeds the limit {max_file_num}."
+            f"The number of files in dir:{file_path} is {len(filenames)}, which exceeds the limit {max_file_num}."
         )
     return filenames
 
@@ -176,7 +176,7 @@ def safe_listdir(file_path: str, max_file_num=MAX_FILENUM_PER_DIR):
 def safe_readlines(file_obj, max_line_num=MAX_LINENUM_PER_FILE):
     lines = file_obj.readlines()
     if len(lines) > max_line_num:
-        raise ParametersInvalid(f"The file line num is {len(lines)}, which exceeds the limit {max_line_num}.")
+        raise ParametersInvalid(f"The number of lines in file is {len(lines)}, which exceeds the limit {max_line_num}.")
     return lines
 
 

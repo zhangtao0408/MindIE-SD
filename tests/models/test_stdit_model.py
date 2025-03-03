@@ -33,7 +33,7 @@ class TestSTDiT3(unittest.TestCase):
         with patch.dict('sys.modules', {'opensora': None}):
             with self.assertRaises(ModelInitError) as context:
                 STDiT3(STDiT3Config())
-            self.assertIn("opensora library not found", str(context.exception))
+            self.assertIn("Failed to find the opensora library", str(context.exception))
 
 
 if __name__ == '__main__':

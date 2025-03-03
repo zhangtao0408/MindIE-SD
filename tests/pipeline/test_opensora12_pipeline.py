@@ -37,7 +37,7 @@ class TestOpenSoraPipeline12(unittest.TestCase):
         with patch.dict('sys.modules', {'opensora': None}):
             with self.assertRaises(ModelInitError) as context:
                 pipe = OpenSoraPipeline12(text_encoder, tokenizer, transformer, vae, scheduler)
-            self.assertIn("opensora library not found", str(context.exception))
+            self.assertIn("Failed to find the opensora library", str(context.exception))
 
 
 if __name__ == '__main__':

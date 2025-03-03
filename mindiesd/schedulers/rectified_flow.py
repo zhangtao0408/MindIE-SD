@@ -39,18 +39,20 @@ def validate_add_noise(func):
         # 检查入参
         if not isinstance(original_samples, torch.Tensor):
             raise (ParametersInvalid(
-                f"Input original_samples must be a torch.Tensor, but got {type(original_samples)}"))
+                f"The data type of the input original_samples must be torch.Tensor, "
+                f"but got {type(original_samples)}."))
         if not isinstance(noise, torch.Tensor):
-            raise ParametersInvalid(f"Input noise must be a torch.Tensor, but got {type(noise)}")
+            raise ParametersInvalid(f"The data type of the input noise must be torch.Tensor, but got {type(noise)}.")
         if not isinstance(timesteps, torch.Tensor):
-            raise ParametersInvalid(f"Input timesteps must be a torch.Tensor, but got {type(timesteps)}")
+            raise ParametersInvalid(f"The data type of the input timesteps must be torch.Tensor, "
+                                    f"but got {type(timesteps)}.")
         if original_samples.dim() != 5:
-            raise ParametersInvalid(f"The dimension of original_samples must be a 5D tensor, "
-                                    f"but got {original_samples.dim()}")
+            raise ParametersInvalid(f"The input original_samples must be a 5D tensor, "
+                                    f"but got {original_samples.dim()}D.")
         if noise.dim() != 5:
-            raise ParametersInvalid(f"The dimension of noise must be a 5D tensor, but got {noise.dim()}")
+            raise ParametersInvalid(f"The input noise must be a 5D tensor, but got {noise.dim()}D.")
         if timesteps.dim() != 1:
-            raise ParametersInvalid(f"The dimension of timesteps must be a 1D tensor, but got {timesteps.dim()}")
+            raise ParametersInvalid(f"The input timesteps must be a 1D tensor, but got {timesteps.dim()}D.")
         return func(self, original_samples, noise, timesteps)
 
     return wrapper
@@ -67,24 +69,25 @@ def validate_step(func):
     ):
         # 检查入参
         if not isinstance(pred, torch.Tensor):
-            raise ParametersInvalid(f'Input pred must be a torch.Tensor, but got {type(pred)})')
+            raise ParametersInvalid(f'The data type of the input pred must be torch.Tensor, but got {type(pred)}).')
         if not isinstance(timesteps, List):
-            raise ParametersInvalid(f'Input timesteps must be a List, but got {type(timesteps)}')
+            raise ParametersInvalid(f'The data type of the input timesteps must be List, but got {type(timesteps)}.')
         if not isinstance(i, int):
-            raise ParametersInvalid(f'Input i must be an int, but got {type(i)}')
+            raise ParametersInvalid(f'The data type of the input i must be int, but got {type(i)}.')
         if not isinstance(noise, torch.Tensor):
-            raise ParametersInvalid(f'Input noise must be a torch.Tensor, but got {type(noise)}')
+            raise ParametersInvalid(f'The data type of the input noise must be torch.Tensor, but got {type(noise)}.')
         if not isinstance(guidance_scale, float):
-            raise ParametersInvalid(f'Input guidance_scale must be a float, but got {type(guidance_scale)}')
+            raise ParametersInvalid(f'The data type of the input guidance_scale must be float, '
+                                    f'but got {type(guidance_scale)}.')
         if pred.dim() != 5:
-            raise ParametersInvalid(f"The dimension of pred must be a 5D tensor, but got {pred.dim()}")
+            raise ParametersInvalid(f"The input pred must be a 5D tensor, but got {pred.dim()}D.")
         if len(timesteps) != self.num_sampling_steps:
-            raise ParametersInvalid(f"The len of timesteps must be equal to {self.num_sampling_steps}, "
-                                    f"but got {len(timesteps)}")
+            raise ParametersInvalid(f"The length of timesteps must be equal to {self.num_sampling_steps}, "
+                                    f"but got {len(timesteps)}.")
         if i < 0 or i >= self.num_sampling_steps:
-            raise ModelInitError(f"Input i: {i} must be in [0, {self.num_sampling_steps})")
+            raise ModelInitError(f"Input i: {i} must be in range [0, {self.num_sampling_steps}).")
         if noise.dim() != 5:
-            raise ParametersInvalid(f"The dimension of noise must be a 5D tensor, but got {noise.dim()}")
+            raise ParametersInvalid(f"The input noise must be a 5D tensor, but got {noise.dim()}D.")
         return func(self, pred, timesteps, i, noise, guidance_scale)
 
     return wrapper
@@ -98,17 +101,17 @@ def validate_init_params(func):
             num_sampling_steps: int,
     ):
         if not isinstance(num_timesteps, int):
-            raise ModelInitError(f"Input num_timesteps must be of type int"
-                                 f"but got {type(num_timesteps)}")
+            raise ModelInitError(f"The data type of the input num_timesteps must be int, "
+                                 f"but got {type(num_timesteps)}.")
         if not isinstance(num_sampling_steps, int):
-            raise ModelInitError(f"Input num_sampling_steps must be of type int"
-                                 f"but got {type(num_sampling_steps)}")
+            raise ModelInitError(f"The data type of the input num_sampling_steps must be int, "
+                                 f"but got {type(num_sampling_steps)}.")
         if num_timesteps <= 0 or num_timesteps > MAX_NUM_TIMESTEPS:
             raise ModelInitError(f"Input num_timesteps:{num_timesteps}"
-                                 f"must be in (0, {MAX_NUM_TIMESTEPS}]")
+                                 f"must be in range (0, {MAX_NUM_TIMESTEPS}].")
         if num_sampling_steps <= 0 or num_sampling_steps > MAX_NUM_SAMPLING_STEPS:
             raise ModelInitError(f"Input num_sampling_steps:{num_sampling_steps}"
-                                 f"must be in (0, {MAX_NUM_SAMPLING_STEPS}]")
+                                 f"must be in range (0, {MAX_NUM_SAMPLING_STEPS}].")
         return func(self, num_timesteps, num_sampling_steps)
 
     return wrapper
@@ -135,8 +138,8 @@ class RFlowScheduler(DiffusionScheduler):
         try:
             from opensora import RFlowScheduler as RFScheduler
         except Exception as e:
-            raise ModelInitError("opensora library not found, please check mindiesd development manual \
-                                 to set environment path") from e
+            raise ModelInitError("Failed to find the opensora library. Please set the environment path \
+                                 by referring to the mindiesd development manual.") from e
         self.rflow_scheduler = RFScheduler(num_timesteps, num_sampling_steps)
 
     @validate_add_noise

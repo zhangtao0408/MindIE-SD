@@ -26,7 +26,7 @@ logger.setLevel(logging.INFO)
 
 @register('test_function')
 def test_function():
-    logger.info("test register function ok!")
+    logger.info("Registration function test succeeded!")
     return True
 
 
