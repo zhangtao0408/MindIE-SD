@@ -83,7 +83,7 @@ class TestRFlowScheduler(unittest.TestCase):
         with patch.dict('sys.modules', {'opensora': None}):
             with self.assertRaises(ModelInitError) as context:
                 RFlowScheduler(num_timesteps=500, num_sampling_steps=20)
-            self.assertIn("opensora library not found", str(context.exception))
+            self.assertIn("Failed to find the opensora library", str(context.exception))
 
 
 class TestValidateAddNoise(unittest.TestCase):

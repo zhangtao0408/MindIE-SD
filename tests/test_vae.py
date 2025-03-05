@@ -85,7 +85,7 @@ class TestVideoAutoencoder(unittest.TestCase):
         with patch.dict('sys.modules', {'opensora': None}):
             with self.assertRaises(ModelInitError) as context:
                 VideoAutoencoder(config)
-            self.assertIn("opensora library not found", str(context.exception))
+            self.assertIn("Failed to find the opensora library", str(context.exception))
     
     def test_invalid_config(self):
         try:

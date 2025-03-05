@@ -97,7 +97,7 @@ class OpenSoraPipeline(ConfigMixin):
 
         for key in tqdm(init_list, desc="Loading open-sora-pipeline compenents"):
             if key not in init_dict:
-                raise ValueError(f"Get {key} from init config failed!")
+                raise ValueError(f"Failed to obtain the key:{key} from the initial configuration!")
             if key in passed_module:
                 pipe_init_dict[key] = passed_module.pop(key)
             else:
@@ -150,11 +150,11 @@ def _get_initializers():
 
 def _check(pipe_init_dict):
     if pipe_init_dict.get(VAE) is None:
-        raise ValueError("Cannot get module 'vae' in init list!")
+        raise ValueError("Failed to get the module 'vae' from the initialization list!")
     if not hasattr(pipe_init_dict.get(VAE), 'get_latent_size'):
         raise ValueError("Vae has no attribute 'get_latent_size'!")
     if pipe_init_dict.get(TEXT_ENCODER) is None:
-        raise ValueError("Cannot get module 'text_encoder' in init list!")
+        raise ValueError("Failed to get the module 'text_encoder' from the initialization list!")
 
 
 def init_text_encoder(class_obj, sub_folder, from_pretrained, set_patch_parallel, **kwargs):
@@ -209,7 +209,7 @@ class DiffusionPipeline(ConfigMixin):
                     try:
                         library = importlib.import_module("mindiesd")
                     except ImportError:
-                        logger.warning(f"cannot import {cls_name} from mindiesd. Use diffuser.")
+                        logger.warning(f"Unable to import {cls_name} from mindiesd. Please use diffuser.")
                         library = importlib.import_module(modules)
                 else:
                     library = importlib.import_module(modules)
@@ -241,14 +241,14 @@ def retrieve_timesteps(
 
 
     if timesteps is not None and sigmas is not None:
-        raise ParametersInvalid("Only one of `timesteps` or `sigmas` can be passed."
-                                " Please choose one to set custom values")
+        raise ParametersInvalid("Only one of `timesteps` and `sigmas` can be passed."
+                                " Please choose one to set a custom value.")
     if timesteps is not None:
         accepts_timesteps = "timesteps" in set(inspect.signature(scheduler.set_timesteps).parameters.keys())
         if not accepts_timesteps:
             raise ParametersInvalid(
-                f"The current scheduler class {scheduler.__class__}'s `set_timesteps` does not support custom"
-                f" timestep schedules. Please check whether you are using the correct scheduler."
+                f"The `set_timesteps` of the current scheduler class {scheduler.__class__} does not support"
+                f" custom scheduling. Please check that you are using the correct scheduler."
             )
         scheduler.set_timesteps(timesteps=timesteps, device=device, **kwargs)
         timesteps = scheduler.timesteps
@@ -257,8 +257,8 @@ def retrieve_timesteps(
         accept_sigmas = "sigmas" in set(inspect.signature(scheduler.set_timesteps).parameters.keys())
         if not accept_sigmas:
             raise ParametersInvalid(
-                f"The current scheduler class {scheduler.__class__}'s `set_timesteps` does not support custom"
-                f" sigmas schedules. Please check whether you are using the correct scheduler."
+                f"The `set_timesteps` of the current scheduler class {scheduler.__class__} does not support"
+                f" custom scheduling. Please check that you are using the correct scheduler."
             )
         scheduler.set_timesteps(sigmas=sigmas, device=device, **kwargs)
         timesteps = scheduler.timesteps

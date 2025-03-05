@@ -152,6 +152,106 @@ class TestCacheConfig(unittest.TestCase):
         with self.assertRaises(ParametersInvalid) as context:
             agent.apply(invalid_func)
         self.assertIn("Input function must be callable.", str(context.exception))
+    
+    def test_cache_config_step_count_no_cache(self):
+        """测试当step count <= step start的时候,直接执行传入函数"""
+        config = CacheConfig(
+            method="attention_cache",
+            blocks_count=10,
+            steps_count=10,
+            step_start=10,
+            step_end=100,
+            step_interval=2,
+            block_start=2,
+            block_end=8,
+            )
+        agent = CacheAgent(config)
+        
+        def func(x):
+            return str(x)  # str类型的返回值没法缓存,因此如果走进了cache分支则会抛异常
+
+        res = agent.apply(func, 20)
+        self.assertEqual(res, func(20))
+    
+    def test_cache_config_step_start_no_cache(self):
+        """测试当step start == step end 的时候,直接执行传入函数"""
+        config = CacheConfig(
+            method="attention_cache",
+            blocks_count=10,
+            steps_count=10,
+            step_start=5,
+            step_end=5,
+            step_interval=2,
+            block_start=2,
+            block_end=8,
+            )
+        agent = CacheAgent(config)
+        
+        def func(x):
+            return str(x)  # str类型的返回值没法缓存,因此如果走进了cache分支则会抛异常
+
+        res = agent.apply(func, 20)
+        self.assertEqual(res, func(20))
+    
+    def test_cache_config_step_interval_no_cache(self):
+        """测试当step interval = 1 的时候,直接执行传入函数"""
+        config = CacheConfig(
+            method="attention_cache",
+            blocks_count=10,
+            steps_count=10,
+            step_start=2,
+            step_interval=1,
+            step_end=5,
+            block_start=2,
+            block_end=8,
+            )
+        agent = CacheAgent(config)
+        
+        def func(x):
+            return str(x)  # str类型的返回值没法缓存,因此如果走进了cache分支则会抛异常
+
+        res = agent.apply(func, 20)
+        self.assertEqual(res, func(20))
+    
+    def test_cache_config_block_count_no_cache(self):
+        """测试当block count <= block start 的时候,直接执行传入函数"""
+        config = CacheConfig(
+            method="attention_cache",
+            blocks_count=10,
+            steps_count=10,
+            step_start=2,
+            step_interval=2,
+            step_end=5,
+            block_start=10,
+            block_end=100,
+            )
+        agent = CacheAgent(config)
+        
+        def func(x):
+            return str(x)  # str类型的返回值没法缓存,因此如果走进了cache分支则会抛异常
+
+        res = agent.apply(func, 20)
+        self.assertEqual(res, func(20))
+    
+    def test_cache_config_block_start_no_cache(self):
+        """测试当block start == block end 的时候,直接执行传入函数"""
+        config = CacheConfig(
+            method="attention_cache",
+            blocks_count=10,
+            steps_count=10,
+            step_start=2,
+            step_interval=2,
+            step_end=5,
+            block_start=5,
+            block_end=5,
+            )
+        agent = CacheAgent(config)
+        
+        def func(x):
+            return str(x)  # str类型的返回值没法缓存,因此如果走进了cache分支则会抛异常
+
+        res = agent.apply(func, 20)
+        self.assertEqual(res, func(20))
 
 
 if __name__ == '__main__':

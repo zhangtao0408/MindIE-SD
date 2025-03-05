@@ -174,8 +174,8 @@ def npu_flash_attn_func(query, key, value, attn_mask=None, scale=None, enable_fl
         case FAKind.PFA:
             output = flash_attention_pfa(query, key, value, scale_factor)
         case FAKind.FA_TIK:
-            raise Exception("The current scene is not supported to use npu_flash_attn_func, " \
-                            "Please set enable_flash_attn to False")
+            raise Exception("The current scene is not supported to use npu_flash_attn_func."
+                            " Please set enable_flash_attn to False.")
         case FAKind.MATH:
             output = flash_attention_math(query, key, value, attn_mask, scale_factor)
         case _:

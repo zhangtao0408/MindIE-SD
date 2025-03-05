@@ -14,10 +14,10 @@
 # See the License for the specific language governing permissions and
 # limitations under the License
 
+import sys
 import torch
 import torch.nn as nn
 import unittest
-import sys
 
 sys.path.append('../')
 from mindiesd.layers.activation import get_activation_layer

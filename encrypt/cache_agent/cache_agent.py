@@ -16,11 +16,14 @@
 
 from .cache import CacheConfig
 from .attention_cache import AttentionCache
+from .dit_block_cache import DiTBlockCache
 from ...utils.exception import ConfigError, ParametersInvalid
+from ...utils.logs.logging import logger
 
 
 CACHE_METHOD = {
-    "attention_cache": AttentionCache
+    "attention_cache": AttentionCache,
+    "dit_block_cache": DiTBlockCache
 }
 
 
@@ -34,6 +37,23 @@ class CacheAgent:
     def apply(self, function: callable, *args, **kwargs):
         if not callable(function):
             raise ParametersInvalid("Input function must be callable.")
+        
+        # If start step[0,1,2,...] >= stpes_count(), not use cache
+        if self._config.step_start >= self._config.steps_count or \
+            self._config.step_end == self._config.step_start:
+            logger.debug(f"'step_start' >= 'steps_count' or 'step_end' == 'step_start', not apply cache function.")
+            return function(*args, **kwargs)
+
+        # If start block[0,1,2,...] >= blocks_count(), not use cache
+        if self._config.block_start >= self._config.blocks_count or \
+            self._config.block_end == self._config.block_start:
+            logger.debug("'block_start' >= 'blocks_count' or 'block_end' == 'block_start', not apply cache function.")
+            return function(*args, **kwargs)
+        
+        if self._config.step_interval == 1:
+            logger.debug("'step_interval' is 1, not apply cache function.")
+            return function(*args, **kwargs)
+
         return self._cache_method.apply(function, *args, **kwargs)
 
     def _check_config(self):

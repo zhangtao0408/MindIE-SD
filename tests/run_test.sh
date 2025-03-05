@@ -12,7 +12,11 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+export MINDIE_LOG_TO_STDOUT=true
+
 set -e
+
+pyarmor gen -O ../mindiesd/runtime/ -i ../encrypt/cache_agent
 
 # 修改test_models以及configs文件夹及子文件夹权限
 chmod -R 750 ./test_models/
