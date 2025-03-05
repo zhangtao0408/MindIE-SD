@@ -32,7 +32,6 @@ import torch_npu
 from .mlp import Mlp
 from ..utils.utils import exists, default
 from ..utils import ParametersInvalid, ModelExecError, ModelInitError
-from .activation import get_activation_fn
 
 
 LANG_FREQS = 'lang'
