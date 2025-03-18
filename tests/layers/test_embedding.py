@@ -502,11 +502,11 @@ class SD3PatchEmbed(nn.Module):
         width = width // self.patch_size
         if height > self.pos_embed_max_size:
             raise ValueError(
-                f"Height:({height}) cannot be greater than `pos_embed_max_size`: {self.pos_embed_max_size}."
+                f"Height:({height}) cannot be > `pos_embed_max_size`: {self.pos_embed_max_size}."
             )
         if width > self.pos_embed_max_size:
             raise ValueError(
-                f"Width:({width}) cannot be greater than `pos_embed_max_size`: {self.pos_embed_max_size}."
+                f"Width:({width}) cannot be > `pos_embed_max_size`: {self.pos_embed_max_size}."
             )
 
         top = (self.pos_embed_max_size - height) // 2
@@ -553,7 +553,7 @@ class HunyuanDiTRoPE(nn.Module):
         super().__init__()
 
         if embed_dim % 4 != 0 or embed_dim <= 2:
-            raise ParametersInvalid(f"The value of input embed_dim must be divisible by 4 and greater than 2, "
+            raise ParametersInvalid(f"The value of input embed_dim must be divisible by 4 and > 2, "
                                     f"but got {embed_dim}.")
         self.embed_dim = embed_dim
         self.use_real = use_real

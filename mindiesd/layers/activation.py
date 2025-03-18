@@ -15,7 +15,6 @@
 # limitations under the License.
 
 import torch.nn as nn
-import torch.nn.functional as F
 import torch_npu
 
 
@@ -24,34 +23,18 @@ class GEGLU(nn.Module):
     def __init__(self):
         super().__init__()
 
-    def forward(self, hidden_states, fused=True):
-        if fused:
-            return torch_npu.npu_geglu(hidden_states, dim=-1, approximate=1)[0]
-        else:
-            hidden_states, gate = hidden_states.chunk(2, dim=-1)
-            return hidden_states * F.gelu(gate)
-
-
-class GELU(nn.Module):
-    def __init__(self, approximate: str = "none"):
-        super().__init__()
-        self.approximate = approximate
-    
     def forward(self, hidden_states):
-        if self.approximate == "fast":
-            return torch_npu.npu_fast_gelu(hidden_states)
-        else:
-            return F.gelu(hidden_states, approximate=self.approximate)
+
+        return torch_npu.npu_geglu(hidden_states, dim=-1, approximate=1)[0]
 
 
 ACTIVATION_FUNCTIONS = {
     "swish": nn.SiLU(),
     "silu": nn.SiLU(),
     "mish": nn.Mish(),
-    "gelu": GELU(),
+    "gelu": nn.GELU(),
     "relu": nn.ReLU(),
-    "gelu-tanh": GELU(approximate="tanh"),
-    "gelu-fast": GELU(approximate="fast"),
+    "gelu-approximate": nn.GELU(approximate="tanh"),
     "geglu": GEGLU()
 }
 
@@ -60,7 +43,7 @@ def approx_gelu():
     return nn.GELU(approximate="tanh")
 
 
-def get_activation_layer(act_type: str) -> nn.Module:
+def get_activation_fn(act_fn: str) -> nn.Module:
     """Helper function to get activation function from string.
 
     Args:
@@ -70,8 +53,8 @@ def get_activation_layer(act_type: str) -> nn.Module:
         nn.Module: Activation function.
     """
 
-    act_type = act_type.lower()
-    if act_type in ACTIVATION_FUNCTIONS:
-        return ACTIVATION_FUNCTIONS[act_type]
+    act_fn = act_fn.lower()
+    if act_fn in ACTIVATION_FUNCTIONS:
+        return ACTIVATION_FUNCTIONS[act_fn]
     else:
-        raise ValueError(f"Unsupported activation function: {act_type}")
+        raise ValueError(f"Unsupported activation function: {act_fn}")

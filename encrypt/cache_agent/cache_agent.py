@@ -41,17 +41,18 @@ class CacheAgent:
         # If start step[0,1,2,...] >= stpes_count(), not use cache
         if self._config.step_start >= self._config.steps_count or \
             self._config.step_end == self._config.step_start:
-            logger.debug(f"'step_start' >= 'steps_count' or 'step_end' == 'step_start', not apply cache function.")
+            logger.debug(f"'step_start' >= 'steps_count' or 'step_end' == 'step_start', do not apply cache function.")
             return function(*args, **kwargs)
 
         # If start block[0,1,2,...] >= blocks_count(), not use cache
         if self._config.block_start >= self._config.blocks_count or \
             self._config.block_end == self._config.block_start:
-            logger.debug("'block_start' >= 'blocks_count' or 'block_end' == 'block_start', not apply cache function.")
+            logger.debug("'block_start' >= 'blocks_count' or 'block_end' == 'block_start', "
+                         "do not apply cache function.")
             return function(*args, **kwargs)
         
         if self._config.step_interval == 1:
-            logger.debug("'step_interval' is 1, not apply cache function.")
+            logger.debug("'step_interval' is 1, do not apply cache function.")
             return function(*args, **kwargs)
 
         return self._cache_method.apply(function, *args, **kwargs)
@@ -59,7 +60,7 @@ class CacheAgent:
     def _check_config(self):
         if self._config.method not in CACHE_METHOD.keys():
             raise ConfigError(f"Method '{self._config.method}' is not supported, "
-                              f"support list is {CACHE_METHOD.keys()}.")
+                              f"the list of support methods is {CACHE_METHOD.keys()}.")
         
         if self._config.blocks_count <= 0:
             raise ConfigError(f"The 'blocks_count' in config must > 0, but got {self._config.blocks_count}.")

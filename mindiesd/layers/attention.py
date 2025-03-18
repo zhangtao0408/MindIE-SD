@@ -132,9 +132,9 @@ class MultiHeadCrossAttention(nn.Module):
     def __init__(self, d_model, num_heads):
         super(MultiHeadCrossAttention, self).__init__()
         if num_heads <= 0:
-            raise ParametersInvalid(f"The value of input num_heads should be greater than zero, but got {num_heads}.")
+            raise ParametersInvalid(f"The value of input num_heads should be > zero, but got {num_heads}.")
         if d_model <= 0:
-            raise ParametersInvalid(f"The value of input d_model should be greater than zero, but got {d_model}.")
+            raise ParametersInvalid(f"The value of input d_model should be > zero, but got {d_model}.")
         if d_model % num_heads != 0:
             raise ParametersInvalid(f"The value of input d_model:{d_model} must be divisible by num_heads:{num_heads}.")
 
@@ -235,7 +235,7 @@ class ReconstitutionAttention(nn.Module):
 
         self.num_heads = num_heads
         if head_dim <= 0:
-            raise ParametersInvalid(f"The value of input head_dim should be greater than zero, but got {head_dim}.")
+            raise ParametersInvalid(f"The value of input head_dim should be > zero, but got {head_dim}.")
         self.head_dim = head_dim
         self.pad_dim = self.head_dim
 
