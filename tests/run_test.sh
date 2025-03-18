@@ -12,6 +12,8 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+export MINDIE_LOG_TO_STDOUT=true
+
 set -e
 
 pyarmor gen -O ../mindiesd/runtime/ -i ../encrypt/cache_agent

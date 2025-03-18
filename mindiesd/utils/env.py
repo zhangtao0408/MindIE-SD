@@ -131,37 +131,37 @@ class EnvVar:
     def _check(self):
         if len(self.mindie_log_level) > MAX_STRING_LENGTH:
             raise ValueError(f"The length of the environment variable MINDIE_LOG_LEVEL " \
-                f"[{len(self.mindie_log_level)}] is greater than {MAX_STRING_LENGTH}.")
+                f"[{len(self.mindie_log_level)}] is > {MAX_STRING_LENGTH}.")
         if not check_string_valid(self.mindie_log_level):
             raise ValueError(f"The environment variable MINDIE_LOG_LEVEL is invalid!")
         
         if len(self.mindie_log_stdout) > MAX_STRING_LENGTH:
             raise ValueError(f"The length of the environment variable MINDIE_LOG_TO_STDOUT" \
-                f"[{len(self.mindie_log_stdout)}] is greater than {MAX_STRING_LENGTH}.")
+                f"[{len(self.mindie_log_stdout)}] is > {MAX_STRING_LENGTH}.")
         if not check_string_valid(self.mindie_log_stdout):
             raise ValueError(f"The environment variable MINDIE_LOG_TO_STDOUT is invalid!")
         
         if len(self.mindie_log_to_file) > MAX_STRING_LENGTH:
             raise ValueError(f"The length of the environment variable MINDIE_LOG_TO_FILE" \
-                f"[{len(self.mindie_log_to_file)}] is greater than {MAX_STRING_LENGTH}.")
+                f"[{len(self.mindie_log_to_file)}] is > {MAX_STRING_LENGTH}.")
         if not check_string_valid(self.mindie_log_to_file):
             raise ValueError(f"The environment variable MINDIE_LOG_TO_FILE is invalid!")
         
         if len(self.mindie_log_path) > MAX_STRING_LENGTH:
             raise ValueError(f"The length of the environment variable MINDIE_LOG_PATH" \
-                f"[{len(self.mindie_log_path)}] is greater than {MAX_STRING_LENGTH}.")
+                f"[{len(self.mindie_log_path)}] is > {MAX_STRING_LENGTH}.")
         if not check_string_valid(self.mindie_log_path):
             raise ValueError(f"The environment variable MINDIE_LOG_PATH is invalid!")
 
         if len(self.mindie_log_verbose) > MAX_STRING_LENGTH:
             raise ValueError(f"The length of the environment variable MINDIE_LOG_VERBOSE" \
-                f"[{len(self.mindie_log_verbose)}] is greater than {MAX_STRING_LENGTH}.")
+                f"[{len(self.mindie_log_verbose)}] is > {MAX_STRING_LENGTH}.")
         if not check_string_valid(self.mindie_log_verbose):
             raise ValueError(f"The environment variable MINDIE_LOG_VERBOSE is invalid!")
         
         if len(self.mindie_log_rotate) > MAX_STRING_LENGTH:
             raise ValueError(f"The length of the environment variable MINDIE_LOG_ROTATE" \
-                f"[{len(self.mindie_log_rotate)}] is greater than {MAX_STRING_LENGTH}.")
+                f"[{len(self.mindie_log_rotate)}] is > {MAX_STRING_LENGTH}.")
         if not check_string_valid(self.mindie_log_rotate):
             raise ValueError(f"The environment variable MINDIE_LOG_ROTATE is invalid!")
 

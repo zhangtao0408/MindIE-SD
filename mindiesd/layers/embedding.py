@@ -32,7 +32,6 @@ import torch_npu
 from .mlp import Mlp
 from ..utils.utils import exists, default
 from ..utils import ParametersInvalid, ModelExecError, ModelInitError
-from .activation import get_activation_fn
 
 
 LANG_FREQS = 'lang'
@@ -81,7 +80,8 @@ def get_rotary_emb(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor, rope_t
         case "symmetric_fuse":
             return torch_npu.npu_rotary_mul(x, cos, sin)
         case _:
-            raise ParametersInvalid(f"Unsupported rope_type: {rope_type}.")
+            raise ParametersInvalid(f"Unsupported rope_type: {rope_type}. "
+                                    "The supported rope_type must be 'adjacent', 'symmetric' or 'symmetric_fuse'")
 
 
 def get_embedding_helper(embedding_type: str, embdding_dim: int):
@@ -91,7 +91,8 @@ def get_embedding_helper(embedding_type: str, embdding_dim: int):
         case 'rope':
             return ReconstitutionRotaryEmbedding(dim=embdding_dim)
         case _:
-            raise ParametersInvalid(f"Unsupported embedding_type:{embedding_type}.")
+            raise ParametersInvalid(f"Unsupported embedding_type:{embedding_type}. "
+                                    "The supported embedding_type must be None or 'rope'")
 
 
 class PatchEmbed3D(nn.Module):
@@ -638,11 +639,11 @@ class PatchEmbed(SinCosPositionEmbed2D):
         width = width // self.patch_size
         if height > self.pos_embed_max_size:
             raise ParametersInvalid(
-                f"The value of height ({height}) cannot be greater than `pos_embed_max_size`: {self.pos_embed_max_size}."
+                f"The value of height ({height}) cannot be > `pos_embed_max_size`: {self.pos_embed_max_size}."
             )
         if width > self.pos_embed_max_size:
             raise ParametersInvalid(
-                f"The value of width ({width}) cannot be greater than `pos_embed_max_size`: {self.pos_embed_max_size}."
+                f"The value of width ({width}) cannot be > `pos_embed_max_size`: {self.pos_embed_max_size}."
             )
 
         top = (self.pos_embed_max_size - height) // 2
@@ -741,7 +742,7 @@ class RotaryEmbedding(nn.Module):
         # interpolation factors
         if interpolate_factor < 1.:
             raise ParametersInvalid(
-                f"The value of input interpolate_factor must be be greater than or equal to 1, but got {interpolate_factor}.")
+                f"The value of input interpolate_factor must be >= 1, but got {interpolate_factor}.")
 
         self.interpolate_factor = interpolate_factor
 
@@ -775,7 +776,7 @@ class RotaryEmbedding(nn.Module):
         if exists(freq_seq_len):
             if freq_seq_len < seq_len:
                 raise ModelExecError(
-                    f"The value of input freq_seq_len:{freq_seq_len} must be greater than or equal to seq_len:{seq_len}.")
+                    f"The value of input freq_seq_len:{freq_seq_len} must be >= seq_len:{seq_len}.")
 
             seq_len = freq_seq_len
 
@@ -829,7 +830,7 @@ class RotaryEmbedding(nn.Module):
         end_index = start_index + rot_dim
         if rot_dim > t.shape[-1]:
             raise ModelExecError(
-                f"Feature dimension:{t.shape[-1]} is not of sufficient size:{rot_dim} to rotate in all positions.")
+                f"Feature dimension:{t.shape[-1]} is not of sufficient size to rotate in all the positions {rot_dim}.")
 
         t_left, t, t_right = t[..., :start_index], t[..., start_index:end_index], t[..., end_index:]
 
@@ -885,15 +886,15 @@ class ReconstitutionRotaryEmbedding:
         super().__init__()
         # check inputs
         if dim <= 2:
-            raise ParametersInvalid(f"The value of input dim must be greater than 2, but got {dim}.")
+            raise ParametersInvalid(f"The value of input dim must be > 2, but got {dim}.")
         if theta <= 0.:
-            raise ParametersInvalid(f"The value of input theta must be greater than 0, but got {theta}.")
+            raise ParametersInvalid(f"The value of input theta must be > 0, but got {theta}.")
         if interpolate_factor < 1.:
             raise ParametersInvalid(
-                f"The value of input interpolate_factor must be greater than or equal to 1, but got {interpolate_factor}.")
+                f"The value of input interpolate_factor must be >= 1, but got {interpolate_factor}.")
         if theta_rescale_factor <= 0.:
             raise ParametersInvalid(
-                f"The value of input theta_rescale_factor must be greater than 0, but got {theta_rescale_factor}.")
+                f"The value of input theta_rescale_factor must be > 0, but got {theta_rescale_factor}.")
         
         theta *= theta_rescale_factor ** (dim / (dim - 2))
 
@@ -933,7 +934,7 @@ class ReconstitutionRotaryEmbedding:
 
         if rot_dim > t.shape[-1]:
             raise ModelExecError(
-                f"Feature dimension:{t.shape[-1]} is not of sufficient size:{rot_dim} to rotate in all positions.")
+                f"Feature dimension:{t.shape[-1]} is not of sufficient size to rotate in all the positions {rot_dim}.")
 
         t_left, t, t_right = t[..., :start_index], t[..., start_index:end_index], t[..., end_index:]
 
@@ -1031,11 +1032,11 @@ class RotaryCosSinEmbed:
         if not isinstance(base_size, int):
             raise ParametersInvalid(f"The data type of input base_size must be int, but got {type(base_size)}.")
         if src_h <= 0:
-            raise ParametersInvalid(f"The value of input src_h must be greater than 0, but got {src_h}.")
+            raise ParametersInvalid(f"The value of input src_h must be > 0, but got {src_h}.")
         if src_w <= 0:
-            raise ParametersInvalid(f"The value of input src_w must be greater than 0, but got {src_w}.")
+            raise ParametersInvalid(f"The value of input src_w must be > 0, but got {src_w}.")
         if base_size <= 0:
-            raise ParametersInvalid(f"The value of input base_size must be greater than 0, but got {base_size}.")
+            raise ParametersInvalid(f"The value of input base_size must be > 0, but got {base_size}.")
 
         ratio = src_h / src_w
         # resize
@@ -1109,11 +1110,11 @@ class RotaryCosSinEmbed:
         if not isinstance(base_size, int):
             raise ParametersInvalid(f"The data type of input base_size must be int, but got {type(base_size)}.")
         if grid_h <= 0:
-            raise ParametersInvalid(f"The value of input grid_h must be greater than 0, but got {grid_h}.")
+            raise ParametersInvalid(f"The value of input grid_h must be > 0, but got {grid_h}.")
         if grid_w <= 0:
-            raise ParametersInvalid(f"The value of input grid_w must be greater than 0, but got {grid_w}.")
+            raise ParametersInvalid(f"The value of input grid_w must be > 0, but got {grid_w}.")
         if base_size <= 0:
-            raise ParametersInvalid(f"The value of input base_size must be greater than 0, but got {base_size}.")
+            raise ParametersInvalid(f"The value of input base_size must be > 0, but got {base_size}.")
 
         start, stop = self.get_resize_crop_region_for_grid(grid_h, grid_w, base_size)
         grid_h = np.linspace(start[0], stop[0], grid_h, endpoint=False, dtype=np.float32)
@@ -1175,17 +1176,17 @@ class RotaryPositionEmbedding(RotaryCosSinEmbed, nn.Module):
         """
         # check inputs
         if embed_dim % 4 != 0 or embed_dim <= 2:
-            raise ParametersInvalid(f"The value of input embed_dim must be divisible by 4 and greater than 2, but got {embed_dim}.")
+            raise ParametersInvalid(f"The value of input embed_dim must be divisible by 4 and > 2, but got {embed_dim}.")
         if grid_h <= 0 or grid_w <= 0:
-            raise ParametersInvalid(f"The value of input grid_size must be greater than 0, but got ({grid_h}, {grid_w}).")
+            raise ParametersInvalid(f"The value of input grid_size must be > 0, but got ({grid_h}, {grid_w}).")
         if base_size <= 0:
-            raise ParametersInvalid(f"The value of input base_size must be greater than 0, but got {base_size}.")
+            raise ParametersInvalid(f"The value of input base_size must be > 0, but got {base_size}.")
         if theta <= 0.:
-            raise ParametersInvalid(f"The value of input theta must be greater than 0, but got {theta}.")
+            raise ParametersInvalid(f"The value of input theta must be > 0, but got {theta}.")
         if linear_factor <= 0.:
-            raise ParametersInvalid(f"The value of input linear_factor must be greater than 0, but got {linear_factor}.")
+            raise ParametersInvalid(f"The value of input linear_factor must be > 0, but got {linear_factor}.")
         if ntk_factor <= 0.:
-            raise ParametersInvalid(f"The value of input ntk_factor must be greater than 0, but got {ntk_factor}.")
+            raise ParametersInvalid(f"The value of input ntk_factor must be > 0, but got {ntk_factor}.")
 
         self.rope_type = rope_type
         self.use_real = use_real
