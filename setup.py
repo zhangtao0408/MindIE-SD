@@ -17,35 +17,7 @@ import logging
 import os
 import sys
 import argparse
-import subprocess
 from setuptools import setup, find_packages, Extension
-
-
-def copy_so_files(src_dir, dest_dir):
-    # 确保目标目录存在
-    if not os.path.exists(dest_dir):
-        os.makedirs(dest_dir)
-
-    # 构建cp命令
-    so_files = [f for f in os.listdir(src_dir) if f.endswith('.so')]
-    if not so_files:
-        logging.warning(f"No .so files found in {src_dir}")
-        return
-
-    for so_file in so_files:
-        src_file = os.path.join(src_dir, so_file)
-        dest_file = os.path.join(dest_dir, so_file)
-        # 使用subprocess调用cp命令
-        subprocess.check_call(['/bin/cp', '-v', src_file, dest_file])  # -v选项用于显示详细信息
-        logging.info(f"Copied {src_file} to {dest_file}")
-
-
-build_script_path = os.path.join(os.path.abspath(os.getcwd()), 'csrc')
-subprocess.check_call(['bash', './build.sh'], cwd=build_script_path)
-
-source_dir = os.path.join(build_script_path, 'build')  # .so文件位于csrc/build/
-destination_dir = os.path.join(os.path.abspath(os.getcwd()), 'mindiesd', 'plugin')  # 目标位置为mindiesd/plugin/
-copy_so_files(source_dir, destination_dir)
 
 os.environ["SOURCE_DATE_EPOCH"] = "0"
 # 创建一个参数解析实例
@@ -71,5 +43,4 @@ setup(
     python_requires=">=3.10",
     include_package_data=True,
     packages=find_packages(),
-    package_data={"": ["*.so"]},
 )
