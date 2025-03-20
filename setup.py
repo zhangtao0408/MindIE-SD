@@ -19,7 +19,6 @@ import sys
 import argparse
 import subprocess
 from setuptools import setup, find_packages, Extension
-from Cython.Build import cythonize
 
 
 def copy_so_files(src_dir, dest_dir):
