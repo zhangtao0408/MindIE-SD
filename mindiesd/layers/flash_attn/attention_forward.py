@@ -1,0 +1,76 @@
+#!/usr/bin/env python
+# coding=utf-8
+# Copyright 2025 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+
+import torch
+
+from .common import AttentionParam
+from .attention_func import (
+    attention_math, get_attention_function, get_attention_function_static, get_attention_function_runtime)
+from ...utils.exception import ParametersInvalid
+
+
+def attention_forward(query, key, value, attn_mask=None, scale=None, fused=True, **kwargs):
+    """
+    Attention forward function for npu. Input layout must be 'BSND'.
+    Args:
+        query ('torch.Tensor'):
+            The input query of attention calculation formula.
+        key ('torch.Tensor'):
+            The input key of attention calculation formula.
+        value ('torch.Tensor'):
+            The input value of attention calculation formula.
+        attn_mask ('torch.Tensor', *optional*, defaults to `None`):
+            The input attn_mask of attention calculation formula.
+        scale ('torch.Tensor', *optional*, defaults to `None`):
+            The input scale of attention calculation formula.
+        fused ('bool', *optional*, defaults to `True`):
+            Whether to use the fusion operator. Set 'False' to use original calculation.
+        kwargs:
+            opt_mode ('str', *optional*, defaults to `runtime`):
+                The mode to dispatch fused op. Only takes effect when fused is set to 'True'.
+                Only supports: 'runtime', 'static', 'disable'.
+                runtime: Dynamically search for the optimal operator at runtime. Only the first search will take time.
+                static: Obtain the optimal operator through static table lookup.
+                manual: Manually setting the fusion operator type.
+            op_type ('str'): Operator type, supports 'prompt_flash_attn', 'fused_attn_score', 'ascend_laser_attention'.
+                Only takes effect when opt_mode is set to 'manual'.
+            layout ('str'): Operator layout, supports 'BNSD', 'BSND', 'BSH'.
+                Only takes effect when opt_mode is set to 'manual'.
+    """
+    attn_param = AttentionParam(
+        query.shape[0], query.shape[-2], query.shape[-1], query.shape[1], key.shape[1], query.dtype)
+    if scale is None:
+        scale = attn_param.head_dim ** -0.5
+    if not fused:
+        return attention_math(query, key, value, attn_mask, scale)
+
+    opt_mode = kwargs.get("opt_mode", "runtime")
+
+    if opt_mode == "static":
+        attn_func = get_attention_function_static(attn_param)
+    elif opt_mode == "manual":
+        op_type = kwargs.get("op_type", "prompt_flash_attn")
+        layout = kwargs.get("layout", "BNSD")
+        attn_func = get_attention_function(attn_param, op_type, layout)
+    elif opt_mode == "runtime":
+        attn_func = get_attention_function_runtime(attn_param, query, key, value, attn_mask, scale)
+    else:
+        raise ParametersInvalid(f"The input 'opt_mode':{opt_mode} is invalid. "
+            f"The list of supported options is ['runtime', 'static', 'manual']")
+    return attn_func(query, key, value, attn_mask, scale)

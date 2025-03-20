@@ -1,0 +1,99 @@
+#!/usr/bin/env python
+# coding=utf-8
+# Copyright 2025 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+
+from abc import ABC, abstractmethod
+import torch
+
+from ...utils.get_platform import NPUDevice
+from .common import AttentionParam
+from ...utils.logs.logging import logger
+from ...utils.exception import ParametersInvalid
+
+
+class AttentionOperateBase(ABC):
+    layout_to_func = {
+        "BNSD": "forward_attn_bnsd",
+        "BSND": "forward_attn_bsnd",
+        "BSH": "forward_attn_bsh"}
+    supported_layout = None
+    supported_dtype = None
+    
+    @classmethod
+    @abstractmethod
+    def is_supported_shape(cls, attn_param: AttentionParam) -> bool:
+        pass
+    
+    @classmethod
+    def is_supported_layout(cls, layout: str) -> bool:
+        return layout in cls.supported_layout
+
+    @classmethod
+    def is_supported_dtype(cls, dtype: torch.dtype) -> bool:
+        return dtype in cls.supported_dtype
+    
+    @classmethod
+    @abstractmethod
+    def forward_attn_bnsd(cls, attn_param, query, key, value, mask=None, scale=None) -> None:
+        pass
+
+    @classmethod
+    @abstractmethod
+    def forward_attn_bsnd(cls, attn_param, query, key, value, mask=None, scale=None) -> None:
+        pass
+
+    @classmethod
+    @abstractmethod
+    def forward_attn_bsh(cls, attn_param, query, key, value, mask=None, scale=None) -> None:
+        pass
+
+
+class AttnOpRegistry:
+    def __init__(self):
+        self._registry = {}
+
+    def register(self, name, obj):
+        self._registry[name] = obj
+
+    def get_all(self):
+        return self._registry
+
+    def get(self, name):
+        if name not in self._registry:
+            raise ParametersInvalid(f"Cannot find op: {name} in op registry.")
+        return self._registry.get(name)
+
+
+device_duo_op = AttnOpRegistry()
+device_800_op = AttnOpRegistry()
+
+
+def register_op_duo(name: str):
+    def decorator(obj):
+        device_duo_op.register(name, obj)
+        return obj
+
+    return decorator
+
+
+def register_op_800(name: str):
+    def decorator(obj):
+        device_800_op.register(name, obj)
+        return obj
+
+    return decorator
