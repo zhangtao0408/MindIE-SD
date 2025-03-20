@@ -85,6 +85,6 @@ class ConfigMixin:
 
 def _load_json_dict(config_path):
     with file_utils.safe_open(config_path, "r", encoding="utf-8", 
-                              permission_mode=file_utils.CONFIG_FILE_PERMISSION) as reader:
+                            permission_mode=file_utils.CONFIG_FILE_PERMISSION) as reader:
         data = reader.read()
     return json.loads(data, strict=False)
