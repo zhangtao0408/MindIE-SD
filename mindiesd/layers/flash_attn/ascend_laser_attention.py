@@ -1,0 +1,113 @@
+#!/usr/bin/env python
+# coding=utf-8
+# Copyright 2025 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+
+import os
+from pathlib import Path
+
+import torch
+import torch_npu
+from .attention_operate import AttentionOperateBase, register_op_800
+from ...utils.exception import ParametersInvalid
+from .common import AttentionParam
+
+MAX_TOKEN = 2147483647
+current_path = Path(__file__).resolve()
+parent_path = os.path.dirname(str(current_path))
+parent_path = os.path.dirname(parent_path)
+parent_path = os.path.dirname(parent_path)
+ops_path = os.path.join(parent_path, 'plugin', 'libPTAExtensionOPS.so')
+torch.ops.load_library(ops_path)
+
+
+@register_op_800("ascend_laser_attention")
+class AscendLaserAttention(AttentionOperateBase):
+    supported_layout = ["BNSD"]
+    supported_dtype = [torch.float16, torch.bfloat16]
+
+    @classmethod
+    def is_supported_shape(cls, attn_param: AttentionParam) -> bool:
+        return True
+
+    @staticmethod
+    def pad(input_tensor, base=256, dim=-2):
+        shape_value = input_tensor.size(dim)
+        if shape_value % base != 0:
+            pad_size = ((shape_value // base) + 1) * base - shape_value
+            padding_shape = list(input_tensor.shape)
+            padding_shape[dim] = pad_size
+            padding = torch.zeros(padding_shape, dtype=input_tensor.dtype, device=input_tensor.device)
+            return torch.cat([input_tensor, padding], dim=dim)
+        return input_tensor
+
+    @staticmethod
+    def la_preprocess_input(query, key, value):
+        if query.dtype != torch.float16:
+            query = query.to(torch.float16)
+            key = key.to(torch.float16)
+            value = value.to(torch.float16)
+
+        query = AscendLaserAttention.pad(query, 256, -2)
+        query = AscendLaserAttention.pad(query, 128, -1)
+
+        key = AscendLaserAttention.pad(key, 256, -2)
+        key = AscendLaserAttention.pad(key, 128, -1)
+
+        value = AscendLaserAttention.pad(value, 256, -2)
+        value = AscendLaserAttention.pad(value, 128, -1)
+        return query, key, value
+
+    @staticmethod
+    def la_postprocess_output(attention_out, dtype, qseqlen, head_dim):
+        if dtype != attention_out.dtype:
+            attention_out = attention_out.to(dtype)
+        attention_out = attention_out[:, :, :qseqlen, :head_dim]
+        return attention_out
+
+    @classmethod
+    def forward_attn_bnsd(
+            cls,
+            attn_param: AttentionParam,
+            query: torch.Tensor,
+            key: torch.Tensor,
+            value: torch.Tensor,
+            mask: torch.Tensor = None,
+            scale: torch.Tensor = None
+    ) -> torch.Tensor:
+
+        if not AscendLaserAttention.is_supported_shape(attn_param):
+            raise ParametersInvalid(f"The shape batch_size:{attn_param.batch_size}, "
+                                    f"head_num:{attn_param.head_num}, q_seqlen:{attn_param.q_seqlen}, "
+                                    f"kv_seqlen:{attn_param.kv_seqlen}, head_dim:{attn_param.head_dim} is invalid.")
+
+        # input layout is bsnd
+        query = query.transpose(1, 2)
+        key = key.transpose(1, 2)
+        value = value.transpose(1, 2)
+        if mask is not None:
+            mask = ~mask.to(torch.bool)
+
+        new_query, new_key, new_value = AscendLaserAttention.la_preprocess_input(query, key, value)
+        _, output1 = torch.ops.mindie.la_mindie_sd(
+            new_query, new_key, new_value, None, None, None,
+            scale, attn_param.head_num, "BNSD", 1.0, MAX_TOKEN, 1, True
+        )
+        out = AscendLaserAttention.la_postprocess_output(output1, query.dtype, attn_param.q_seqlen, attn_param.head_dim)
+
+        out = out.transpose(1, 2)
+        return out
