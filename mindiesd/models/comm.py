@@ -158,6 +158,14 @@ def single_all_to_all(
 
     sp_size = get_sequence_parallel_size()
     inp_shape = list(input_.shape)
+    scatter_index = scatter_dim % len(inp_shape) if scatter_dim < 0 else scatter_dim
+    gather_index = gather_dim % len(inp_shape) if gather_dim < 0 else gather_dim
+    if not (0 <= scatter_index < len(inp_shape)):
+        raise ParametersInvalid(f"The scatter_dim {scatter_dim} is out of the valid range "
+                                f"[{-len(inp_shape)}, {len(inp_shape) - 1}).")
+    if not (0 <= gather_index < len(inp_shape)):
+        raise ParametersInvalid(f"The gather_dim {gather_dim} is out of the valid range "
+                                f"[{-len(inp_shape)}, {len(inp_shape) - 1}).")
     inp_shape[scatter_dim] = inp_shape[scatter_dim] // sp_size
     if scatter_dim < 1:
         input_t = input_.reshape(
