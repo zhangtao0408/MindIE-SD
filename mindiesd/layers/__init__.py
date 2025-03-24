@@ -23,3 +23,7 @@ from .activation import approx_gelu
 from .norm import AdaLayerNorm
 from .mlp import Mlp
 from .utils import rearrange_flatten_t, rearrange_unflatten_t
+from .flash_attn.attention_forward import attention_forward
+
+from .batchmatmul_forward import batchmatmul_forward
+from .matmul_forward import matmul_forward
