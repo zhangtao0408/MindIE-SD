@@ -31,6 +31,7 @@ __all__ = [
     'rotary_position_embedding',
     'batchmatmul_forward',
     'matmul_forward',
+    'get_activation_layer'
 ]
 
 from .config_utils import ConfigMixin
@@ -46,3 +47,4 @@ from .pipeline.compile_pipe import compile_pipe
 
 from .runtime import CacheConfig, CacheAgent
 from .layers import attention_forward, rotary_position_embedding, batchmatmul_forward, matmul_forward
+from .layers import get_activation_layer
