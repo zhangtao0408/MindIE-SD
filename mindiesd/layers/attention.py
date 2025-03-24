@@ -28,8 +28,7 @@ import torch.nn.functional as F
 import torch_npu
 from einops import rearrange, repeat
 
-
-from .norm import get_normalization_helper, LlamaRMSNorm
+from .norm import RMSNorm
 from .embedding import get_embedding_helper
 from .flash_attention import npu_flash_attn_func
 from .linear import QKVLinear
@@ -49,7 +48,7 @@ class Attention(nn.Module):
             num_heads: int = 8,
             qkv_bias: bool = False,
             qk_norm: bool = False,
-            norm_layer: nn.Module = LlamaRMSNorm,
+            norm_layer: nn.Module = RMSNorm,
             enable_flash_attn: bool = False,
             rope=None,
     ) -> None:
@@ -251,10 +250,10 @@ class ReconstitutionAttention(nn.Module):
         # Normalize hidden states by group_norm
         self.group_norm = nn.GroupNorm(num_channels=hidden_size, num_groups=num_norm_groups, eps=eps, affine=True) \
             if num_norm_groups is not None else None
-        
-        # Init normalization layer by get_normalization_helper.
-        self.norm_q = get_normalization_helper(attention_norm, head_dim, eps)
-        self.norm_k = get_normalization_helper(attention_norm, head_dim, eps)
+
+        # Init normalization layer by _get_normalization_helper.
+        self.norm_q = self._get_normalization_helper(attention_norm, head_dim, eps)
+        self.norm_k = self._get_normalization_helper(attention_norm, head_dim, eps)
 
         # Init position embedding by get_embedding_helper.
         self.position_embedding = get_embedding_helper(position_embedding, head_dim)
@@ -336,6 +335,17 @@ class ReconstitutionAttention(nn.Module):
             self.pad_dim = (self.head_dim // ALIGNMENT_BASE + 1) * ALIGNMENT_BASE
             hidden_size = self.pad_dim * self.num_heads
             return hidden_size
+
+    def _get_normalization_helper(self, norm_type: str, norm_dim: int, eps: float = 1e-5):
+        match norm_type:
+            case None:
+                return nn.Identity()
+            case 'layer_norm':
+                return nn.LayerNorm(norm_dim, eps=eps)
+            case 'llama_rms_norm':
+                return RMSNorm(norm_dim, eps=eps)
+            case _:
+                raise ParametersInvalid(f"Unsupported norm_type:{norm_type}.")
 
 
 class AttnProcessor:
