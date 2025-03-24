@@ -40,10 +40,10 @@ PREFIX_DICT_SELF_ATTENTION = {
 }
 
 
-class LlamaRMSNorm(nn.Module):
+class RMSNorm(nn.Module):
     def __init__(self, hidden_size, eps=1e-6):
         """
-        LlamaRMSNorm is equivalent to T5LayerNorm
+        RMSNorm is equivalent to T5LayerNorm
         """
         super().__init__()
         self.weight = nn.Parameter(torch.ones(hidden_size))
@@ -66,7 +66,7 @@ class Attention(nn.Module):
         qk_norm: bool = False,
         attn_drop: float = 0.0,
         proj_drop: float = 0.0,
-        norm_layer: nn.Module = LlamaRMSNorm,
+        norm_layer: nn.Module = RMSNorm,
         enable_flash_attn: bool = False,
         rope=None,
         qk_norm_legacy: bool = False,

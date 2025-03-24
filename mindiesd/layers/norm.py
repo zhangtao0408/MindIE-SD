@@ -14,7 +14,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-from typing  import Dict, Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 import torch
 from torch import Tensor
@@ -26,20 +26,8 @@ from torch.nn.parameter import Parameter
 import torch.distributed as dist
 from einops import rearrange
 
-from mindiesd.utils.utils import is_npu_available
+from ..utils.utils import is_npu_available
 from ..utils import ParametersInvalid
-
-
-def get_normalization_helper(norm_type: str, norm_dim: int, eps: float = 1e-5):
-    match norm_type:
-        case None:
-            return nn.Identity()
-        case 'layer_norm':
-            return nn.LayerNorm(norm_dim, eps=eps)
-        case 'llama_rms_norm':
-            return LlamaRMSNorm(norm_dim, eps=eps)
-        case _:
-            raise ParametersInvalid(f"Unsupported norm_type:{norm_type}.")
 
 
 class AdaLayerNorm(nn.Module):
@@ -56,10 +44,10 @@ class AdaLayerNorm(nn.Module):
             return F.layer_norm(x, normalized_shape=[self.hidden_size], weight=scale, bias=shift, eps=self.eps)
 
 
-class LlamaRMSNorm(nn.Module):
+class RMSNorm(nn.Module):
     def __init__(self, hidden_size, eps=1e-6):
         """
-        LlamaRMSNorm is equivalent to T5LayerNorm
+        RMSNorm is equivalent to T5LayerNorm
         """
         super().__init__()
         self.weight = nn.Parameter(torch.ones(hidden_size))
@@ -157,4 +145,3 @@ class PatchGroupNorm3d(nn.Module):
         x = x.view(x.shape[0], -1, *x.shape[3:])
         x = x * self.weight[None, :, None, None, None] + self.bias[None, :, None, None, None]
         return x
-    
