@@ -19,7 +19,13 @@ link_directories(${PYTORCH_NPU_INSTALL_PATH}/lib)
 add_library(PTAExtensionOPS SHARED
     ./plugin/register_ops.cpp
     ./plugin/rope.cpp
-    ./plugin/la.cpp)
+    ./plugin/la.cpp
+    ./plugin/matmulv3.cpp
+    ./plugin/matmulv2.cpp
+    ./plugin/batchmatmulv3.cpp
+    ./plugin/batchmatmulv2.cpp
+    ./plugin/matmulv3duo.cpp
+    ./plugin/batchmatmulv3duo.cpp)
 
 target_compile_features(PTAExtensionOPS PRIVATE cxx_std_17)
 target_compile_options(PTAExtensionOPS PRIVATE -D_GLIBCXX_USE_CXX11_ABI=0)
