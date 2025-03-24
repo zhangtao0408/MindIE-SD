@@ -26,8 +26,7 @@ __all__ = [
     'OpenSoraPipeline12',
     'compile_pipe',
     'CacheConfig',
-    'CacheAgent',
-    'rotary_position_embedding'
+    'CacheAgent'
 ]
 
 from .config_utils import ConfigMixin
