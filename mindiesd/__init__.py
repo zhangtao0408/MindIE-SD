@@ -42,5 +42,3 @@ from .pipeline.open_sora_pipeline import OpenSoraPipeline12
 from .pipeline.compile_pipe import compile_pipe
 
 from .runtime import CacheConfig, CacheAgent
-
-from .layers import rotary_position_embedding

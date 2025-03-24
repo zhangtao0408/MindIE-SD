@@ -18,7 +18,7 @@
 
 from .attention import Attention, MultiHeadCrossAttention
 from .embedding import CaptionEmbedder, PatchEmbed3D, PositionEmbedding2D, SizeEmbedder, \
-    TimestepEmbedder, RotaryEmbedding, rotary_position_embedding
+    TimestepEmbedder, RotaryEmbedding
 from .activation import approx_gelu
 from .norm import AdaLayerNorm
 from .mlp import Mlp
