@@ -808,7 +808,7 @@ class TestEmbedding(unittest.TestCase):
                         self.assertGreater(torch.cosine_similarity(embedding, embedding_test)[0], 0.999)
     
     @torch.no_grad()
-    def test_rotary_position_embedding(self):
+    def test_rope_rotated_interleaved(self):
         device = "npu"
         shapes = [(2, 16, 88), (1, 24, 128), (4, 8, 64)]
         dtypes = [torch.bfloat16, torch.float16, torch.float32]
@@ -832,12 +832,43 @@ class TestEmbedding(unittest.TestCase):
                                       rotary_pos_emb[1].to(dtype).to(device))
 
                     embedding_test = rope_test(hidden_states, rotary_pos_emb_test)
-                    embedding = rope(hidden_states, rotary_pos_emb)
+                    embedding = rope(hidden_states, rotary_pos_emb, rotated_mode="rotated_interleaved",
+                                     head_first=True, fused=True)
                     self.assertEqual(embedding.shape, embedding_test.shape)
 
                     embedding_test = embedding_test.reshape(1, -1).to(torch.float32)
                     embedding = embedding.reshape(1, -1).to(torch.float32)
                     self.assertGreater(torch.cosine_similarity(embedding, embedding_test)[0], 0.999)
+
+    @torch.no_grad()
+    def test_rope_rotated_half(self):
+        device = "npu"
+        shapes = [(2, 16, 88), (1, 24, 128), (4, 8, 64)]
+        dtypes = [torch.bfloat16, torch.float16, torch.float32]
+        grid_sizes = [(64, 64), (80, 48), (72, 54)]
+        base_size = 32
+        for shape in shapes:
+            batch, num_heads, dim = shape
+            for dtype in dtypes:
+                for grid_height, grid_width in grid_sizes:
+                    seqlen = grid_height * grid_width
+                    shape = (batch, num_heads, seqlen, dim)
+                    hidden_states = torch.randn(shape, dtype=dtype).to(device)
+
+                    rope = RotaryPositionEmbedding(embed_dim=dim)
+                    rotary_pos_emb = rope.get_2d_rotary_pos_embed(grid_height, grid_width, base_size)
+                    rotary_pos_emb = (rotary_pos_emb[0].to(dtype).to(device),
+                                      rotary_pos_emb[1].to(dtype).to(device))
+
+                    rope_rotated_half = rope(hidden_states, rotary_pos_emb, rotated_mode="rotated_half",
+                                     head_first=True, fused=False)
+                    rope_rotated_half_fused = rope(hidden_states, rotary_pos_emb, rotated_mode="rotated_half",
+                                     head_first=True, fused=True)
+                    self.assertEqual(rope_rotated_half.shape, rope_rotated_half_fused.shape)
+
+                    rope_rotated_half = rope_rotated_half.reshape(1, -1).to(torch.float32)
+                    rope_rotated_half_fused = rope_rotated_half_fused.reshape(1, -1).to(torch.float32)
+                    self.assertGreater(torch.cosine_similarity(rope_rotated_half, rope_rotated_half_fused)[0], 0.999)
 
 
 if __name__ == '__main__':

@@ -26,7 +26,8 @@ __all__ = [
     'OpenSoraPipeline12',
     'compile_pipe',
     'CacheConfig',
-    'CacheAgent'
+    'CacheAgent',
+    'rotary_position_embedding'
 ]
 
 from .config_utils import ConfigMixin
@@ -42,3 +43,5 @@ from .pipeline.compile_pipe import compile_pipe
 
 from .runtime import CacheConfig, CacheAgent
 from .layers import get_activation_layer
+
+from .layers import rotary_position_embedding
