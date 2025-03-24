@@ -19,7 +19,7 @@
 from .attention import Attention, MultiHeadCrossAttention
 from .embedding import CaptionEmbedder, PatchEmbed3D, PositionEmbedding2D, SizeEmbedder, \
     TimestepEmbedder, RotaryEmbedding
-from .activation import approx_gelu
+from .activation import approx_gelu, get_activation_layer
 from .norm import AdaLayerNorm
 from .mlp import Mlp
 from .utils import rearrange_flatten_t, rearrange_unflatten_t

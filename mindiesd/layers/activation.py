@@ -15,7 +15,9 @@
 # limitations under the License.
 
 import torch.nn as nn
+import torch.nn.functional as F
 import torch_npu
+from ..utils import ParametersInvalid
 
 
 class GEGLU(nn.Module):
@@ -28,14 +30,28 @@ class GEGLU(nn.Module):
         return torch_npu.npu_geglu(hidden_states, dim=-1, approximate=1)[0]
 
 
+class GELU(nn.Module):
+    def __init__(self, approximate="none"):
+        super().__init__()
+        self.approximate = approximate
+    
+    def forward(self, hidden_states):
+        if self.approximate == "none" or self.approximate == "tanh":
+            return F.gelu(hidden_states, approximate=self.approximate)
+        elif self.approximate == "fast":
+            return torch_npu.npu_fast_gelu(hidden_states)
+        else:
+            raise ParametersInvalid(f"The approximate only support 'none', 'tanh' and 'fast', "
+                                    f"but got {self.approximate}")
+
 ACTIVATION_FUNCTIONS = {
     "swish": nn.SiLU(),
     "silu": nn.SiLU(),
     "mish": nn.Mish(),
-    "gelu": nn.GELU(),
+    "gelu": GELU(),
     "relu": nn.ReLU(),
-    "gelu-approximate": nn.GELU(approximate="tanh"),
-    "geglu": GEGLU()
+    "gelu-tanh": GELU(approximate="tanh"),
+    "gelu-fast": GELU(approximate="fast")
 }
 
 
@@ -43,18 +59,20 @@ def approx_gelu():
     return nn.GELU(approximate="tanh")
 
 
-def get_activation_fn(act_fn: str) -> nn.Module:
-    """Helper function to get activation function from string.
+def get_activation_layer(act_type: str) -> nn.Module:
+    """
+    Get activation function act_type.
 
     Args:
-        act_fn (str): Name of activation function.
+        act_type (str): Name of activation function.
+            Support 'swish', 'silu', 'mish', 'gelu', 'relu', 'gelu-tanh', 'gelu-fast'.
 
     Returns:
         nn.Module: Activation function.
     """
 
-    act_fn = act_fn.lower()
-    if act_fn in ACTIVATION_FUNCTIONS:
-        return ACTIVATION_FUNCTIONS[act_fn]
+    act_type = act_type.lower()
+    if act_type in ACTIVATION_FUNCTIONS:
+        return ACTIVATION_FUNCTIONS[act_type]
     else:
-        raise ValueError(f"Unsupported activation function: {act_fn}")
+        raise ParametersInvalid(f"Unsupported activation function: {act_type}")
