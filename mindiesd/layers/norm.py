@@ -53,8 +53,8 @@ class RMSNorm(nn.Module):
         self.weight = nn.Parameter(torch.ones(hidden_size))
         self.variance_epsilon = eps
 
-    def forward(self, hidden_states):
-        if is_npu_available():
+    def forward(self, hidden_states, if_fused=True):
+        if if_fused:
             return torch_npu.npu_rms_norm(hidden_states, self.weight, epsilon=self.variance_epsilon)[0]
         else:
             input_dtype = hidden_states.dtype

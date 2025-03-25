@@ -20,7 +20,7 @@ import torch
 import torch.nn.functional as F
 
 sys.path.append('../')
-from mindiesd.layers.matmul_forward import matmul_forward
+from mindiesd.layers.matmul.matmul_forward import matmul_forward
 
 
 class TestMatMulForward(unittest.TestCase):
@@ -38,56 +38,42 @@ class TestMatMulForward(unittest.TestCase):
         self.reference_result = torch.matmul(self.x1, self.x2)
 
     def test_matmul_forward_v3(self):
-        y_matmulv3 = matmul_forward(self.x1, self.x2, version="v3")
+        y_matmulv3 = matmul_forward(self.x1, self.x2, op_type="matmulv3")
 
         y_matmulv3_cpu = y_matmulv3.to("cpu").to(dtype=torch.float32).reshape(1, -1)
         reference_cpu = self.reference_result.to("cpu").to(dtype=torch.float32).reshape(1, -1)
 
         cosine_sim = torch.cosine_similarity(y_matmulv3_cpu, reference_cpu)[0]
 
-        self.assertGreater(cosine_sim.item(), 0.99, "Cosine similarity is too low for version v3!")
+        self.assertGreater(cosine_sim.item(), 0.99, "Cosine similarity is too low for op_type v3!")
 
         delta = (y_matmulv3_cpu - reference_cpu).abs()
         max_error = delta.max().item()
         mean_error = delta.mean().item()
 
-    def test_matmul_forward_v3duo(self):
-        y_matmulv3duo = matmul_forward(self.x1, self.x2, version="v3")
-
-        y_matmulv3duo_cpu = y_matmulv3duo.to("cpu").to(dtype=torch.float32).reshape(1, -1)
-        reference_cpu = self.reference_result.to("cpu").to(dtype=torch.float32).reshape(1, -1)
-
-        cosine_sim = torch.cosine_similarity(y_matmulv3duo_cpu, reference_cpu)[0]
-
-        self.assertGreater(cosine_sim.item(), 0.99, "Cosine similarity is too low for version v3!")
-
-        delta = (y_matmulv3duo_cpu - reference_cpu).abs()
-        max_error = delta.max().item()
-        mean_error = delta.mean().item()
-
     def test_matmul_forward_other(self):
-        y_matmulv3 = matmul_forward(self.x1, self.x2, version="111")
+        y_matmulv3 = matmul_forward(self.x1, self.x2, op_type="111")
 
         y_matmulv3_cpu = y_matmulv3.to("cpu").to(dtype=torch.float32).reshape(1, -1)
         reference_cpu = self.reference_result.to("cpu").to(dtype=torch.float32).reshape(1, -1)
 
         cosine_sim = torch.cosine_similarity(y_matmulv3_cpu, reference_cpu)[0]
 
-        self.assertGreater(cosine_sim.item(), 0.99, "Cosine similarity is too low for version v3!")
+        self.assertGreater(cosine_sim.item(), 0.99, "Cosine similarity is too low for op_type v3!")
 
         delta = (y_matmulv3_cpu - reference_cpu).abs()
         max_error = delta.max().item()
         mean_error = delta.mean().item()
 
     def test_matmul_forward_v2(self):
-        y_matmulv2 = matmul_forward(self.x1, self.x2, version="v2")
+        y_matmulv2 = matmul_forward(self.x1, self.x2, op_type="v2")
 
         y_matmulv2_cpu = y_matmulv2.to("cpu").to(dtype=torch.float32).reshape(1, -1)
         reference_cpu = self.reference_result.to("cpu").to(dtype=torch.float32).reshape(1, -1)
 
         cosine_sim = torch.cosine_similarity(y_matmulv2_cpu, reference_cpu)[0]
 
-        self.assertGreater(cosine_sim.item(), 0.99, "Cosine similarity is too low for version v2!")
+        self.assertGreater(cosine_sim.item(), 0.99, "Cosine similarity is too low for op_type v2!")
 
         delta = (y_matmulv2_cpu - reference_cpu).abs()
         max_error = delta.max().item()
