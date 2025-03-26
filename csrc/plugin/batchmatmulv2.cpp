@@ -34,8 +34,13 @@ at::Tensor batchmatmulv2_mindie_sd_impl_npu(
     const at::Tensor& bias = c10::value_or_else(bias_opt, [] {return at::Tensor();});
     const at::Tensor& offset_w = c10::value_or_else(offset_w_opt, [] {return at::Tensor();});
 
-    at::Tensor output_z =
-        at_npu::native::empty_with_format({input_x1.sizes()[0], input_x1.sizes()[1], input_x2.sizes()[2]},
+    at::Tensor output_z = at::Tensor();
+    int64_t index = 0;
+    int64_t length = input_x2.dim();
+
+    index = adj_x2 ? (length == 2 ? 0 : 1) : (length == 2 ? 1 : 2);    // 2、0、1 is index
+
+    output_z = at_npu::native::empty_with_format({input_x1.sizes()[0], input_x1.sizes()[1], input_x2.sizes()[index]},
         input_x1.options(), at_npu::native::get_npu_format(input_x1));
 
     at_npu::native::OpCommand cmd;

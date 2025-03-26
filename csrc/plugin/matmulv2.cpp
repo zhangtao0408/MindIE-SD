@@ -34,9 +34,16 @@ at::Tensor matmulv2_mindie_sd_impl_npu(
     const at::Tensor& bias = c10::value_or_else(bias_opt, [] {return at::Tensor();});
     const at::Tensor& offset_w = c10::value_or_else(offset_w_opt, [] {return at::Tensor();});
 
-    at::Tensor output_y =
-        at_npu::native::empty_with_format({input_x1.sizes()[0], input_x2.sizes()[1]},
-        input_x1.options(), at_npu::native::get_npu_format(input_x1));
+    at::Tensor output_y = at::Tensor();
+    if (transpose_x2) {
+        output_y =
+            at_npu::native::empty_with_format({input_x1.sizes()[0], input_x2.sizes()[0]},
+            input_x1.options(), at_npu::native::get_npu_format(input_x1));
+    } else {
+        output_y =
+            at_npu::native::empty_with_format({input_x1.sizes()[0], input_x2.sizes()[1]},
+            input_x1.options(), at_npu::native::get_npu_format(input_x1));
+    }
 
     at_npu::native::OpCommand cmd;
 

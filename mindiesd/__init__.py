@@ -29,9 +29,8 @@ __all__ = [
     'CacheAgent',
     'attention_forward',
     'rotary_position_embedding',
-    'batchmatmul_forward',
-    'matmul_forward',
-    'get_activation_layer'
+    'get_activation_layer',
+    'Linear',
 ]
 
 from .config_utils import ConfigMixin
@@ -46,5 +45,4 @@ from .pipeline.open_sora_pipeline import OpenSoraPipeline12
 from .pipeline.compile_pipe import compile_pipe
 
 from .runtime import CacheConfig, CacheAgent
-from .layers import attention_forward, rotary_position_embedding, batchmatmul_forward, matmul_forward
-from .layers import get_activation_layer
+from .layers import attention_forward, rotary_position_embedding, get_activation_layer, Linear
