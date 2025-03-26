@@ -27,7 +27,7 @@ from .attention_operate import device_duo_op, device_800_op, AttentionOperateBas
 from .prompt_flash_attn import PromptFlashAttention
 from .fused_attn_score import FlashAttentionScore
 from .ascend_laser_attention import AscendLaserAttention
-from ...utils.get_platform import get_npu_device, NPUDevice
+from ...utils.get_platform import PLATFORM, NPUDevice
 from ...utils.exception import ParametersInvalid
 from ...utils.logs.logging import logger
 
@@ -72,9 +72,9 @@ def get_attention_function_static(attn_param):
 
 
 def get_attention_function(attn_param, op_type, layout):
-    if get_npu_device() == NPUDevice.Duo:
+    if PLATFORM == NPUDevice.Duo:
         op_registry = device_duo_op.get_all()
-    elif get_npu_device() == NPUDevice.A2:
+    elif PLATFORM == NPUDevice.A2:
         op_registry = device_800_op.get_all()
     else:
         raise ParametersInvalid("Platform invalid. Please check env.")
@@ -101,9 +101,9 @@ def get_attention_function(attn_param, op_type, layout):
 @lru_cache_by_attn_param(maxsize=None)
 def get_attention_function_runtime(attn_param, query, key, value, attn_mask=None, scale=None):
     logger.debug(f"Begin to get attention function in runtime mode. Current parameters are {attn_param.to_str()}")
-    if get_npu_device() == NPUDevice.Duo:
+    if PLATFORM == NPUDevice.Duo:
         all_op = device_duo_op.get_all()
-    elif get_npu_device() == NPUDevice.A2:
+    elif PLATFORM == NPUDevice.A2:
         all_op = device_800_op.get_all()
     else:
         raise ParametersInvalid("Platform invalid.")
