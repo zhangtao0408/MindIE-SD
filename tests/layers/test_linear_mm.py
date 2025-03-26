@@ -21,7 +21,7 @@ import torch_npu
 import torch.nn as nn
 
 sys.path.append('../')
-from mindiesd.layers import Linear
+from mindiesd import Linear
 
 OUT_FEATURES = 1152
 IN_FEATURES = 1280
