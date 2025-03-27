@@ -25,3 +25,4 @@ from .mlp import Mlp
 from .utils import rearrange_flatten_t, rearrange_unflatten_t
 from .flash_attn.attention_forward import attention_forward
 from .linear import Linear
+from .norm import RMSNorm
