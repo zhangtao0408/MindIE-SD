@@ -33,3 +33,5 @@ def get_npu_device() -> NPUDevice:
         return NPUDevice.A2
     else:
         return NPUDevice.UNDEFINED
+
+PLATFORM = get_npu_device()

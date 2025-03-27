@@ -22,7 +22,7 @@ from pathlib import Path
 
 import torch
 import torch_npu
-from ...utils.get_platform import get_npu_device, NPUDevice
+from ...utils.get_platform import PLATFORM, NPUDevice
 from ...utils.exception import ParametersInvalid
 from ...utils import logger
 
@@ -80,7 +80,7 @@ def _matmulv2_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=False,
 
 def _matmulv3_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=False,
                       offset_x=0, offset_w=None, enable_hf32=False):
-    npu_device = get_npu_device()
+    npu_device = PLATFORM
     if npu_device == NPUDevice.A2:
         if offset_w is not None:
             raise ValueError("The offset_w parameter is not supported in matmulv3_mindie_sd. Please use op_type='v2'.")
