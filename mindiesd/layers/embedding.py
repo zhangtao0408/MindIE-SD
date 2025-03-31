@@ -17,11 +17,9 @@
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
 
-import os
 import functools
 import math
 from typing import Literal, Union, Optional, Tuple
-from pathlib import Path
 
 import torch
 import torch.nn as nn
@@ -31,95 +29,13 @@ from einops import rearrange
 import numpy as np
 
 from .mlp import Mlp
+from .rope import rotary_position_embedding
 from ..utils.utils import exists, default
 from ..utils import ParametersInvalid, ModelExecError, ModelInitError
 
 LANG_FREQS = 'lang'
 PIXEL_FREQS = 'pixel'
 CONSTANT_FREQS = 'constant'
-
-current_path = Path(__file__).resolve()
-parent_path = os.path.dirname(str(current_path))
-parent_path = os.path.dirname(parent_path)
-ops_path = os.path.join(parent_path, 'plugin', 'libPTAExtensionOPS.so')
-torch.ops.load_library(ops_path)
-
-
-def check_input_params(x, cos, sin, rotated_mode, head_first, fused):
-    if not isinstance(x, torch.Tensor):
-        raise ParametersInvalid(f"The data type of input x must be torch.Tensor, but got {type(x)}.")
-    if not isinstance(cos, torch.Tensor):
-        raise ParametersInvalid(f"The data type of input cos must be torch.Tensor, but got {type(cos)}.")
-    if not isinstance(sin, torch.Tensor):
-        raise ParametersInvalid(f"The data type of input sin must be torch.Tensor, but got {type(sin)}.")
-    if not isinstance(rotated_mode, str):
-        raise ParametersInvalid(f"The data type of input rotated_mode must be str, but got {type(rotated_mode)}.")
-    if not isinstance(head_first, bool):
-        raise ParametersInvalid(f"The data type of input head_first must be bool, but got {type(head_first)}.")
-    if not isinstance(fused, bool):
-        raise ParametersInvalid(f"The data type of input fused must be bool, but got {type(fused)}.")
-
-
-def reshape_for_broadcast(x: torch.Tensor, cos: torch.Tensor, sin: torch.Tensor, head_first: bool = False):
-    ndim = x.ndim
-    if head_first:
-        shape = [d if i == ndim - 2 or i == ndim - 1 else 1 for i, d in enumerate(x.shape)]
-    else:
-        shape = [d if i == 1 or i == ndim - 1 else 1 for i, d in enumerate(x.shape)]
-    return cos.view(*shape), sin.view(*shape)
-
-
-def rotary_position_embedding(x: torch.Tensor,
-                              cos: torch.Tensor,
-                              sin: torch.Tensor,
-                              rotated_mode: str = "rotated_half",
-                              head_first: bool = False,
-                              fused: bool = True) -> torch.Tensor:
-    """
-    Apply rotary embeddings to input tensors using the given frequency tensor.
-
-    Args:
-        x (torch.Tensor): Query or key tensor to apply rotary embeddings. BSND or BNSD.
-                          x is represented as [x_0, x_1, ... , x_d/2-1, x_d/2, x_d/2+1, ... , x_d-1].
-        cos (torch.Tensor): Precomputed cos frequency tensor for complex exponentials.
-        sin (torch.Tensor): Precomputed sin frequency tensor for complex exponentials.
-        rotated_mode (str):
-            if `rotated_half`: rotate x to [-x_1, x_0, -x_3, x_2, ... , -x_d-1, x_d-2].
-            if `rotated_interleaved`: rotate x to [-x_d/2, -x_d/2+1, ... , -x_d-1, x_0, x_1, ... , x_d/2-1].
-        head_first (bool): When x is BNSD, set to True; When x is BSND, set to False.
-        fused (bool): if True, using high-performance RoPE operator.
-
-    Returns:
-        (torch.Tensor): modified query or key tensor with rotary embeddings.
-    """
-
-    check_input_params(x, cos, sin, rotated_mode, head_first, fused)
-    match rotated_mode:
-        case "rotated_half":
-            mode = 0
-        case "rotated_interleaved":
-            mode = 1
-        case _:
-            raise ParametersInvalid(f"Unsupported rotated_mode: {rotated_mode}. The supported "
-                                    "rotated_mode must be 'rotated_half' or 'rotated_interleaved'")
-
-    cos, sin = reshape_for_broadcast(x, cos, sin, head_first)
-    x_in = x.to(cos.dtype)
-
-    if fused:
-        x_out = torch.ops.mindie.rope_mindie_sd(x_in, cos, sin, mode)
-    elif mode:
-        # Used for HunyuanDiT, OpenSora, Flux, CogVideox
-        x_real, x_imag = x_in.reshape(*x_in.shape[:-1], -1, 2).unbind(-1)  # [B, S, H, D//2]
-        x_rotated = torch.stack([-x_imag, x_real], dim=-1).flatten(3)
-        x_out = x_in * cos + x_rotated * sin
-    else:
-        # Used for OpenSoraPlan, Stable Audio
-        x_real, x_imag = x_in.reshape(*x_in.shape[:-1], 2, -1).unbind(-2)  # [B, S, H, D//2]
-        x_rotated = torch.cat([-x_imag, x_real], dim=-1)
-        x_out = x_in * cos + x_rotated * sin
-
-    return x_out.type_as(x)
 
 
 def get_embedding_helper(embedding_type: str, embdding_dim: int):
@@ -1225,6 +1141,15 @@ class RotaryPositionEmbedding(RotaryCosSinEmbed, nn.Module):
         self.freqs_cis_img = self.get_2d_rotary_pos_embed(grid_h, grid_w, base_size)
 
 
+    def reshape_for_broadcast(self, x, cos, sin, head_first):
+        ndim = x.ndim
+        if head_first:
+            shape = [d if i == ndim - 2 or i == ndim - 1 else 1 for i, d in enumerate(x.shape)]
+        else:
+            shape = [d if i == 1 or i == ndim - 1 else 1 for i, d in enumerate(x.shape)]
+        return cos.view(*shape), sin.view(*shape)
+
+
     def forward(self,
                 x: torch.Tensor,
                 freqs_cis: Union[torch.Tensor, Tuple[torch.Tensor]] = None,
@@ -1247,6 +1172,7 @@ class RotaryPositionEmbedding(RotaryCosSinEmbed, nn.Module):
         if self.use_real:
             cos, sin = freqs_cis  # [S, D]
             cos, sin = cos.to(x.device), sin.to(x.device)
+            cos, sin = self.reshape_for_broadcast(x, cos, sin, head_first)
             x_out = rotary_position_embedding(x, cos, sin, rotated_mode, head_first, fused)
             return x_out
         else:

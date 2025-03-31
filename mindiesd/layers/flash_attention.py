@@ -19,7 +19,7 @@ import torch
 from enum import Enum, auto
 import logging
 import torch_npu
-from mindiesd.utils.get_platform import NPUDevice, PLATFORM
+from mindiesd.utils.get_platform import NPUDevice, get_npu_device
 
 logger = logging.getLogger(__name__)
 
@@ -90,12 +90,13 @@ def get_fa_kind_helper(query, key, value, attn_mask=None, enable_flash_attn=True
             return False
         else:
             return True
-    if PLATFORM == NPUDevice.Duo and datatype == torch.float16 and check_fatik_shape(query):
+
+    if get_npu_device() == NPUDevice.Duo and datatype == torch.float16 and check_fatik_shape(query):
         if attn_mask is not None:
             return FAKind.MATH
         else:
             return FAKind.FA_TIK
-    elif PLATFORM == NPUDevice.A2 and datatype in (torch.float16, torch.bfloat16):
+    elif get_npu_device() == NPUDevice.A2 and datatype in (torch.float16, torch.bfloat16):
         if batch > seqlen:
             return FAKind.FA_SCORE
         else:
