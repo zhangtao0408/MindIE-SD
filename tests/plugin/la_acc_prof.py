@@ -15,47 +15,36 @@
 # limitations under the License
 
 import csv
+import sys
+import os
+import itertools
+from multiprocessing import Process, Queue
 import torch
-import torch.nn as nn
 import torch_npu
-import torch.nn.functional as F
 
-torch.ops.load_library("../mindiesd/plugin/libPTAExtensionOPS.so")
+sys.path.append('../')
+from mindiesd.layers.flash_attn.attention_forward import attention_forward
 
+BATCH_SIZE_MIN = 1         # 1 is min batch_size
+BATCH_SIZE_MAX = 2         # 2 is max_batch_size
 
-def pad(input_tensor, base=256, dim=-2):
-    shape_value = input_tensor.size(dim)
-    if shape_value % base != 0:
-        pad_size = ((shape_value // base) + 1) * base - shape_value
-        padding_shape = list(input_tensor.shape)
-        padding_shape[dim] = pad_size
-        padding = torch.zeros(padding_shape, dtype=input_tensor.dtype, device=input_tensor.device)
-        return torch.cat([input_tensor, padding], dim=dim)
-    return input_tensor
+HEAD_NUMS_MIN = 1          # 1 is min head_nums
+HEAD_NUMS_MAX = 2          # 2 is max head_nums
 
+Q_SEQLEN_MIN = 1           # 1 is min qseqlen
+Q_SEQLEN_MAX = 118889      # 118889 is max qseqlen
 
-def la_preprocess_input(query, key, value):
-    if query.dtype != torch.float16:
-        query = query.to(torch.float16)
-        key = key.to(torch.float16)
-        value = value.to(torch.float16)
+HEAD_DIMS_MIN = 128        # 128 is min head_dims
+HEAD_DIMS_MAX = 128        # 128 is max head_dims
 
-    query = pad(query, 256, -2)
-    query = pad(query, 128, -1)
-
-    key = pad(key, 256, -2)
-    key = pad(key, 128, -1)
-
-    value = pad(value, 256, -2)
-    value = pad(value, 128, -1)
-    return query, key, value
-
-
-def la_postprocess_output(attention_out, dtype, qseqlen, head_dim):
-    if dtype != attention_out.dtype:
-        attention_out = attention_out.to(dtype)
-    attention_out = attention_out[:, :, :qseqlen, :head_dim]
-    return attention_out
+BATCH_SIZE = 'batch_size'
+HEAD_NUM = 'head_num'
+Q_SEQLEN = 'q_seqlen'
+KV_SEQLEN = 'kv_seqlen'
+KV_SEQLEN = 'kv_seqlen'
+HEAD_DIM = 'head_dim'
+DTYPE = 'dtype'
+NPU = 'npu'
 
 
 def read_configurations(file_path):
@@ -63,121 +52,165 @@ def read_configurations(file_path):
     with open(file_path, mode='r') as file:
         reader = csv.DictReader(file)
         for row in reader:
-            dtype = getattr(torch, row['dtype'], None)
+            dtype = getattr(torch, row[DTYPE], None)
 
             if dtype is None:
-                raise ValueError(f"Unsupported dtype: {row['dtype']}")
+                raise ValueError(f"Unsupported dtype: {row[DTYPE]}")
             configurations.append({
-                'batch_size': int(row['batch_size']),
-                'head_num': int(row['head_num']),
-                'q_seqlen': int(row['q_seqlen']),
-                'kv_seqlen': int(row['kv_seqlen']),
-                'head_dim': int(row['head_dim']),
-                'dtype': dtype,
+                BATCH_SIZE: int(row[BATCH_SIZE]),
+                HEAD_NUM: int(row[HEAD_NUM]),
+                Q_SEQLEN: int(row[Q_SEQLEN]),
+                KV_SEQLEN: int(row[KV_SEQLEN]),
+                HEAD_DIM: int(row[HEAD_DIM]),
+                DTYPE: dtype,
             })
     return configurations
 
 
-def test(test_acc, configurations):
-    for index, config in enumerate(configurations):
-        device = torch.device("npu:10")
-        torch.npu.set_device(device)
+def generate_enumerated_configurations(output_file='enumerated_cases.csv'):
+    # Define ranges for each parameter
+    batch_sizes = range(BATCH_SIZE_MIN, BATCH_SIZE_MAX)
+    head_nums = range(HEAD_NUMS_MIN, HEAD_NUMS_MAX)
+    q_seqlens = range(Q_SEQLEN_MIN, Q_SEQLEN_MAX)
+    kv_seqlens = q_seqlens      # kv_seqlen equals q_seqlen
+    head_dims = [128]           # 128 is fixed head_dim
 
-        batch_size = config['batch_size']
-        head_num = config['head_num']
-        q_seqlen = config['q_seqlen']
-        kv_seqlen = config['kv_seqlen']
-        head_dim = config['head_dim']
-        dtype = config['dtype']
+    # Generate all combinations
+    configurations = []
+    for batch_size, head_num, q_seqlen in itertools.product(batch_sizes, head_nums, q_seqlens):
+        configurations.append({
+            BATCH_SIZE: batch_size,
+            HEAD_NUM: head_num,
+            Q_SEQLEN: q_seqlen,
+            KV_SEQLEN: q_seqlen,
+            HEAD_DIM: head_dims[0],    # 0 is index
+            DTYPE: getattr(torch, 'bfloat16'),
+        })
 
-        scale_value = head_dim ** -0.5
+    # Save configurations to CSV
+    with open(output_file, mode='w', newline='') as csvfile:
+        fieldnames = [
+            BATCH_SIZE, HEAD_NUM, Q_SEQLEN, KV_SEQLEN, HEAD_DIM, DTYPE
+        ]
+        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
+        writer.writeheader()
+        for config in configurations:
+            config[DTYPE] = config[DTYPE]  # Convert dtype to string for writing
+            writer.writerow(config)
 
-        query_raw = torch.randn((batch_size, head_num, q_seqlen, head_dim), device=device, dtype=dtype)
-        key_raw = torch.randn((batch_size, head_num, kv_seqlen, head_dim), device=device, dtype=dtype)
-        value_raw = torch.randn(batch_size, head_num, kv_seqlen, head_dim, device=device, dtype=dtype)
+    return configurations
 
-        if not test_acc:
-            count = 5
-            experimental_config = torch_npu.profiler._ExperimentalConfig(
-                export_type=torch_npu.profiler.ExportType.Text,
-                aic_metrics=torch_npu.profiler.AiCMetrics.PipeUtilization,
-                profiler_level=torch_npu.profiler.ProfilerLevel.Level1,
-                l2_cache=False,
-                data_simplification=False
-            )
-            with torch_npu.profiler.profile(
-                    activities=[torch_npu.profiler.ProfilerActivity.CPU, torch_npu.profiler.ProfilerActivity.NPU],
-                    with_stack=True,
-                    record_shapes=True,
-                    profile_memory=True,
-                    schedule=torch_npu.profiler.schedule(wait=2, warmup=2, active=1, repeat=1),
-                    experimental_config=experimental_config,
-                    on_trace_ready=torch_npu.profiler.tensorboard_trace_handler(f"./prof_la/{index}")
-            ) as prof:
-                for _ in range(count):
-                    query = query_raw.clone()
-                    key = key_raw.clone()
-                    value = value_raw.clone()
 
-                    query, key, value = la_preprocess_input(query, key, value)
-                    _, attention_out = torch.ops.mindie.la_mindie_sd(query, key, value,
-                                                                     None, None, None, scale_value, head_num, "BNSD",
-                                                                     1.0, 2147483647, 1, True)
-                    attention_out = la_postprocess_output(attention_out, dtype, q_seqlen, head_dim)
+def process_configuration(config, result_queue):
+    batch_size = config[BATCH_SIZE]
+    head_num = config[HEAD_NUM]
+    q_seqlen = config[Q_SEQLEN]
+    kv_seqlen = config[KV_SEQLEN]
+    head_dim = config[HEAD_DIM]
+    dtype = config[DTYPE]
 
-                    fascore = torch_npu.npu_fusion_attention(
-                        query_raw, key_raw, value_raw,
-                        head_num=head_num,
-                        input_layout="BNSD",
-                        scale=scale_value,
-                        pre_tockens=2147483647,
-                        next_tockens=2147483647
-                    )[0]
-                    prof.step()
-        else:
-            query = query_raw.clone()
-            key = key_raw.clone()
-            value = value_raw.clone()
+    scale_value = head_dim ** -0.5      # 0.5 is used to calculate sacle_value
 
-            query, key, value = la_preprocess_input(query, key, value)
+    try:
+        query_raw = torch.randn((batch_size, q_seqlen, head_num, head_dim), device=NPU, dtype=dtype)
+        key_raw = torch.randn((batch_size, kv_seqlen, head_num, head_dim), device=NPU, dtype=dtype)
+        value_raw = torch.randn(batch_size, kv_seqlen, head_num, head_dim, device=NPU, dtype=dtype)
 
-            _, attention_out = torch.ops.mindie.la_mindie_sd(query, key, value,
-                                                             None, None, None, scale_value, head_num, "BNSD", 1.0,
-                                                             2147483647, 1, True)
-            attention_out = la_postprocess_output(attention_out, dtype, q_seqlen, head_dim)
+        # Call the attention forward function
+        attention_out = attention_forward(query_raw, key_raw, value_raw, opt_mode="manual",
+                                          op_type="ascend_laser_attention", layout="BNSD")
+        torch.npu.synchronize()
 
-            fascore = torch_npu.npu_fusion_attention(
-                query_raw, key_raw, value_raw,
-                head_num=head_num,
-                input_layout="BNSD",
-                scale=scale_value,
-                pre_tockens=2147483647,
-                next_tockens=2147483647
-            )[0]
+        fascore = torch_npu.npu_fusion_attention(
+            query_raw, key_raw, value_raw,
+            head_num=head_num,
+            input_layout="BSND",
+            scale=scale_value,
+            pre_tockens=2147483647,    # 2147483647 is pre_tockens
+            next_tockens=2147483647    # 2147483647 is next_tockens
+        )[0]
 
-            pfa = torch_npu.npu_prompt_flash_attention(
-                query_raw, key_raw, value_raw,
-                input_layout="BNSD",
-                scale_value=scale_value,
-                pre_tokens=2147483647,
-                next_tokens=2147483647,
-                num_heads=head_num)
+        cosine_sim_vs_fascore = torch.cosine_similarity(
+            attention_out.to("cpu").to(dtype=torch.float32).reshape(1, -1),
+            fascore.to("cpu").reshape(1, -1)
+        )[0].item()
 
-            cosine_sim_vs_fascore = torch.cosine_similarity(
-                attention_out.to("cpu").to(dtype=torch.float32).reshape(1, -1),
-                fascore.to("cpu").reshape(1, -1)
-            )[0]
+        delta = (attention_out - fascore).abs()
+        max_error = delta.max().item()
+        mean_error = delta.mean().item()
 
-            cosine_sim_vs_pfa = torch.cosine_similarity(
-                pfa.to("cpu").to(dtype=torch.float32).reshape(1, -1),
-                attention_out.to("cpu").reshape(1, -1)
-            )[0]
+        # Send results back to the main process
+        result_queue.put({
+            BATCH_SIZE: batch_size,
+            HEAD_NUM: head_num,
+            Q_SEQLEN: q_seqlen,
+            KV_SEQLEN: kv_seqlen,
+            HEAD_DIM: head_dim,
+            DTYPE: str(dtype),
+            'cosine_sim_vs_fascore': cosine_sim_vs_fascore,
+            'max_error': max_error,
+            'mean_error': mean_error
+        })
+
+    except Exception as e:
+        # If an error occurs, send a failure message to the main process
+        result_queue.put({
+            BATCH_SIZE: batch_size,
+            HEAD_NUM: head_num,
+            Q_SEQLEN: q_seqlen,
+            KV_SEQLEN: kv_seqlen,
+            HEAD_DIM: head_dim,
+            DTYPE: str(dtype),
+            'cosine_sim_vs_fascore': None,
+            'max_error': None,
+            'mean_error': None
+        })
+
+
+def test(test_acc, configurations, output_file='acc_output_results.csv'):
+    result_queue = Queue()
+
+    if test_acc and output_file:
+        csvfile = open(output_file, mode='w', newline='')
+        fieldnames = [
+            BATCH_SIZE, HEAD_NUM, Q_SEQLEN, KV_SEQLEN, HEAD_DIM, DTYPE,
+            'cosine_sim_vs_fascore', 'max_error', 'mean_error'
+        ]
+        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
+        writer.writeheader()
+
+    processes = []
+
+    for config in configurations:
+        # Start a new process for each configuration
+        p = Process(target=process_configuration, args=(config, result_queue))
+        processes.append(p)
+        p.start()
+
+        # Wait for the current process to finish before starting the next one
+        p.join()
+
+        # Check the result from the queue
+        while not result_queue.empty():
+            result = result_queue.get()
+            if test_acc and output_file:
+                writer.writerow(result)
+                csvfile.flush()
+
+    # Close the CSV file if it was opened
+    if test_acc and output_file:
+        csvfile.close()
 
 
 if __name__ == "__main__":
     test_acc = True
+
+    # Option 1: Load configurations from a file
     config_file = "./plugin/test_la.csv"
     configurations = read_configurations(config_file)
     test(test_acc, configurations)
 
+    # Option 2: Generate enumerated configurations and save to a file
+    configurations = generate_enumerated_configurations(output_file='enumerated_cases.csv')
 
+    test(test_acc, configurations)

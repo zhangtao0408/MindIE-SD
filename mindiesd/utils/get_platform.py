@@ -16,6 +16,7 @@
 
 from enum import Enum, auto
 import torch_npu
+PLATFORM = None
 
 
 class NPUDevice(Enum):
@@ -25,13 +26,13 @@ class NPUDevice(Enum):
 
 
 def get_npu_device() -> NPUDevice:
-    # 默认获取当前设备信息
-    soc = torch_npu.npu.get_device_name()
-    if "310" in soc:
-        return NPUDevice.Duo
-    elif "910" in soc:
-        return NPUDevice.A2
-    else:
-        return NPUDevice.UNDEFINED
-
-PLATFORM = get_npu_device()
+    global PLATFORM
+    if PLATFORM is None:
+        soc = torch_npu.npu.get_device_name()
+        if "310" in soc:
+            PLATFORM = NPUDevice.Duo
+        elif "910" in soc:
+            PLATFORM = NPUDevice.A2
+        else:
+            PLATFORM = NPUDevice.UNDEFINED
+    return PLATFORM
