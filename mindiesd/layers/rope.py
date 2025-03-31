@@ -1,0 +1,112 @@
+#!/usr/bin/env python
+# coding=utf-8
+# Copyright (c) 2024 PaddlePaddle Authors. All Rights Reserved.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
+
+import os
+from pathlib import Path
+
+import torch
+
+from ..utils import ParametersInvalid
+
+current_path = Path(__file__).resolve()
+parent_path = os.path.dirname(str(current_path))
+parent_path = os.path.dirname(parent_path)
+ops_path = os.path.join(parent_path, 'plugin', 'libPTAExtensionOPS.so')
+torch.ops.load_library(ops_path)
+
+
+def check_input_params(x, cos, sin, rotated_mode, head_first, fused):
+    if not isinstance(x, torch.Tensor):
+        raise ParametersInvalid(f"The data type of input x must be torch.Tensor, but got {type(x)}.")
+    if x.dim() != 4:
+        raise ParametersInvalid(f"The dimensional of input x must be a 4, but got {x.dim()}.")
+    if not isinstance(cos, torch.Tensor):
+        raise ParametersInvalid(f"The data type of input cos must be torch.Tensor, but got {type(cos)}.")
+    if cos.dim() != 4:
+        raise ParametersInvalid(f"The dimensional of input cos must be a 4, but got {cos.dim()}.")
+    if not isinstance(sin, torch.Tensor):
+        raise ParametersInvalid(f"The data type of input sin must be torch.Tensor, but got {type(sin)}.")
+    if sin.dim() != 4:
+        raise ParametersInvalid(f"The dimensional of input sin must be a 4, but got {sin.dim()}.")
+    if not isinstance(rotated_mode, str):
+        raise ParametersInvalid(f"The data type of input rotated_mode must be str, but got {type(rotated_mode)}.")
+    if not isinstance(head_first, bool):
+        raise ParametersInvalid(f"The data type of input head_first must be bool, but got {type(head_first)}.")
+    if not isinstance(fused, bool):
+        raise ParametersInvalid(f"The data type of input fused must be bool, but got {type(fused)}.")
+
+
+def rotary_position_embedding(x: torch.Tensor,
+                              cos: torch.Tensor,
+                              sin: torch.Tensor,
+                              rotated_mode: str = "rotated_half",
+                              head_first: bool = False,
+                              fused: bool = True) -> torch.Tensor:
+    """
+    Apply rotary embeddings to input tensors using the given frequency tensor.
+
+    Args:
+        x (torch.Tensor):
+            Query or key tensor to apply rotary embeddings. x must be 4-dimensional.
+            The supported layout: [B,N,S,D], [B,S,N,D], [S,B,N,D].
+            Input x could be represented as [x_0, x_1, ... , x_d/2-1, x_d/2, x_d/2+1, ... , x_d-1].
+        cos (torch.Tensor):
+            Precomputed cos frequency tensor for complex exponentials. cos must be 4-dimensional.
+            Correspongding to the input x, the supported layout: [1,1,S,D], [1,S,1,D], [S,1,1,D].
+        sin (torch.Tensor):
+            Precomputed sin frequency tensor for complex exponentials. sin must be 4-dimensional.
+            Correspongding to the input x, the supported layout: [1,1,S,D], [1,S,1,D], [S,1,1,D].
+        rotated_mode (str):
+            If `rotated_half`: rotate x to [-x_d/2, -x_d/2+1, ... , -x_d-1, x_0, x_1, ... , x_d/2-1].
+            If `rotated_interleaved`: rotate x to [-x_1, x_0, -x_3, x_2, ... , -x_d-1, x_d-2].
+        head_first (bool):
+            In the layout of x, if N is before S, set to True; otherwise, set to False.
+        fused (bool): 
+            If fused is True, using high-performance RoPE operator.
+
+    Returns:
+        (torch.Tensor): modified query or key tensor with rotary embeddings.
+    """
+
+    check_input_params(x, cos, sin, rotated_mode, head_first, fused)
+    match rotated_mode:
+        case "rotated_half":
+            mode = 0
+        case "rotated_interleaved":
+            mode = 1
+        case _:
+            raise ParametersInvalid(f"Unsupported rotated_mode: {rotated_mode}. The supported "
+                                    "rotated_mode must be 'rotated_half' or 'rotated_interleaved'")
+
+    x_in = x.to(cos.dtype)
+
+    if fused:
+        x_out = torch.ops.mindie.rope_mindie_sd(x_in, cos, sin, mode)
+    elif mode:
+        # Used for HunyuanDiT, OpenSora, Flux, CogVideox
+        x_real, x_imag = x_in.reshape(*x_in.shape[:-1], -1, 2).unbind(-1)  # [B, S, H, D//2]
+        x_rotated = torch.stack([-x_imag, x_real], dim=-1).flatten(3)
+        x_out = x_in * cos + x_rotated * sin
+    else:
+        # Used for OpenSoraPlan, Stable Audio
+        x_real, x_imag = x_in.reshape(*x_in.shape[:-1], 2, -1).unbind(-2)  # [B, S, H, D//2]
+        x_rotated = torch.cat([-x_imag, x_real], dim=-1)
+        x_out = x_in * cos + x_rotated * sin
+
+    return x_out.type_as(x)
