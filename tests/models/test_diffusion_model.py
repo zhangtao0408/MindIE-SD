@@ -61,6 +61,15 @@ class TestModelPth(DiffusionModel):
     def forward(self, x):
         return self.attention(x)
 
+    def load_weights(self, state_dict, shard=False):
+        with torch.no_grad():
+            if not shard:
+                self.load_state_dict(state_dict)
+                return {}
+            else:
+                self.load_state_dict(state_dict, strict=False)
+                return state_dict.keys()
+
 
 class TestModelSafetensors(DiffusionModel):
     config_class = ModelConfig
@@ -73,6 +82,15 @@ class TestModelSafetensors(DiffusionModel):
     
     def forward(self, x):
         return self.attention(x)
+
+    def load_weights(self, state_dict, shard=False):
+        with torch.no_grad():
+            if not shard:
+                self.load_state_dict(state_dict)
+                return {}
+            else:
+                self.load_state_dict(state_dict, strict=False)
+                return state_dict.keys()
 
 
 class TestModelInvalidPth(DiffusionModel):

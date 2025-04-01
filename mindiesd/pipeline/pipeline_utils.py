@@ -80,7 +80,7 @@ class OpenSoraPipeline(ConfigMixin):
         Returns:
             OpenSoraPipeline: The initialized OpenSora pipeline.
         """
-        [num_frames, image_size, fps, enable_sequence_parallelism, use_quant, set_patch_parallel, dtype] =\
+        [num_frames, image_size, fps, enable_sequence_parallelism, set_patch_parallel, dtype] =\
             _get_values_from_kwargs(kwargs, key_default_values)
         file_utils.check_path_is_none(model_path)
         init_dict, _ = cls.load_config(model_path, **kwargs)

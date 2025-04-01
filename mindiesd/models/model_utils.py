@@ -113,11 +113,3 @@ class DiffusionModel(nn.Module):
                 raise ModelInitError(f"The weight misses key: {need_key}.")
         return model
 
-    def load_weights(self, state_dict, shard=False):
-        with torch.no_grad():
-            if not shard:
-                self.load_state_dict(state_dict)
-                return {}
-            else:
-                self.load_state_dict(state_dict, strict=False)
-                return state_dict.keys()

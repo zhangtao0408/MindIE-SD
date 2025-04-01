@@ -201,13 +201,13 @@ def prefix_weights(prefix_dict: Dict, weights):
     """
     prefix_weight = {}
     for key in prefix_dict.keys():
-        weight_key = key + '.weight'
+        weight_key = '{}.weight'.format(key)
         if weight_key in weights:
-            prefix_weight[prefix_dict[key] + '.weight'] = weights[weight_key]
+            prefix_weight['{}.weight'.format(prefix_dict[key])] = weights[weight_key]
 
-        bias_key = key + '.bias'
+        bias_key = '{}.bias'.format(key)
         if bias_key in weights:
-            prefix_weight[prefix_dict[key] + '.bias'] = weights[bias_key]
+            prefix_weight['{}.bias'.format(prefix_dict[key])] = weights[bias_key]
     return prefix_weight
 
 
