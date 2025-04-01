@@ -8,10 +8,22 @@ execute_process(
 )
 string(STRIP "${python_site_packages_path}" python_site_packages_path)
 
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-conversion-null")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-deprecated-declarations")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pipe -fstack-protector-strong")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fpic -fpie -Wl,--build-id=none")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fexceptions")
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fno-common")
+
 set(CMAKE_CXX_FLAGS "-fstack-protector-all -Wl,-z,relro,-z,now,-z,noexecstack -fPIE -pie ${CMAKE_CXX_FLAGS}")
 set(CMAKE_CXX_FLAGS "-fabi-version=11 ${CMAKE_CXX_FLAGS}")
 set(PYTORCH_INSTALL_PATH ${python_site_packages_path}/torch)
 set(PYTORCH_NPU_INSTALL_PATH ${python_site_packages_path}/torch_npu)
+
+set(LD_FLAGS_GLOBAL "-shared -rdynamic -ldl -Wl,-z,relro \
+    -Wl,-z,now -Wl,-z,noexecstack -Wl,--build-id=none -s")
+set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${LD_FLAGS_GLOBAL} \
+    -pie -fPIE")
 
 link_directories(${PYTORCH_INSTALL_PATH}/lib)
 link_directories(${PYTORCH_NPU_INSTALL_PATH}/lib)
@@ -37,4 +49,4 @@ include_directories(${PYTORCH_INSTALL_PATH}/include)
 include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/distributed)
 include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/api/include)
 
-target_link_libraries(PTAExtensionOPS PUBLIC c10 torch torch_cpu torch_npu )
+target_link_libraries(PTAExtensionOPS PUBLIC c10 torch torch_cpu torch_npu)

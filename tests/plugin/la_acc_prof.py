@@ -121,11 +121,8 @@ def process_configuration(config, result_queue):
                                           op_type="ascend_laser_attention", layout="BNSD")
         torch.npu.synchronize()
 
-        fascore = torch_npu.npu_fusion_attention(
-            query_raw, key_raw, value_raw,
-            head_num=head_num,
-            input_layout="BSND",
-            scale=scale_value,
+        fascore = torch_npu.npu_fusion_attention(query_raw, key_raw, value_raw, head_num=head_num,
+            input_layout="BSND", scale=scale_value,
             pre_tockens=2147483647,    # 2147483647 is pre_tockens
             next_tockens=2147483647    # 2147483647 is next_tockens
         )[0]
@@ -140,44 +137,28 @@ def process_configuration(config, result_queue):
         mean_error = delta.mean().item()
 
         # Send results back to the main process
-        result_queue.put({
-            BATCH_SIZE: batch_size,
-            HEAD_NUM: head_num,
-            Q_SEQLEN: q_seqlen,
-            KV_SEQLEN: kv_seqlen,
-            HEAD_DIM: head_dim,
-            DTYPE: str(dtype),
-            'cosine_sim_vs_fascore': cosine_sim_vs_fascore,
-            'max_error': max_error,
-            'mean_error': mean_error
-        })
+        result_queue.put({BATCH_SIZE: batch_size, HEAD_NUM: head_num, Q_SEQLEN: q_seqlen, KV_SEQLEN: kv_seqlen,
+            HEAD_DIM: head_dim, DTYPE: str(dtype), 'cosine_sim_vs_fascore': cosine_sim_vs_fascore,
+            'max_error': max_error, 'mean_error': mean_error})
 
     except Exception as e:
         # If an error occurs, send a failure message to the main process
-        result_queue.put({
-            BATCH_SIZE: batch_size,
-            HEAD_NUM: head_num,
-            Q_SEQLEN: q_seqlen,
-            KV_SEQLEN: kv_seqlen,
-            HEAD_DIM: head_dim,
-            DTYPE: str(dtype),
-            'cosine_sim_vs_fascore': None,
-            'max_error': None,
-            'mean_error': None
-        })
+        result_queue.put({BATCH_SIZE: batch_size, HEAD_NUM: head_num, Q_SEQLEN: q_seqlen, KV_SEQLEN: kv_seqlen,
+            HEAD_DIM: head_dim, DTYPE: str(dtype), 'cosine_sim_vs_fascore': None,
+            'max_error': None, 'mean_error': None})
 
 
 def test(test_acc, configurations, output_file='acc_output_results.csv'):
     result_queue = Queue()
 
     if test_acc and output_file:
-        csvfile = open(output_file, mode='w', newline='')
-        fieldnames = [
-            BATCH_SIZE, HEAD_NUM, Q_SEQLEN, KV_SEQLEN, HEAD_DIM, DTYPE,
-            'cosine_sim_vs_fascore', 'max_error', 'mean_error'
-        ]
-        writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
-        writer.writeheader()
+        with open(output_file, mode='w', newline='') as csvfile:
+            fieldnames = [
+                BATCH_SIZE, HEAD_NUM, Q_SEQLEN, KV_SEQLEN, HEAD_DIM, DTYPE,
+                'cosine_sim_vs_fascore', 'max_error', 'mean_error'
+            ]
+            writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
+            writer.writeheader()
 
     processes = []
 

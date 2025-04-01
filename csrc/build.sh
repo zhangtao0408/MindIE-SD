@@ -13,6 +13,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+set -e
+
 if [ -n "$ASCEND_INSTALL_PATH" ]; then
     _ASCEND_INSTALL_PATH=$ASCEND_INSTALL_PATH
 elif [ -n "$ASCEND_HOME_PATH" ]; then
@@ -24,9 +26,11 @@ else
         _ASCEND_INSTALL_PATH=/usr/local/Ascend/ascend-toolkit/latest
     fi
 fi
-source $_ASCEND_INSTALL_PATH/bin/setenv.bash
 
+set +e
+source $_ASCEND_INSTALL_PATH/bin/setenv.bash
 set -e
+
 rm -rf build
 mkdir -p build
 cmake -B build

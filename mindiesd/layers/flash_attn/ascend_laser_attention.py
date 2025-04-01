@@ -40,10 +40,6 @@ class AscendLaserAttention(AttentionOperateBase):
     supported_layout = ["BNSD"]
     supported_dtype = [torch.float16, torch.bfloat16]
 
-    @classmethod
-    def is_supported_shape(cls, attn_param: AttentionParam) -> bool:
-        return True
-
     @staticmethod
     def pad(input_tensor, base=256, dim=-2):
         shape_value = input_tensor.size(dim)
@@ -78,6 +74,10 @@ class AscendLaserAttention(AttentionOperateBase):
             attention_out = attention_out.to(dtype)
         attention_out = attention_out[:, :, :qseqlen, :head_dim]
         return attention_out
+
+    @classmethod
+    def is_supported_shape(cls, attn_param: AttentionParam) -> bool:
+        return True
 
     @classmethod
     def forward_attn_bnsd(
