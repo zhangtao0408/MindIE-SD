@@ -160,27 +160,23 @@ def test(test_acc, configurations, output_file='acc_output_results.csv'):
             writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
             writer.writeheader()
 
-    processes = []
+            # Start processing configurations
+            processes = []
+            for config in configurations:
+                # Start a new process for each configuration
+                p = Process(target=process_configuration, args=(config, result_queue))
+                processes.append(p)
+                p.start()
 
-    for config in configurations:
-        # Start a new process for each configuration
-        p = Process(target=process_configuration, args=(config, result_queue))
-        processes.append(p)
-        p.start()
+                # Wait for the current process to finish before starting the next one
+                p.join()
 
-        # Wait for the current process to finish before starting the next one
-        p.join()
-
-        # Check the result from the queue
-        while not result_queue.empty():
-            result = result_queue.get()
-            if test_acc and output_file:
-                writer.writerow(result)
-                csvfile.flush()
-
-    # Close the CSV file if it was opened
-    if test_acc and output_file:
-        csvfile.close()
+                # Check the result from the queue
+                while not result_queue.empty():
+                    result = result_queue.get()
+                    if test_acc and output_file:
+                        writer.writerow(result)
+                        csvfile.flush()
 
 
 if __name__ == "__main__":
