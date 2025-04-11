@@ -63,18 +63,6 @@ class TestRope(unittest.TestCase):
         with self.assertRaises(ParametersInvalid):
             rotary_position_embedding(x, cos, sin, rotated_mode, head_first, fused)
 
-    def test_cos_dim(self):
-        device = "npu"
-        x = torch.randn([2, 64, 8, 16], dtype=torch.float16).to(device)
-        cos = torch.randn([64, 16], dtype=torch.float32).to(device)
-        sin = torch.randn([1, 64, 1, 16], dtype=torch.float32).to(device)
-        rotated_mode = "rotated_half"
-        head_first = False
-        fused = True
-
-        with self.assertRaises(ParametersInvalid):
-            rotary_position_embedding(x, cos, sin, rotated_mode, head_first, fused)
-
     def test_sin_type(self):
         device = "npu"
         x = torch.randn([2, 64, 8, 16], dtype=torch.float16).to(device)
@@ -87,11 +75,35 @@ class TestRope(unittest.TestCase):
         with self.assertRaises(ParametersInvalid):
             rotary_position_embedding(x, cos, sin, rotated_mode, head_first, fused)
 
+    def test_cos_dim(self):
+        device = "npu"
+        x = torch.randn([2, 64, 8, 16], dtype=torch.float16).to(device)
+        cos = torch.randn([1, 64, 16], dtype=torch.float32).to(device)
+        sin = torch.randn([1, 64, 1, 16], dtype=torch.float32).to(device)
+        rotated_mode = "rotated_half"
+        head_first = False
+        fused = True
+
+        with self.assertRaises(ParametersInvalid):
+            rotary_position_embedding(x, cos, sin, rotated_mode, head_first, fused)
+
     def test_sin_dim(self):
         device = "npu"
         x = torch.randn([2, 64, 8, 16], dtype=torch.float16).to(device)
         cos = torch.randn([1, 64, 1, 16], dtype=torch.float32).to(device)
-        sin = torch.randn([64, 16], dtype=torch.float32).to(device)
+        sin = torch.randn([1, 64, 16], dtype=torch.float32).to(device)
+        rotated_mode = "rotated_half"
+        head_first = False
+        fused = True
+
+        with self.assertRaises(ParametersInvalid):
+            rotary_position_embedding(x, cos, sin, rotated_mode, head_first, fused)
+
+    def test_cos_sin_dim_equal(self):
+        device = "npu"
+        x = torch.randn([2, 64, 8, 16], dtype=torch.float16).to(device)
+        cos = torch.randn([64, 16], dtype=torch.float32).to(device)
+        sin = torch.randn([1, 64, 1, 16], dtype=torch.float32).to(device)
         rotated_mode = "rotated_half"
         head_first = False
         fused = True
@@ -147,7 +159,7 @@ class TestRope(unittest.TestCase):
         with self.assertRaises(ParametersInvalid):
             rotary_position_embedding(x, cos, sin, rotated_mode, head_first, fused)
 
-    def test_rope_rotated_half(self):
+    def test_rope_rotated_half_4d(self):
         device = "npu"
         shapes = [(2, 16, 88), (1, 24, 128), (4, 8, 64)]
         dtypes = [torch.bfloat16, torch.float16, torch.float32]
@@ -177,7 +189,7 @@ class TestRope(unittest.TestCase):
                     rope_rotated_half_fused = rope_rotated_half_fused.reshape(1, -1).to(torch.float32)
                     self.assertGreater(torch.cosine_similarity(rope_rotated_half, rope_rotated_half_fused)[0], 0.999)
 
-    def test_rope_rotated_interleaved(self):
+    def test_rope_rotated_interleaved_4d(self):
         device = "npu"
         shapes = [(2, 16, 88), (1, 24, 128), (4, 8, 64)]
         dtypes = [torch.bfloat16, torch.float16, torch.float32]
@@ -196,6 +208,64 @@ class TestRope(unittest.TestCase):
                     cos, sin = rotary_pos_emb
                     cos, sin = cos.to(hidden_states.device), sin.to(hidden_states.device)
                     cos, sin = rope.reshape_for_broadcast(hidden_states, cos, sin, head_first=False)
+
+                    rope_rotated_half = rotary_position_embedding(hidden_states, cos, sin,
+                        rotated_mode="rotated_interleaved", head_first=False, fused=False)
+                    rope_rotated_half_fused = rotary_position_embedding(hidden_states, cos, sin,
+                        rotated_mode="rotated_interleaved", head_first=False, fused=True)
+                    self.assertEqual(rope_rotated_half.shape, rope_rotated_half_fused.shape)
+
+                    rope_rotated_half = rope_rotated_half.reshape(1, -1).to(torch.float32)
+                    rope_rotated_half_fused = rope_rotated_half_fused.reshape(1, -1).to(torch.float32)
+                    self.assertGreater(torch.cosine_similarity(rope_rotated_half, rope_rotated_half_fused)[0], 0.999)
+
+    def test_rope_rotated_half_2d(self):
+        device = "npu"
+        shapes = [(2, 16, 88), (1, 24, 128), (4, 8, 64)]
+        dtypes = [torch.bfloat16, torch.float16, torch.float32]
+        grid_sizes = [(64, 64), (80, 48), (72, 54)]
+        base_size = 32
+        for shape in shapes:
+            batch, num_heads, dim = shape
+            for dtype in dtypes:
+                for grid_height, grid_width in grid_sizes:
+                    seqlen = grid_height * grid_width
+                    shape = (batch, num_heads, seqlen, dim)
+                    hidden_states = torch.randn(shape, dtype=dtype).to(device)
+
+                    rope = RotaryPositionEmbedding(embed_dim=dim)
+                    rotary_pos_emb = rope.get_2d_rotary_pos_embed(grid_height, grid_width, base_size)
+                    cos, sin = rotary_pos_emb
+                    cos, sin = cos.to(hidden_states.device), sin.to(hidden_states.device)
+
+                    rope_rotated_half = rotary_position_embedding(hidden_states, cos, sin,
+                        rotated_mode="rotated_half", head_first=True, fused=False)
+                    rope_rotated_half_fused = rotary_position_embedding(hidden_states, cos, sin,
+                        rotated_mode="rotated_half", head_first=True, fused=True)
+                    self.assertEqual(rope_rotated_half.shape, rope_rotated_half_fused.shape)
+
+                    rope_rotated_half = rope_rotated_half.reshape(1, -1).to(torch.float32)
+                    rope_rotated_half_fused = rope_rotated_half_fused.reshape(1, -1).to(torch.float32)
+                    self.assertGreater(torch.cosine_similarity(rope_rotated_half, rope_rotated_half_fused)[0], 0.999)
+
+    def test_rope_rotated_interleaved_2d(self):
+        device = "npu"
+        shapes = [(2, 16, 88), (1, 24, 128), (4, 8, 64)]
+        dtypes = [torch.bfloat16, torch.float16, torch.float32]
+        grid_sizes = [(64, 64), (80, 48), (72, 54)]
+        base_size = 32
+        for shape in shapes:
+            batch, num_heads, dim = shape
+            for dtype in dtypes:
+                for grid_height, grid_width in grid_sizes:
+                    seqlen = grid_height * grid_width
+                    shape = (batch, seqlen, num_heads, dim)
+                    hidden_states = torch.randn(shape, dtype=dtype).to(device)
+
+                    rope = RotaryPositionEmbedding(embed_dim=dim)
+                    rotary_pos_emb = rope.get_2d_rotary_pos_embed(grid_height, grid_width, base_size)
+                    cos, sin = rotary_pos_emb
+                    cos, sin = cos.to(hidden_states.device), sin.to(hidden_states.device)
 
                     rope_rotated_half = rotary_position_embedding(hidden_states, cos, sin,
                         rotated_mode="rotated_interleaved", head_first=False, fused=False)
