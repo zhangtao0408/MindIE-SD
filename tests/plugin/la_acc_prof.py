@@ -31,7 +31,7 @@ BATCH_SIZE_MAX = 2         # 2 is max_batch_size
 HEAD_NUMS_MIN = 1          # 1 is min head_nums
 HEAD_NUMS_MAX = 2          # 2 is max head_nums
 
-Q_SEQLEN_MIN = 1           # 1 is min qseqlen
+Q_SEQLEN_MIN = 4000           # 4000 is min qseqlen
 Q_SEQLEN_MAX = 118889      # 118889 is max qseqlen
 
 HEAD_DIMS_MIN = 128        # 128 is min head_dims

@@ -31,7 +31,7 @@ class TestLaMindieSd(unittest.TestCase):
 
         self.batch = 1
         self.head_num = 2
-        self.qseqlen = 128
+        self.qseqlen = 4096
         self.kvseqlen = 128
         self.head_dim = 128
         self.dtype = torch.bfloat16

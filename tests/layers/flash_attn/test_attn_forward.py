@@ -67,7 +67,7 @@ class TestAttentionFunc(unittest.TestCase):
         self.assertIsNotNone(out)
 
     def test_attn_forward_manual_la(self):
-        attention_shape = [2, 32, 16, 64]
+        attention_shape = [2, 5120, 16, 64]
         device = "npu"
         query = torch.randn(attention_shape, dtype=torch.float16).to(device)
         key = torch.randn(attention_shape, dtype=torch.float16).to(device)

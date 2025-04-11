@@ -33,6 +33,14 @@ parent_path = os.path.dirname(parent_path)
 parent_path = os.path.dirname(parent_path)
 ops_path = os.path.join(parent_path, 'plugin', 'libPTAExtensionOPS.so')
 torch.ops.load_library(ops_path)
+MAX_DIM = 128
+MIN_SEQLEN_SELF = 4000
+MIN_SEQLEN_CROSS = 118404
+MAX_SEQLEN_CROSS = 119056
+SEQLEN_BASE = 256
+DIM_BASE = 128
+SEQLEN_INDEX = -2
+DIM_INDEX = -1
 
 
 @register_op_800("ascend_laser_attention")
@@ -58,14 +66,14 @@ class AscendLaserAttention(AttentionOperateBase):
             key = key.to(torch.float16)
             value = value.to(torch.float16)
 
-        query = AscendLaserAttention.pad(query, 256, -2)
-        query = AscendLaserAttention.pad(query, 128, -1)
+        query = AscendLaserAttention.pad(query, SEQLEN_BASE, SEQLEN_INDEX)
+        query = AscendLaserAttention.pad(query, DIM_BASE, DIM_INDEX)
 
-        key = AscendLaserAttention.pad(key, 256, -2)
-        key = AscendLaserAttention.pad(key, 128, -1)
+        key = AscendLaserAttention.pad(key, SEQLEN_BASE, SEQLEN_INDEX)
+        key = AscendLaserAttention.pad(key, DIM_BASE, DIM_INDEX)
 
-        value = AscendLaserAttention.pad(value, 256, -2)
-        value = AscendLaserAttention.pad(value, 128, -1)
+        value = AscendLaserAttention.pad(value, SEQLEN_BASE, SEQLEN_INDEX)
+        value = AscendLaserAttention.pad(value, DIM_BASE, DIM_INDEX)
         return query, key, value
 
     @staticmethod
@@ -77,7 +85,13 @@ class AscendLaserAttention(AttentionOperateBase):
 
     @classmethod
     def is_supported_shape(cls, attn_param: AttentionParam) -> bool:
-        return True
+        if attn_param.head_dim > MAX_DIM:
+            return False
+        if attn_param.q_seqlen == attn_param.kv_seqlen:
+            return attn_param.q_seqlen >= MIN_SEQLEN_SELF
+        else:
+            return (MIN_SEQLEN_CROSS <= attn_param.q_seqlen <= MAX_SEQLEN_CROSS) and \
+                (MIN_SEQLEN_CROSS <= attn_param.kv_seqlen <= MAX_SEQLEN_CROSS)
 
     @classmethod
     def forward_attn_bnsd(
