@@ -7,7 +7,7 @@ execute_process(
   OUTPUT_VARIABLE python_site_packages_path
 )
 string(STRIP "${python_site_packages_path}" python_site_packages_path)
-
+set(CMAKE_SKIP_RPATH TRUE)
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-conversion-null")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-deprecated-declarations")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pipe -fstack-protector-strong")
