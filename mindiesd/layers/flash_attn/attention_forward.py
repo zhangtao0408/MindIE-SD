@@ -44,7 +44,7 @@ def attention_forward(query, key, value, attn_mask=None, scale=None, fused=True,
         kwargs:
             opt_mode ('str', *optional*, defaults to `runtime`):
                 The mode to dispatch fused op. Only takes effect when fused is set to 'True'.
-                Only supports: 'runtime', 'static', 'disable'.
+                Only supports: 'runtime', 'static', 'manual'.
                 runtime: Dynamically search for the optimal operator at runtime. Only the first search will take time.
                 static: Obtain the optimal operator through static table lookup.
                 manual: Manually setting the fusion operator type.

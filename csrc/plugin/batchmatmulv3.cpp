@@ -42,20 +42,18 @@ at::Tensor batchmatmulv3_mindie_sd_impl_npu(
 
     index = adj_x2 ? (length == 2 ? 0 : 1) : (length == 2 ? 1 : 2);    // 2、0、1 is index
 
-    y = at_npu::native::empty_with_format({x1.sizes()[0], x1.sizes()[1], x2.sizes()[index]},
-        x1.options(), at_npu::native::get_npu_format(x1));
+    y = at_npu::native::empty_with_format({x1.sizes()[0], x1.sizes()[1], x2.sizes()[index]}, x1.options(),
+        at_npu::native::get_npu_format(x1));
 
     at_npu::native::OpCommand cmd;
+    cmd.Name("BatchMatMulV3").Input(x1, "x1").Input(x2, "x2");
 
-    cmd.Name("BatchMatMulV3")
-            .Input(x1, "x1")
-            .Input(x2, "x2");
+    if (offset_w.defined()) {
+        cmd.Input(offset_w, "offset_w");
+    }
 
     if (bias.defined()) {
         cmd.Input(bias, "bias");
-    }
-    if (offset_w.defined()) {
-        cmd.Input(offset_w, "offset_w");
     }
 
     cmd.Output(y, "y");
@@ -68,12 +66,12 @@ at::Tensor batchmatmulv3_mindie_sd_impl_npu(
         cmd.Attr("adj_x2", adj_x2);
     }
 
-    if (offset_x) {
-        cmd.Attr("offset_x", offset_x);
-    }
-
     if (enable_hf32) {
         cmd.Attr("enable_hf32", enable_hf32);
+    }
+
+    if (offset_x) {
+        cmd.Attr("offset_x", offset_x);
     }
 
     cmd.Run();

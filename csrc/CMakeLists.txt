@@ -23,6 +23,7 @@ set(PYTORCH_NPU_INSTALL_PATH ${python_site_packages_path}/torch_npu)
 
 set(LD_FLAGS_GLOBAL "-shared -rdynamic -ldl -Wl,-z,relro \
     -Wl,-z,now -Wl,-z,noexecstack -Wl,--build-id=none -s")
+set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} ${LD_FLAGS_GLOBAL} -fexceptions")
 set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${LD_FLAGS_GLOBAL} \
     -pie -fPIE")
 
