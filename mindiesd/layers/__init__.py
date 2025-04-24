@@ -15,7 +15,6 @@
 # limitations under the License.
 
 
-from .attention import Attention, MultiHeadCrossAttention
 from .embedding import CaptionEmbedder, PatchEmbed3D, PositionEmbedding2D, SizeEmbedder, \
     TimestepEmbedder, RotaryEmbedding
 from .activation import approx_gelu, get_activation_layer
