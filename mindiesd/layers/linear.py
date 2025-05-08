@@ -13,10 +13,13 @@
 import torch
 import torch.nn as nn
 from torch import Tensor
+
+from mindiesd_benchmarks import benchmark_operation
 from .matmul import matmul_forward, batchmatmul_forward
 from ..utils.exception import ParametersInvalid
 
 
+@benchmark_operation
 class Linear(nn.Module):
 
     def __init__(
