@@ -98,7 +98,7 @@ def get_attention_function(attn_param, op_type, layout):
     return partial(func, attn_param)
 
 
-@lru_cache_by_attn_param(maxsize=None)
+@lru_cache_by_attn_param(maxsize=512)
 def get_attention_function_runtime(attn_param, query, key, value, attn_mask=None, scale=None):
     logger.debug(f"Begin to get attention function in runtime mode. Current parameters are {attn_param.to_str()}")
     if get_npu_device() == NPUDevice.Duo:

@@ -50,17 +50,17 @@ class AttentionOperateBase(ABC):
     @classmethod
     @abstractmethod
     def forward_attn_bnsd(cls, attn_param, query, key, value, mask=None, scale=None) -> None:
-        pass
+        raise NotImplementedError("Subclasses must implement this method")
 
     @classmethod
     @abstractmethod
     def forward_attn_bsnd(cls, attn_param, query, key, value, mask=None, scale=None) -> None:
-        pass
+        raise NotImplementedError("Subclasses must implement this method")
 
     @classmethod
     @abstractmethod
     def forward_attn_bsh(cls, attn_param, query, key, value, mask=None, scale=None) -> None:
-        pass
+        raise NotImplementedError("Subclasses must implement this method")
 
 
 class AttnOpRegistry:

@@ -64,4 +64,4 @@ class AttentionParam:
         return param_str
 
     def to_hash(self):
-        return hash((self.batch_size, self.head_num, self.head_dim, self.q_seqlen, self.kv_seqlen, str(self.dtype)))
+        return hash((self.batch_size, self.head_num, self.head_dim, self.q_seqlen, self.kv_seqlen, self.dtype))
