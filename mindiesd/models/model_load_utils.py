@@ -28,7 +28,7 @@ CPU = "cpu"
 def load_state_dict(model_path):
     name = os.path.basename(model_path).split('.')[-1] # get weights name
     if name.endswith("ckpt"):
-        weight = torch.load(model_path, map_location=CPU)
+        weight = torch.load(model_path, map_location=CPU, weights_only=True)
         if (EMA_STATE_DICT in weight):
             weight = weight[EMA_STATE_DICT]
             weight = {key.replace("module.", ""): value for key, value in weight.items()}
@@ -39,4 +39,4 @@ def load_state_dict(model_path):
         return safetensors.torch.load_file(model_path, device=CPU) # first load on cpu
     else:
         # to support hf shard model weights
-        return torch.load(model_path, map_location=CPU) # first load on cpu
+        return torch.load(model_path, map_location=CPU, weights_only=True) # first load on cpu
