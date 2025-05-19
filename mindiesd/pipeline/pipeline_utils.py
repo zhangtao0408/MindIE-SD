@@ -133,7 +133,7 @@ class OpenSoraPipeline(ConfigMixin):
         return cls(**pipe_init_dict)
 
 
-def _get_values_from_kwargs(kwargs, key_values:dict):
+def _get_values_from_kwargs(kwargs, key_values: dict):
     ret_key_values = []
     for key, value in key_values.items():
         ret_key_values.append(kwargs.pop(key, value))

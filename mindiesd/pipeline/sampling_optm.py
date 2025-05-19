@@ -92,7 +92,7 @@ class AdaStep:
             else:
                 return output
         elif isinstance(outptype, str):
-            return {outptype : output}
+            return {outptype: output}
         else:
             return (0,) * outptype + (output,)     
     
@@ -103,7 +103,7 @@ class AdaStep:
         self.skip_thr = skip_thr or self.skip_thr
         self.max_skip_steps = max_skip_steps or self.max_skip_steps
         self.decay_ratio = decay_ratio or self.decay_ratio
-        if device :
+        if device:
             self.device = device
             self.skip_vote.to(self.device)
         self.if_skip = self.max_skip_steps > 0

@@ -102,7 +102,7 @@ class DiffusionModel(nn.Module):
                 state_dict = load_state_dict(weight_file)
                 state_dict.update(cache)
                 loadkey_cache = model.load_weights(state_dict)
-                if loadkey_cache :
+                if loadkey_cache:
                     if isinstance(loadkey_cache, tuple):
                         loaded_keys, cache = loadkey_cache
                     else:
