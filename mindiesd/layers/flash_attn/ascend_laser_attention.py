@@ -26,6 +26,7 @@ from .attention_operate import AttentionOperateBase, register_op_800
 from ...utils.exception import ParametersInvalid
 from .common import AttentionParam
 
+SEQ_LEN_PAD_BASE = 256
 MAX_TOKEN = 2147483647
 current_path = Path(__file__).resolve()
 parent_path = os.path.dirname(str(current_path))
@@ -117,9 +118,13 @@ class AscendLaserAttention(AttentionOperateBase):
             mask = ~mask.to(torch.bool)
 
         new_query, new_key, new_value = AscendLaserAttention.la_preprocess_input(query, key, value)
+        pre_tokens = MAX_TOKEN
+        if attn_param.kv_seqlen % SEQ_LEN_PAD_BASE != 0:
+            pre_tokens = (attn_param.kv_seqlen // SEQ_LEN_PAD_BASE + 1) * SEQ_LEN_PAD_BASE - attn_param.kv_seqlen
+
         _, output1 = torch.ops.mindie.la_mindie_sd(
             new_query, new_key, new_value, None, None, None,
-            scale, attn_param.head_num, "BNSD", 1.0, MAX_TOKEN, 1, True
+            scale, attn_param.head_num, "BNSD", 1.0, pre_tokens, 1, True
         )
         out = AscendLaserAttention.la_postprocess_output(output1, query.dtype, attn_param.q_seqlen, attn_param.head_dim)
 
