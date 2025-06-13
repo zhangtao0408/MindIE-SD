@@ -12,6 +12,7 @@ MindIE-SD其依赖组件为driver驱动包、firmware固件包、CANN开发套�
 | driver驱动包    | 昇腾310P处理器对应驱动软件包：Ascend-hdk-310p-npu-driver_\{version\}\_{os}\-{arch}.run | /usr/local/Ascend                    | 24.0.rc1及以上                       |
 | firmware固件包  | 昇腾310P处理器对应固件软件包：Ascend-hdk-310p-npu-firmware_\{version\}.run             | /usr/local/Ascend                    | 24.0.rc1及以上                       |
 | CANN开发套件包   | Ascend-cann-toolkit\_{version}_linux-{arch}.run                           | /usr/local/Ascend/ascend-toolkit/latest | 8.0.RC1及以上                        |
+| nnal开发包   | Ascend-cann-nnal_{version}_linux-{arch}.run                           | /usr/local/Ascend/nnal/atb/latest | 8.1.RC1及以上                        |
 | 推理引擎MindIE包 | Ascend-mindie\_\{version}_linux-\{arch}.run                               | /usr/local/Ascend/mindie/latest      | 和mindietorch严格配套使用                |
 | torch           | Python的whl包：torch-{version}-cp310-cp310-{os}_{arch}.whl                   | -                                    | Python版本3.10.x，torch版本支持2.1.0 |
 
@@ -25,27 +26,31 @@ MindIE-SD其依赖组件为driver驱动包、firmware固件包、CANN开发套�
 - [800I A2](https://www.hiascend.com/hardware/firmware-drivers/community?product=4&model=32&cann=8.0.RC1.beta1&driver=1.0.RC1.alpha)
 - [Duo卡](https://www.hiascend.com/hardware/firmware-drivers/community?product=2&model=17&cann=8.0.RC2.alpha002&driver=1.0.22.alpha)
 2. [安装指导手册](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/80RC2alpha002/softwareinst/instg/instg_0019.html)
-### 2.2 CANN开发套件包+kernel包+MindIE包下载
+### 2.2 CANN开发套件包+kernel包+nnal包+MindIE包下载
 1. 下载：
 - [800I A2](https://www.hiascend.com/developer/download/community/result?module=pt+ie+cann&product=4&model=32)
 - [Duo卡](https://www.hiascend.com/developer/download/community/result?module=pt+ie+cann&product=2&model=17)
 2. [环境准备指导](https://www.hiascend.com/document/detail/zh/CANNCommunityEdition/80RC2alpha002/softwareinst/instg/instg_0001.html)
 
 3. 快速安装：
-- CANN开发套件包+kernel包安装
+- CANN开发套件包+kernel包安装+nnal包安装
 ```commandline
 # 增加软件包可执行权限，{version}表示软件版本号，{arch}表示CPU架构，{soc}表示昇腾AI处理器的版本。
 chmod +x ./Ascend-cann-toolkit_{version}_linux-{arch}.run
 chmod +x ./Ascend-cann-kernels-{soc}_{version}_linux.run
+chmod +x ./Ascend-cann-nnal_{version}_linux-{arch}.run
 # 校验软件包安装文件的一致性和完整性
 ./Ascend-cann-toolkit_{version}_linux-{arch}.run --check
 ./Ascend-cann-kernels-{soc}_{version}_linux.run --check
+./Ascend-cann-nnal_{version}_linux-{arch}.run --check
 # 安装
 ./Ascend-cann-toolkit_{version}_linux-{arch}.run --install
 ./Ascend-cann-kernels-{soc}_{version}_linux.run --install
+./Ascend-cann-nnal_{version}_linux-{arch}.run --install --torch_atb
 
 # 设置环境变量
 source /usr/local/Ascend/ascend-toolkit/set_env.sh
+source /usr/local/Ascend/nnal/atb/set_env.sh
 ```
 - MindIE包安装
 ```commandline
