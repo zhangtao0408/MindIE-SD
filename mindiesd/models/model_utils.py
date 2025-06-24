@@ -31,7 +31,7 @@ WEIGHTS_NAME = "diffusion_pytorch_model.bin"
 
 class DiffusionModel(nn.Module):
     config_class = ConfigMixin
-    weigths_name = DIFFUSER_SAFETENSORS_WEIGHTS_NAME
+    weights_name = DIFFUSER_SAFETENSORS_WEIGHTS_NAME
 
     def __init__(self, config):
         super().__init__()
@@ -52,7 +52,7 @@ class DiffusionModel(nn.Module):
         file_utils.check_dir_safety(model_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
         if not issubclass(cls.config_class, ConfigMixin):
             raise ModelInitError("config_class is not a subclass of ConfigMixin.")
-        weights_path = os.path.join(model_path, cls.weigths_name)
+        weights_path = os.path.join(model_path, cls.weights_name)
 
         is_sharded = weights_path.endswith(".index.json")
         # 1. check weights_path and weight file
