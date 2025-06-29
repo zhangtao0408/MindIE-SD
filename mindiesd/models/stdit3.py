@@ -143,7 +143,7 @@ class STDiT3Config(ConfigMixin):
 
 class STDiT3(DiffusionModel):
     config_class = STDiT3Config
-    weigths_name = 'model.safetensors'
+    weights_name = 'model.safetensors'
 
     @check_init_params
     def __init__(self, config):

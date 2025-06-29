@@ -20,7 +20,8 @@ import argparse
 import os
 import torch
 from transformers import T5EncoderModel, AutoTokenizer
-from mindiesd import OpenSoraPipeline12, VideoAutoencoder, RFlowScheduler, STDiT3, OpenSoraPipeline
+from opensora import VideoAutoencoder, RFlowScheduler, STDiT3
+from mindiesd import OpenSoraPipeline12, OpenSoraPipeline
 from mindiesd.utils import ParametersInvalid
 
 
@@ -51,10 +52,10 @@ class TestOpenSoraPipelineFromPretrained(unittest.TestCase):
 
         self.assertIsInstance(pipeline, OpenSoraPipeline)
 
-        self.assertIsInstance(pipeline.vae, VideoAutoencoder)
-        self.assertIsInstance(pipeline.text_encoder, T5EncoderModel)
-        self.assertIsInstance(pipeline.transformer, STDiT3)
-        self.assertIsInstance(pipeline.scheduler, RFlowScheduler)
+        self.assertIsInstance(pipeline.opensora_pipeline.vae, VideoAutoencoder)
+        self.assertIsInstance(pipeline.opensora_pipeline.text_encoder, T5EncoderModel)
+        self.assertIsInstance(pipeline.opensora_pipeline.transformer, STDiT3)
+        self.assertIsInstance(pipeline.opensora_pipeline.scheduler, RFlowScheduler)
 
     def test_invalid_model_path(self):
         with self.assertRaises(ParametersInvalid):

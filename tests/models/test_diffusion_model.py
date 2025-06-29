@@ -163,7 +163,7 @@ class ModelConfig(ConfigMixin):
 
 class TestModelPth(DiffusionModel):
     config_class = ModelConfig
-    weigths_name = "./model.pth"
+    weights_name = "./model.pth"
 
     def __init__(self, config):
         super().__init__(config)
@@ -185,7 +185,7 @@ class TestModelPth(DiffusionModel):
 
 class TestModelSafetensors(DiffusionModel):
     config_class = ModelConfig
-    weigths_name = "./model.safetensors"
+    weights_name = "./model.safetensors"
 
     def __init__(self, config):
         super().__init__(config)
@@ -207,7 +207,7 @@ class TestModelSafetensors(DiffusionModel):
 
 class TestModelInvalidPth(DiffusionModel):
     config_class = ModelConfig
-    weigths_name = "./invalid_model.pth"
+    weights_name = "./invalid_model.pth"
 
     def __init__(self, config):
         super().__init__(config)
@@ -220,7 +220,7 @@ class TestModelInvalidPth(DiffusionModel):
 
 class TestModelInvalidSafetensors(DiffusionModel):
     config_class = ModelConfig
-    weigths_name = "./invalid_model.safetensors"
+    weights_name = "./invalid_model.safetensors"
 
     def __init__(self, config):
         super().__init__(config)
@@ -243,7 +243,7 @@ class ModelConfigInvalid(ConfigMixin):
 
 class TestModelConfigInvalid(DiffusionModel):
     config_class = ModelConfigInvalid
-    weigths_name = "./model.pth"
+    weights_name = "./model.pth"
 
     def __init__(self, config):
         super().__init__(config)
