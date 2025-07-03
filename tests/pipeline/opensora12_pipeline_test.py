@@ -20,7 +20,8 @@ import os
 import torch
 import torch_npu
 from transformers import T5EncoderModel, AutoTokenizer
-from mindiesd import OpenSoraPipeline12, compile_pipe, VideoAutoencoder, RFlowScheduler, STDiT3
+from opensora import VideoAutoencoder, RFlowScheduler, STDiT3
+from mindiesd import OpenSoraPipeline12, compile_pipe
 
 
 def parse_arguments():
@@ -129,7 +130,7 @@ class TestOpenSoraPipeline12(unittest.TestCase):
             fps=self.fps,
             dtype=self.dtype
         )
-        pipeline = compile_pipe(pipeline)
+        pipeline = compile_pipe(pipeline.opensora_pipeline)
         prompts = ["A cat playing with a ball"]
         result = pipeline(prompts=prompts, seed=42, output_type="thwc")
 
