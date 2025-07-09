@@ -1,18 +1,6 @@
 #!/usr/bin/env python
 # coding=utf-8
 # Copyright 2025 Huawei Technologies Co., Ltd
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 import os
 from typing import Optional
@@ -93,7 +81,12 @@ class TimestepManager:
 
     @classmethod
     def set_timestep_idx(cls, cur_timestep: int) -> None:
-        """Set the current timestep index."""
+        r"""
+        The method is used to set the current timestep.
+
+        Args:
+            cur_timestep: Current iteration timestep.
+        """
         if cur_timestep is not None and not isinstance(cur_timestep, int):
             raise ParametersInvalid(f"t_idx must be the type of int, but currently got {type(cur_timestep)}.")
         current = cls._timestep_var.get()
@@ -107,7 +100,11 @@ class TimestepManager:
 
     @classmethod
     def get_timestep_idx(cls) -> Optional[int]:
-        """Get the current timestep index."""
+        r"""
+        Get the current timestep index.
+        Returns:
+            The current timestep index.
+        """
         t_idx = cls._timestep_var.get()
         if t_idx is None:
             logger.debug("Warning: Timestep index not set. Call set_timestep_idx() before each timestep.")
@@ -115,7 +112,11 @@ class TimestepManager:
     
     @classmethod
     def set_timestep_idx_max(cls, t_idx: int) -> None:
-        """Set the max timestep index."""
+        r"""
+        Set the max timestep index.
+        Args:
+            t_idx: The max current timestep index.
+        """
         current = cls._timestep_var_max.get()
         if current is not None and current == t_idx:
             logger.debug("Warning: Setting same Max timestep value consecutively: %r", t_idx)
@@ -124,7 +125,11 @@ class TimestepManager:
 
     @classmethod
     def get_timestep_idx_max(cls) -> Optional[int]:
-        """Get the max timestep index."""
+        r"""
+        Get the max timestep index.
+        Returns:
+            The max current timestep index.
+        """
         t_idx = cls._timestep_var_max.get()
         if t_idx is None:
             logger.debug("Warning: Max Timestep index not set. "

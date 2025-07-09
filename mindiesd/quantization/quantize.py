@@ -1,18 +1,6 @@
 #!/usr/bin/env python
 # coding=utf-8
 # Copyright 2025 Huawei Technologies Co., Ltd
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 import json
 import os
@@ -75,7 +63,6 @@ def w8a16_quantize(name, layer, cfg, quant_weights, **kwargs):
     else:
         init_params[bias] = False
 
-    init_params['dtype'] = kwargs.get('dtype', torch.bfloat16)
     init_params['weights'] = quant_weights
     init_params['prefix'] = name
     if cfg.quant_algo == QuantAlgorithm.W4A16:
@@ -200,8 +187,12 @@ def get_cfg_and_weights(quant_des_path):
     logger.info(f"Quant Description Path:{quant_des_path}")
 
     exclude_layers = [k for k, v in quant_des_dict.items() if v == "FLOAT"]
-    quantized_layers = \
-        {k: {quant_algo_str: QuantAlgorithm(v.upper())} for k, v in quant_des_dict.items() if v != "FLOAT"}
+    valid_values = {item.value for item in QuantAlgorithm}  # 预计算有效值集合
+    quantized_layers = {
+        k: {quant_algo_str: QuantAlgorithm(v.upper())}
+        for k, v in quant_des_dict.items()
+        if isinstance(v, str) and v.upper() in valid_values
+    }
     quant_algo = quant_des_dict.get("model_quant_type", None)
     if quant_algo is None:
         raise ParametersInvalid(f"quant_algo must be the type of QuantAlgorithm.")
@@ -245,12 +236,12 @@ def validate_quantize_params(func):
 
         timestep_config = kwargs.get('timestep_config')
         if timestep_config is not None and not isinstance(timestep_config, TimestepPolicyConfig):
-            raise ParametersInvalid(f"timestep_config must be the type of TimestepPolicyConfig,"
+            raise ParametersInvalid(f"Timestep_config must be the type of TimestepPolicyConfig,"
                 "but currently got {type(timestep_config)}.")
 
         dtype = kwargs.get('dtype', torch.bfloat16)
         if not isinstance(dtype, torch.dtype) or dtype not in (torch.float16, torch.bfloat16):
-            raise ParametersInvalid(f"dtype must be torch.float16 or torch.bfloat16, but currently got {type(dtype)}.")
+            raise ParametersInvalid(f"Dtype must be torch.float16 or torch.bfloat16, but currently got {type(dtype)}.")
 
         module_map = kwargs.get('map', None)
         if module_map is not None:
@@ -267,14 +258,26 @@ def validate_quantize_params(func):
 # kwargs = cfg自定义配置， map自定义匹配规则
 @validate_quantize_params
 def quantize(model, quant_des_path, **kwargs):
+    r"""
+    The method is used to quant model.
+
+    Args:
+        model: Floating point models that need to be quantized.
+        quant_des_path: The absolute path of the quantized weight descripter exported by modelslim.
+        **kwargs:
+            timestep_config: When using timetstep quantization, TimestepPolicyConfig needs to be passed in.
+            dtype: Dtype specifies the type of the inverse quantization.
+    Returns:
+        Quantntifild Model.
+    """
     cfg, quant_weights = get_cfg_and_weights(quant_des_path)
 
     if not isinstance(cfg, QuantConfig):
-        logger.debug("cfg is not QuantConfig, Without enabling quantization")
+        logger.debug("cfg is not QuantConfig, Without enabling quantization.")
         return model
 
     if not cfg.layer_quantization_mode:
-        logger.debug("Quantization content is none, Without enabling quantization")
+        logger.debug("Quantization content is none, Without enabling quantization.")
         return model
 
     modified_layers = []
@@ -300,16 +303,16 @@ def quantize(model, quant_des_path, **kwargs):
         if layer_quant_mode.contains_activation_and_weight_quant():
             quant_layer, is_modified = smooth_quantize(name, layer, layer_quant_cfg, quant_weights, **kwargs)
             if is_modified:
-                logger.debug(f"W8A8 Quant layer name:%s, Quant class name:%s", name, quant_layer.__class__.__name__)
+                logger.debug(f"W8A8 Quant layer name:%s, Quant class name:%s.", name, quant_layer.__class__.__name__)
                 modified_layers.append((name, quant_layer))
         elif layer_quant_mode.check_weight_only_mode():
             quant_layer, is_modified = weight_quantize(name, layer, layer_quant_cfg, quant_weights, **kwargs)
             if is_modified:
-                logger.debug(f"Weight Quant layer name:%s, Quant class name:%s", name, quant_layer.__class__.__name__)
+                logger.debug(f"Weight Quant layer name:%s, Quant class name:%s.", name, quant_layer.__class__.__name__)
                 modified_layers.append((name, quant_layer))
         elif layer_quant_mode.contains_fa_quantization():
             add_fa3(layer, layer_quant_cfg, name, quant_weights, **kwargs)
-            logger.debug(f"FA Quant layer name:%s, Quant class name:%s", name, layer.__class__.__name__)
+            logger.debug(f"FA Quant layer name:%s, Quant class name:%s.", name, layer.__class__.__name__)
 
     # 执行改图
     modify_graph(model, modified_layers)

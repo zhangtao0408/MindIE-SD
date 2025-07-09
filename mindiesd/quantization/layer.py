@@ -1,30 +1,29 @@
 #!/usr/bin/env python
 # coding=utf-8
 # Copyright 2025 Huawei Technologies Co., Ltd
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 from abc import ABC, abstractmethod
 import math
 import torch
 import torch.nn as nn
-import torch_atb
 import torch_npu
 
 from .config import TimestepPolicyConfig
 from .utils import get_quant_weight, TimestepManager
 from ..utils.logs.logging import logger
+from ..utils.exception import ModelInitError, ParametersInvalid
 
+
+def import_atb():
+    try:
+        import torch_atb
+    except ImportError as e:
+        raise ModelInitError("Failed to find the torch_atb. Please use\
+            ./Ascend-cann-nnal_{version}_linux-{arch}.run --install --torch_atb to install torch_atb\
+            and source /usr/local/Ascend/nnal/atb/set_env.sh") from e
+            
+    return torch_atb
+    
 
 class WeightQuantLinear(nn.Module):
     def __init__(self, in_features, out_features, bias=True, weights=None, prefix=None, **kwargs):
@@ -54,12 +53,14 @@ class WeightQuantLinear(nn.Module):
             if self.dtype == torch.bfloat16:
                 bias = bias.to(torch.float32)
             self.register_buffer("bias", bias, persistent=False)
+        else:
+            self.bias = None
 
     def quant_matmul(self, x):
         if x.dtype != self.dtype:
             x = x.to(self.dtype)
 
-        output = torch_npu.npu_weight_quant_batchmatmul(x, self.weight, self.weight_scale.to(self.dtype),
+        output = torch_npu.npu_weight_quant_batchmatmul(x, self.weight, self.weight_scale,
             bias=self.bias)
         return output
 
@@ -117,7 +118,9 @@ class W8A8QuantBaseLinear(ABC, nn.Module):
         return output.view(*new_size)
 
     def _init_static_quant_param(self, prefix=None, weights=None, **kwargs):
-        input_scale = get_quant_weight(weights, f'{prefix}.input_scale')
+        torch_atb = import_atb()
+
+        input_scale = get_quant_weight(weights, f'{prefix}.input_scale').to(self.dtype)
         self.register_buffer("input_scale", input_scale, persistent=False)
 
         input_offset = get_quant_weight(weights, f'{prefix}.input_offset').to(torch.int8)
@@ -143,7 +146,7 @@ class W8A8QuantBaseLinear(ABC, nn.Module):
         self.linear = torch_atb.Operation(linear_param)
         
     def _init_dynamic_quant_param(self, prefix=None, weights=None, **kwargs):
-        weight_scale = get_quant_weight(weights, f'{prefix}.weight_scale').squeeze()
+        weight_scale = get_quant_weight(weights, f'{prefix}.weight_scale').squeeze().to(self.dtype)
         if self.dtype == torch.float16:
             weight_scale = weight_scale.to(torch.float32)
         self.register_buffer("weight_scale", weight_scale, persistent=False)
@@ -241,7 +244,40 @@ class W8A8TimeStepQuantLinear(W8A8QuantBaseLinear):
 
 class QuantFA(nn.Module):
     def __init__(self, ori_head_num, ori_inner_dim, prefix, quant_weights=None, dtype=torch.bfloat16):
+        r"""Initializes the QuantFA with the given parameters.
+
+        Args:
+            ori_head_num (int): The original number of attention heads.
+            ori_inner_dim (int): The original inner dimension size.
+            prefix (str): A prefix string used for naming components.
+            quant_weights (Optional[Tensor]): Quantized weights to initialize the module with.
+            dtype (torch.dtype): The desired data type for the output.The supported dytpe: float16/bfloat16.
+                Defaults to torch.bfloat16.
+        """
         super().__init__()
+        torch_atb = import_atb()
+
+        if not isinstance(ori_head_num, int) or ori_head_num <= 0:
+            raise ParametersInvalid(f"ori_head_num must be a positive integer,\
+                got {type(ori_head_num)} with value {ori_head_num}")
+    
+        # Check ori_inner_dim is integer
+        if not isinstance(ori_inner_dim, int) or ori_inner_dim <= 0:
+            raise ParametersInvalid(f"ori_inner_dim must be a positive integer,\
+                got {type(ori_inner_dim)} with value {ori_inner_dim}")
+        
+        # Check prefix is string
+        if not isinstance(prefix, str):
+            raise ParametersInvalid(f"prefix must be a string, got {type(prefix)}")
+        
+        # Check quant_weights is either None or torch.Tensor
+        if quant_weights is None:
+            raise ParametersInvalid(f"quant_weights must can't be None")
+        
+        # Check dtype is supported
+        supported_dtypes = [torch.float16, torch.bfloat16]
+        if dtype not in supported_dtypes:
+            raise ParametersInvalid(f"dtype must be float16 or bfloat16, got {dtype}")
 
         q_scale = get_quant_weight(quant_weights, f'{prefix}.fa_q.scale')
         self.register_buffer("q_scale", q_scale, persistent=False)
@@ -313,6 +349,59 @@ class QuantFA(nn.Module):
         self.attn_param_cache = {}
 
     def forward(self, query, key, value, seq_len_list):
+        """
+        Apply the QuantFA with the given parameters.
+
+        Args:
+            query (torch.Tensor):
+                The input query of attention calculation formula.
+                The supported layout: [T,N,D].The supported dytpe: float16/bfloat16.
+            key (torch.Tensor):
+                The input key of attention calculation formula.
+                The supported layout: [T,N,D].The supported dytpe: float16/bfloat16.
+            value (torch.Tensor):
+                The input value of attention calculation formula.
+                The supported layout: [T,N,D].The supported dytpe: float16/bfloat16.
+            seq_len_list (list):
+                The sum of tokens on each batch, shape is [batch]
+
+        Returns:
+            (torch.Tensor): QuantFa results derived from dequant.
+        """
+        if not isinstance(query, torch.Tensor):
+            raise ParametersInvalid(f"query must be torch.Tensor, got {type(query)}")
+        if not isinstance(key, torch.Tensor):
+            raise ParametersInvalid(f"key must be torch.Tensor, got {type(key)}")
+        if not isinstance(value, torch.Tensor):
+            raise ParametersInvalid(f"value must be torch.Tensor, got {type(value)}")
+        
+        # Check dtypes
+        supported_dtypes = [torch.float16, torch.bfloat16]
+        if query.dtype not in supported_dtypes:
+            raise ParametersInvalid(f"query dtype must be float16 or bfloat16, got {query.dtype}")
+        if key.dtype not in supported_dtypes:
+            raise ParametersInvalid(f"key dtype must be float16 or bfloat16, got {key.dtype}")
+        if value.dtype not in supported_dtypes:
+            raise ParametersInvalid(f"value dtype must be float16 or bfloat16, got {value.dtype}")
+        
+        # Check shapes
+        if query.dim() != 3 or key.dim() != 3 or value.dim() != 3:
+            raise ParametersInvalid(f"query, key and value must be 3D tensors with shape [T,N,D], "
+                        f"got shapes {query.shape}, {key.shape}, {value.shape}")
+        
+        # Check all tensors have same shape
+        if query.shape != key.shape or key.shape != value.shape:
+            raise ParametersInvalid(f"query, key and value must have same shape, "
+                        f"got {query.shape}, {key.shape}, {value.shape}")
+        
+        # Check seq_len_list is list
+        if not isinstance(seq_len_list, list):
+            raise ParametersInvalid(f"seq_len_list must be list, got {type(seq_len_list)}")
+        
+        # Check all elements in seq_len_list are integers
+        if not all(isinstance(x, int) for x in seq_len_list):
+            raise ParametersInvalid("All elements in seq_len_list must be integers")
+
         cache_key = hash(tuple(seq_len_list))
         if cache_key in self.attn_param_cache:
             seq_len = self.attn_param_cache[cache_key]

@@ -1,18 +1,6 @@
 #!/usr/bin/env python
 # coding=utf-8
 # Copyright 2025 Huawei Technologies Co., Ltd
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 import dataclasses
 from functools import cached_property, wraps
@@ -165,11 +153,20 @@ class LayerQuantConfig(QuantConfig):
 
 class TimestepPolicyConfig:
     def __init__(self):
+        r"""
+        The method is used to init TimestepPolicyConfig.
+        """
         self._strategies = {}  # 策略注册表
         self._default_strategy = "dynamic"
 
     def register(self, step_range, strategy):
-        """注册策略到时间步范围"""
+        r"""
+        The method is used to register strategy.
+
+        Args:
+            step_range: Timestep range, the type can be int, range, or list.
+            strategy: Supports two types of strings, static and dynamic, to represent two strategy.
+        """
         if not isinstance(strategy, str):
             raise TypeError(f"strategy_cls必须是字符串类型，实际类型：{type(strategy)}")
         if strategy not in VALID_STRATEGIES:
@@ -185,5 +182,12 @@ class TimestepPolicyConfig:
             self._strategies[step] = strategy
 
     def get_strategy(self, step):
-        """根据时间步获取策略"""
+        r"""
+        The method is used to get strategy.
+
+        Args:
+            step: Specifild timestep.
+        Returns:
+            The strategy corresponding to the specifiled timestep.
+        """
         return self._strategies.get(step, self._default_strategy)

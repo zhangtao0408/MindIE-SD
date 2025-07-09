@@ -1,26 +1,13 @@
 #!/usr/bin/env python
 # coding=utf-8
 # Copyright 2025 Huawei Technologies Co., Ltd
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
+import importlib
 import unittest
 from unittest import mock
 import json
 import torch
 import torch.nn as nn
-
-
 from mindiesd.quantization.config import QuantConfig, LayerQuantConfig
 from mindiesd.quantization.layer import W8A8QuantBaseLinear, WeightQuantLinear, QuantFA
 from mindiesd.quantization.mode import QuantAlgorithm
@@ -28,6 +15,8 @@ from mindiesd.quantization.quantize import smooth_quantize_w8a8, smooth_quantize
 from mindiesd.quantization.quantize import weight_quantize, w8a16_quantize, add_fa3
 from mindiesd.quantization.quantize import get_cfg_and_weights
 from mindiesd.utils import ParametersInvalid, ConfigError
+
+quantize_module = importlib.import_module("mindiesd.quantization.quantize")
 
 
 class CustomLinear(nn.Linear):
@@ -135,7 +124,7 @@ class TestQuantize(unittest.TestCase):
             "0.bias": torch.ones(out_features, dtype=torch.float32)
         }
 
-    @mock.patch("mindiesd.quantization.quantize.get_cfg_and_weights")  # 装饰器指定被mock的函数
+    @mock.patch.object(quantize_module, "get_cfg_and_weights")  # 装饰器指定被mock的函数
     def test_quantize_with_non_quant_config(self, mock_func):
         model = nn.Sequential(nn.Linear(10, 10))
         cfg = LayerQuantConfig()
@@ -143,7 +132,7 @@ class TestQuantize(unittest.TestCase):
         quantized_model = quantize.__wrapped__(model, "path", custom_cfg=cfg)
         self.assertEqual(quantized_model, model)
 
-    @mock.patch("mindiesd.quantization.quantize.get_cfg_and_weights")  # 装饰器指定被mock的函数
+    @mock.patch.object(quantize_module, "get_cfg_and_weights")  # 装饰器指定被mock的函数
     def test_quantize_with_empty_model(self, mock_func):
         model = nn.Sequential()
         cfg = LayerQuantConfig()
@@ -151,7 +140,7 @@ class TestQuantize(unittest.TestCase):
         quantized_model = quantize.__wrapped__(model, "path", custom_cfg=cfg)
         self.assertEqual(quantized_model, model)
 
-    @mock.patch("mindiesd.quantization.quantize.get_cfg_and_weights")  # 装饰器指定被mock的函数
+    @mock.patch.object(quantize_module, "get_cfg_and_weights")  # 装饰器指定被mock的函数
     def test_quantize_with_excluded_layer(self, mock_func):
         model = nn.Sequential(nn.Linear(10, 10))
         cfg = LayerQuantConfig(quantized_layers={"1": QuantConfig(quant_algo=QuantAlgorithm.W8A8,
@@ -160,7 +149,7 @@ class TestQuantize(unittest.TestCase):
         quantized_model = quantize.__wrapped__(model, "path", custom_cfg=cfg)
         self.assertEqual(quantized_model, model)
 
-    @mock.patch("mindiesd.quantization.quantize.get_cfg_and_weights")  # 装饰器指定被mock的函数
+    @mock.patch.object(quantize_module, "get_cfg_and_weights")  # 装饰器指定被mock的函数
     def test_quantize_with_w8a8_layer(self, mock_func):
         model = nn.Sequential(nn.Linear(10, 10))
         cfg = LayerQuantConfig(quantized_layers={"0": QuantConfig(quant_algo=QuantAlgorithm.W8A8)})
@@ -168,7 +157,7 @@ class TestQuantize(unittest.TestCase):
         quantized_model = quantize.__wrapped__(model, "path", custom_cfg=cfg)
         self.assertIsInstance(quantized_model[0], W8A8QuantBaseLinear)
 
-    @mock.patch("mindiesd.quantization.quantize.get_cfg_and_weights")  # 装饰器指定被mock的函数
+    @mock.patch.object(quantize_module, "get_cfg_and_weights")  # 装饰器指定被mock的函数
     def test_quantize_with_w8a8_layer(self, mock_func):
         model = nn.Sequential(nn.Linear(10, 10))
         cfg = LayerQuantConfig(quantized_layers={"0": QuantConfig(quant_algo=QuantAlgorithm.W8A8_DYNAMIC)})
@@ -176,7 +165,7 @@ class TestQuantize(unittest.TestCase):
         quantized_model = quantize.__wrapped__(model, "path", custom_cfg=cfg)
         self.assertIsInstance(quantized_model[0], W8A8QuantBaseLinear)
 
-    @mock.patch("mindiesd.quantization.quantize.get_cfg_and_weights")  # 装饰器指定被mock的函数
+    @mock.patch.object(quantize_module, "get_cfg_and_weights")  # 装饰器指定被mock的函数
     def test_quantize_with_w8a8_layer(self, mock_func):
         model = nn.Sequential(nn.Linear(10, 10))
         cfg = LayerQuantConfig(quantized_layers={"0": QuantConfig(quant_algo=QuantAlgorithm.W8A8_TIMESTEP)})
@@ -184,7 +173,7 @@ class TestQuantize(unittest.TestCase):
         quantized_model = quantize.__wrapped__(model, "path", custom_cfg=cfg, t_idx=5)
         self.assertIsInstance(quantized_model[0], W8A8QuantBaseLinear)
 
-    @mock.patch("mindiesd.quantization.quantize.get_cfg_and_weights")  # 装饰器指定被mock的函数
+    @mock.patch.object(quantize_module, "get_cfg_and_weights")  # 装饰器指定被mock的函数
     def test_quantize_with_custom_w8a8_layer(self, mock_func):
         model = nn.Sequential(nn.Linear(10, 10))
         cfg = LayerQuantConfig(quantized_layers={"0": QuantConfig(quant_algo=QuantAlgorithm.W8A8)})
@@ -192,7 +181,7 @@ class TestQuantize(unittest.TestCase):
         quantized_model = quantize.__wrapped__(model, "path", custom_cfg=cfg, map={CustomLinear: W8A8QuantBaseLinear})
         self.assertIsInstance(quantized_model[0], W8A8QuantBaseLinear)
 
-    @mock.patch("mindiesd.quantization.quantize.get_cfg_and_weights")  # 装饰器指定被mock的函数
+    @mock.patch.object(quantize_module, "get_cfg_and_weights")  # 装饰器指定被mock的函数
     def test_quantize_with_w8a8_fuse_layer(self, mock_func):
         model = nn.Sequential(nn.Linear(10, 10))
         model[0].fuse_algo = QuantAlgorithm.W8A8
@@ -202,7 +191,7 @@ class TestQuantize(unittest.TestCase):
         self.assertIsInstance(quantized_model[0], W8A8QuantBaseLinear)
 
 
-    @mock.patch("mindiesd.quantization.quantize.get_cfg_and_weights")  # 装饰器指定被mock的函数
+    @mock.patch.object(quantize_module, "get_cfg_and_weights")  # 装饰器指定被mock的函数
     def test_quantize_with_w8a16_layer(self, mock_func):
         model = nn.Sequential(nn.Linear(10, 10))
         cfg = LayerQuantConfig(quantized_layers={"0": QuantConfig(quant_algo=QuantAlgorithm.W8A16)})

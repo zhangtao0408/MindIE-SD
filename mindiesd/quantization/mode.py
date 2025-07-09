@@ -1,46 +1,37 @@
 #!/usr/bin/env python
 # coding=utf-8
 # Copyright 2025 Huawei Technologies Co., Ltd
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
 
 from dataclasses import dataclass, field
 from enum import IntFlag, auto
 from typing import Optional
-
-from strenum import StrEnum
+import sys
 from ..utils import ParametersInvalid
+if sys.version_info >= (3, 11):
+    from enum import StrEnum
+else:
+    from strenum import StrEnum
 
 
 class QuantAlgorithm(StrEnum):
-    W8A8 = auto()
-    W8A8_TIMESTEP = auto()
-    W8A8_DYNAMIC = auto()
-    W8A16 = auto()
-    W4A16 = auto()
-    W4A16_AWQ = auto()
-    W4A8_AWQ = auto()
-    W8A16_GPTQ = auto()
-    W4A16_GPTQ = auto()
-    W8A8_PER_CHANNEL = auto()
-    W8A8_PER_TENSOR = auto()
-    W8A8_PER_CHANNEL_PER_TOKEN = auto()
-    W8A8_PER_CHANNEL_PER_TENSOR = auto()
-    W8A8_PER_TENSOR_PER_TOKEN = auto()
-    INT8 = auto()
-    MIXED_PERCISION = auto()
-    FAQUANT = auto()
-    NO_QUANT = auto()
+    W8A8 = "W8A8"
+    W8A8_TIMESTEP = "W8A8_TIMESTEP"
+    W8A8_DYNAMIC = "W8A8_DYNAMIC"
+    W8A16 = "W8A16"
+    W4A16 = "W4A16"
+    W4A16_AWQ = "W4A16_AWQ"
+    W4A8_AWQ = "W4A8_AWQ"
+    W8A16_GPTQ = "W8A16_GPTQ"
+    W4A16_GPTQ = "W4A16_GPTQ"
+    W8A8_PER_CHANNEL = "W8A8_PER_CHANNEL"
+    W8A8_PER_TENSOR = "W8A8_PER_TENSOR"
+    W8A8_PER_CHANNEL_PER_TOKEN = "W8A8_PER_CHANNEL_PER_TOKEN"
+    W8A8_PER_CHANNEL_PER_TENSOR = "W8A8_PER_CHANNEL_PER_TENSOR"
+    W8A8_PER_TENSOR_PER_TOKEN = "W8A8_PER_TENSOR_PER_TOKEN"
+    INT8 = "INT8"
+    MIXED_PERCISION = "MIXED_PERCISION"
+    FAQUANT = "FAQUANT"
+    NO_QUANT = "NO_QUANT"
 
 
 W8A8_LIST = [
