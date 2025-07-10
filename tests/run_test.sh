@@ -35,7 +35,7 @@ fi
 
 current_directory=$(dirname "$(readlink -f "$0")")
 
-${python_command} -m coverage run --source=../mindiesd ${current_directory}/run.py 2>&1 | tee ${current_directory}/run.log
+${python_command} -m coverage run --branch --source=../mindiesd ${current_directory}/run.py 2>&1 | tee ${current_directory}/run.log
 
 ${python_command} -m coverage report
 ${python_command} -m coverage xml -o ${current_directory}/coverage.xml
