@@ -35,6 +35,7 @@ __all__ = [
     'quantize',
     'TimestepManager',
     'TimestepPolicyConfig',
+    'QuantFA'
 ]
 
 from .config_utils import ConfigMixin
@@ -50,4 +51,4 @@ from .pipeline.compile_pipe import compile_pipe
 
 from .runtime import CacheConfig, CacheAgent
 from .layers import attention_forward, rotary_position_embedding, get_activation_layer, Linear, RMSNorm
-from .quantization import quantize, TimestepManager, TimestepPolicyConfig
+from .quantization import quantize, TimestepManager, TimestepPolicyConfig, QuantFA

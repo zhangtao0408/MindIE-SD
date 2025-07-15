@@ -7,7 +7,7 @@ from functools import cached_property, wraps
 from typing import Dict, Optional, Tuple
 
 from .mode import QuantAlgorithm, QuantMode
-from ..utils import ModelInitError
+from ..utils import ModelInitError, ParametersInvalid
 
 VALID_STRATEGIES = ["dynamic", "static"]
 
@@ -190,4 +190,6 @@ class TimestepPolicyConfig:
         Returns:
             The strategy corresponding to the specifiled timestep.
         """
+        if step is not None and not isinstance(step, int):
+            raise ParametersInvalid(f"step must be the type of int, but currently got {type(step)}.")
         return self._strategies.get(step, self._default_strategy)

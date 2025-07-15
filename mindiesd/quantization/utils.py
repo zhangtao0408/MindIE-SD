@@ -88,7 +88,7 @@ class TimestepManager:
             cur_timestep: Current iteration timestep.
         """
         if cur_timestep is not None and not isinstance(cur_timestep, int):
-            raise ParametersInvalid(f"t_idx must be the type of int, but currently got {type(cur_timestep)}.")
+            raise ParametersInvalid(f"cur_timestep must be the type of int, but currently got {type(cur_timestep)}.")
         current = cls._timestep_var.get()
         max_step = cls._timestep_var_max.get()
         if current is not None and current == cur_timestep:
@@ -117,6 +117,8 @@ class TimestepManager:
         Args:
             t_idx: The max current timestep index.
         """
+        if t_idx is not None and not isinstance(t_idx, int):
+            raise ParametersInvalid(f"t_idx must be the type of int, but currently got {type(t_idx)}.")
         current = cls._timestep_var_max.get()
         if current is not None and current == t_idx:
             logger.debug("Warning: Setting same Max timestep value consecutively: %r", t_idx)
