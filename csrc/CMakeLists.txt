@@ -43,7 +43,15 @@ add_library(PTAExtensionOPS SHARED
     ./plugin/batchmatmulv3duo.cpp)
 
 target_compile_features(PTAExtensionOPS PRIVATE cxx_std_17)
-target_compile_options(PTAExtensionOPS PRIVATE -D_GLIBCXX_USE_CXX11_ABI=0)
+if(DEFINED ENV{USER_ABI_VERSION})
+    string(STRIP "$ENV{USER_ABI_VERSION}" ABI)
+    if(NOT (ABI STREQUAL "0" OR ABI STREQUAL "1"))
+        message(FATAL_ERROR "The value of USER_ABI_VERSION must be 0 or 1, but current value is '${ABI}'")
+    endif()
+else()
+    set(ABI 0)
+endif()
+target_compile_options(PTAExtensionOPS PRIVATE -D_GLIBCXX_USE_CXX11_ABI=${ABI})
 
 include_directories(${PYTORCH_NPU_INSTALL_PATH}/include/third_party/acl/inc)
 include_directories(${PYTORCH_NPU_INSTALL_PATH}/include/third_party/hccl/inc)
