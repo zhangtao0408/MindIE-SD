@@ -18,7 +18,7 @@ import unittest
 import sys
 
 sys.path.append('../')
-from mindiesd.layers.norm import PatchGroupNorm3d
+from tests.utils.utils.norm import PatchGroupNorm3d
 
 
 class TestAttentionLayer(unittest.TestCase):

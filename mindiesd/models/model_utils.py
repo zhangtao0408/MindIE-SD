@@ -112,4 +112,3 @@ class DiffusionModel(nn.Module):
             if len(need_key) > 0:
                 raise ModelInitError(f"The weight misses key: {need_key}.")
         return model
-

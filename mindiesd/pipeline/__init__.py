@@ -14,6 +14,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-
+from .pipeline_utils import OpenSoraPipeline
 from .open_sora_pipeline import OpenSoraPipeline12
 from .compile_pipe import compile_pipe

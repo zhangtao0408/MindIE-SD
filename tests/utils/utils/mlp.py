@@ -19,7 +19,7 @@ from itertools import repeat
 from functools import partial
 
 import torch.nn as nn
-from .activation import get_activation_layer
+from mindiesd.layers.activation import get_activation_layer
 
 
 class Mlp(nn.Module):

@@ -21,7 +21,6 @@ import os
 from pathlib import Path
 
 import torch
-import torch_npu
 from ...utils.get_platform import get_npu_device, NPUDevice
 from ...utils.exception import ParametersInvalid
 from ...utils import logger

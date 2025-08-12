@@ -14,8 +14,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-
-import logging
 import torch.nn as nn
 from ..utils import is_npu_available
 
@@ -32,5 +30,3 @@ def compile_pipe(pipe, cfg=None):
         return pipe
     else:
         raise RuntimeError("NPU is not available.")
-
-

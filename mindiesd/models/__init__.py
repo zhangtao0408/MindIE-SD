@@ -14,7 +14,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-
+from .model_utils import DiffusionModel
 from .stdit3 import STDiT3, STDiT3Config
 from .vae import VideoAutoencoder, VideoAutoencoderConfig
-from .parallel_mgr import set_parallel_manager

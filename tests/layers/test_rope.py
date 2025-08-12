@@ -20,9 +20,9 @@ import torch
 
 sys.path.append('../')
 
-from mindiesd.layers.embedding import RotaryPositionEmbedding
 from mindiesd.layers.rope import rotary_position_embedding
 from mindiesd.utils import ParametersInvalid
+from tests.utils.utils.embedding import RotaryPositionEmbedding
 
 
 class TestRope(unittest.TestCase):

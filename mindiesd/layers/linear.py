@@ -16,7 +16,6 @@
 
 import torch
 import torch.nn as nn
-import torch_npu
 from torch import Tensor
 from .matmul import matmul_forward, batchmatmul_forward
 

@@ -20,9 +20,7 @@
 from abc import ABC, abstractmethod
 import torch
 
-from ...utils.get_platform import NPUDevice
 from .common import AttentionParam
-from ...utils.logs.logging import logger
 from ...utils.exception import ParametersInvalid
 
 

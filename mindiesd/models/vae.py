@@ -19,8 +19,8 @@
 
 import os
 from functools import wraps
-
 import torch
+
 from mindiesd.config_utils import ConfigMixin
 from mindiesd.models.model_utils import DiffusionModel
 from mindiesd.utils import file_utils, ParametersInvalid, ConfigError, ModelInitError

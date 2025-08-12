@@ -16,13 +16,11 @@
 
 # This source code is licensed under the license found in the
 # LICENSE file in the root directory of this source tree.
+
 from dataclasses import dataclass
-from enum import Enum
 from functools import wraps
 
 import torch
-
-from ...utils.logs.logging import logger
 
 
 attn_cache = {}

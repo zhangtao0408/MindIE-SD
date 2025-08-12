@@ -22,8 +22,6 @@ from mindiesd.schedulers.scheduler_utils import DiffusionScheduler
 from mindiesd.utils import ModelInitError, ParametersInvalid
 
 
-UNIFORM_CONSTANT = "uniform"
-LOGIT_NORMAL_CONSTANT = "logit-normal"
 MAX_NUM_TIMESTEPS = 1000
 MAX_NUM_SAMPLING_STEPS = 500
 

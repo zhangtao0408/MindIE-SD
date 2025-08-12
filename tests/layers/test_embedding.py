@@ -32,9 +32,9 @@ from device import DEVICE_ID
 torch_npu.npu.set_device(DEVICE_ID)
 
 sys.path.append('../')
-from mindiesd.layers.embedding import RotaryEmbedding, TimestepEmbedder, SizeEmbedder, \
-    CombinedTimestepTextProjEmbeddings, PositionEmbedding2D, PatchEmbed, RotaryPositionEmbedding
 from mindiesd.utils import ModelInitError, ParametersInvalid
+from tests.utils.utils.embedding import RotaryEmbedding, TimestepEmbedder, SizeEmbedder, \
+    CombinedTimestepTextProjEmbeddings, PositionEmbedding2D, PatchEmbed, RotaryPositionEmbedding
 
 
 ACTIVATION_FUNCTIONS = {

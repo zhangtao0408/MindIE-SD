@@ -18,7 +18,6 @@ from typing import List, Tuple
 
 from .cache import CacheConfig, CacheBase
 from ...utils.logs.logging import logger
-
 from ...utils.exception import ParametersInvalid, ModelExecError
 
 

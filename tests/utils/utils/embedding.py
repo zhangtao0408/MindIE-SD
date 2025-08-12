@@ -29,9 +29,8 @@ from einops import rearrange
 import numpy as np
 
 from .mlp import Mlp
-from .rope import rotary_position_embedding
-from ..utils.utils import exists, default
-from ..utils import ParametersInvalid, ModelExecError, ModelInitError
+from mindiesd.layers.rope import rotary_position_embedding
+from mindiesd.utils import ParametersInvalid, ModelExecError, ModelInitError
 
 LANG_FREQS = 'lang'
 PIXEL_FREQS = 'pixel'
@@ -637,6 +636,14 @@ class PatchEmbed(SinCosPositionEmbed2D):
             ).unsqueeze(0)
 
         return (latent + pos_embed).to(dtype_latent)
+
+
+def exists(val):
+    return val is not None
+
+
+def default(val, d):
+    return val if exists(val) else d
 
 
 class RotaryEmbedding(nn.Module):

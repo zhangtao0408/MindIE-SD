@@ -13,16 +13,16 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
+
 import os
 import argparse
 import time
 import logging
 import torch
-import torch.distributed as dist
 from torchvision.io import write_video
 
-from mindiesd.models.parallel_mgr import init_parallel_env
 from mindiesd import OpenSoraPipeline12, compile_pipe
+from tests.utils.utils.parallel_mgr import init_parallel_env
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
