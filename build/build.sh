@@ -22,6 +22,17 @@ if [ ! -d "$OUTPUT_DIR" ];then
     mkdir -p $OUTPUT_DIR
 fi
 
+AFT_PATH=""
+while getopts ":a" opt; do
+    case $opt in
+        a) AFT_PATH=${PROJ_ROOT_DIR}/../ascend-faster-transformer ;;
+        \?) echo "Invalid option: -$OPTARG."
+            exit 1 ;;
+        :) echo "Option -$OPTARG requires an argument."
+            exit 1 ;;
+    esac
+done
+
 rm -rf ${PROJ_ROOT_DIR}/dist/*
 cd ${PROJ_ROOT_DIR}
 MindIESDVersion="1.0.RC1"
@@ -56,12 +67,25 @@ else
     exit 1
 fi
 
-cd $OUTPUT_DIR
 rm -rf $OUTPUT_DIR/*
 mkdir -p $OUTPUT_DIR/Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}
-cp ${PROJ_ROOT_DIR}/dist/mindie*.whl ./Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}
-cp ${PROJ_ROOT_DIR}/requirements.txt ./Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}
+cp ${PROJ_ROOT_DIR}/dist/mindie*.whl ${OUTPUT_DIR}/Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}
+cp ${PROJ_ROOT_DIR}/requirements.txt ${OUTPUT_DIR}/Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}
 
+if [ -n "$AFT_PATH" ] && [ -d "$AFT_PATH" ]; then
+    RELEASE_TMP_DIR=${OUTPUT_DIR}/Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}
+    source ${AFT_PATH}/build/build_ops.sh ${AFT_PATH}/build
+    SET_ENV_PATH=${OUTPUT_DIR}/Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}/set_env.sh
+    touch ${SET_ENV_PATH}
+    echo "path=\${BASH_SOURCE[0]}" >> ${SET_ENV_PATH}
+    echo "SD_OPS_HOME=\$(cd \$(dirname \$path); pwd )" >> ${SET_ENV_PATH}
+    echo "export ASCEND_CUSTOM_OPP_PATH=\${SD_OPS_HOME}/vendors/customize:\${ASCEND_CUSTOM_OPP_PATH}" >> ${SET_ENV_PATH}
+    echo "export ASCEND_CUSTOM_OPP_PATH=\${SD_OPS_HOME}/vendors/aie_ascendc:\${ASCEND_CUSTOM_OPP_PATH}" >> ${SET_ENV_PATH}
+elif [ -n "$AFT_PATH" ]; then
+    echo "Waring: The path of ascend-faster-transformer $AFT_PATH does not exist."
+fi
+
+cd $OUTPUT_DIR
 tar_package_name="Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}.tar.gz"
 tar czf $tar_package_name ./Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH} --owner=0 --group=0
 rm -rf ./Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}
