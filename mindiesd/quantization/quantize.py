@@ -178,13 +178,13 @@ def modify_graph(model, modified_layers):
 
 # 读取配置文件，获取量化配置和权重
 def get_cfg_and_weights(quant_des_path):
-    quant_des_path, rank = replace_rank_suffix(quant_des_path)
+    quant_des_path, filename, rank = replace_rank_suffix(quant_des_path)
     quant_algo_str = "quant_algo"
     with file_utils.safe_open(quant_des_path, "r", encoding="utf-8",
                               permission_mode=file_utils.CONFIG_FILE_PERMISSION) as reader:
         data = reader.read()
     quant_des_dict = json.loads(data, strict=False)
-    logger.info(f"Quant Description Path:{quant_des_path}")
+    logger.info(f"Quant Description Filename:{filename}")
 
     exclude_layers = [k for k, v in quant_des_dict.items() if v == "FLOAT"]
     valid_values = {item.value for item in QuantAlgorithm}  # 预计算有效值集合
