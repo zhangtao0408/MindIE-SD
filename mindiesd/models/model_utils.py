@@ -68,7 +68,12 @@ class DiffusionModel(nn.Module):
                 index = json.loads(f.read())
             if "weight_map" in index:
                 index = index["weight_map"]
-            weights_path = sorted(list(set(index.values())))
+            if isinstance(index, dict):
+                weights_path = sorted(list(set(index.values())))
+            else:
+                raise ValueError(
+                    f"The json config object must be dict, but got: {type(index)}"
+                )
             weights_path = [os.path.join(model_path, f) for f in weights_path]
             for i, weight_file in enumerate(weights_path.copy()):
                 weight_file = file_utils.standardize_path(weight_file)
