@@ -56,19 +56,23 @@ class TestReplaceRankSuffix(unittest.TestCase):
     def test_no_rank_suffix(self):
         # Test file without rank suffix
         file_path = "/path/to/config.json"
-        new_path, rank = replace_rank_suffix(file_path)
+        file_name = "config.json"
+        new_path, new_file_name, rank = replace_rank_suffix(file_path)
         
         # Should not change the path and return -1 for rank
         self.assertEqual(new_path, file_path)
+        self.assertEqual(new_file_name, file_name)
         self.assertEqual(rank, -1)
         
     def test_with_underscore_not_rank(self):
         # Test file with underscore but not a rank suffix
         file_path = "/path/to/config_name.json"
-        new_path, rank = replace_rank_suffix(file_path)
+        file_name = "config_name.json"
+        new_path, new_file_name, rank = replace_rank_suffix(file_path)
         
         # Should not change the path and return -1 for rank
         self.assertEqual(new_path, file_path)
+        self.assertEqual(new_file_name, file_name)
         self.assertEqual(rank, -1)
     
     @patch('torch.distributed.is_initialized')
@@ -81,11 +85,13 @@ class TestReplaceRankSuffix(unittest.TestCase):
         # Test file with rank suffix
         file_path = "/path/to/config_0.json"
         expected_path = "/path/to/config_3.json"
+        file_name = "config_3.json"
         
-        new_path, rank = replace_rank_suffix(file_path)
+        new_path, new_file_name, rank = replace_rank_suffix(file_path)
         
         # Should change the rank suffix and return the current rank
         self.assertEqual(new_path, expected_path)
+        self.assertEqual(new_file_name, file_name)
         self.assertEqual(rank, 3)
         
         # Verify mocks were called
@@ -117,11 +123,13 @@ class TestReplaceRankSuffix(unittest.TestCase):
         # Test complex file path with rank suffix
         file_path = "/complex/path/with_underscores/config_file_1.json"
         expected_path = "/complex/path/with_underscores/config_file_2.json"
+        file_name = "config_file_2.json"
         
-        new_path, rank = replace_rank_suffix(file_path)
+        new_path, new_file_name, rank = replace_rank_suffix(file_path)
         
         # Should change the rank suffix and return the current rank
         self.assertEqual(new_path, expected_path)
+        self.assertEqual(new_file_name, file_name)
         self.assertEqual(rank, 2)
 
 

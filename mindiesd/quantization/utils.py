@@ -51,7 +51,7 @@ def replace_rank_suffix(file_path):
     # 重组路径
     new_filename = f"{new_basename}{ext}"
     new_path = os.path.join(dir_path, new_filename)
-    return new_path, rank
+    return new_path, new_filename, rank
 
 
 def get_quant_weight(weights, key):
