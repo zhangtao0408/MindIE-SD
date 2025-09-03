@@ -40,6 +40,9 @@ at::Tensor matmulv2_mindie_sd_impl_npu(
             at_npu::native::empty_with_format({input_x1.sizes()[0], input_x2.sizes()[0]},
             input_x1.options(), at_npu::native::get_npu_format(input_x1));
     } else {
+        TORCH_CHECK(input_x2.dim() == 2,
+                    "input_x2 must have 2 dimensions, but got shape: ",
+                    input_x2.sizes())
         output_y =
             at_npu::native::empty_with_format({input_x1.sizes()[0], input_x2.sizes()[1]},
             input_x1.options(), at_npu::native::get_npu_format(input_x1));
