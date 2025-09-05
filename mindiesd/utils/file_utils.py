@@ -100,7 +100,7 @@ def check_path_is_none(path: str):
 
 def check_path_is_link(path: str):
     if os.path.islink(os.path.normpath(path)):
-        logger.warning(f"The path:{path} is a symbolic link file.")
+        logger.warning(f"The path:{os.path.relpath(path)} is a symbolic link file.")
 
 
 def check_path_length_lt(path: str, max_path_length=MAX_PATH_LENGTH):
@@ -111,7 +111,7 @@ def check_path_length_lt(path: str, max_path_length=MAX_PATH_LENGTH):
 def check_file_size_lt(path: str, max_file_size=MAX_FILE_SIZE):
     if os.path.getsize(path) > max_file_size:
         raise ParametersInvalid(
-            f"The size of file:{path} is {os.path.getsize(path)}, which exceeds the limit {max_file_size}.")
+            f"The size of file:{os.path.relpath(path)} is {os.path.getsize(path)}, which exceeds the limit {max_file_size}.")
 
 
 def check_owner(path: str):
@@ -119,7 +119,7 @@ def check_owner(path: str):
     path_owner, path_gid = path_stat.st_uid, path_stat.st_gid
     user_check = path_owner == os.getuid() and path_owner == os.geteuid()
     if not (os.geteuid() == 0 or path_gid in os.getgroups() or user_check):
-        logger.warning(f"The path:{path} is not owned by current user or root.")
+        logger.warning(f"The path:{os.path.relpath(path)} is not owned by current user or root.")
     
 
 def check_max_permission(file_path: str, permission_mode=0o640):
@@ -131,14 +131,14 @@ def check_max_permission(file_path: str, permission_mode=0o640):
     max_mode_bin = bin(permission_mode)[2:].zfill(9)
     for i in range(9): # 9 means 9-bit binary number, checking every bit
         if file_mode_bin[i] > max_mode_bin[i]:
-            logger.warning(f"The permission of {file_path} is higher than {oct(permission_mode)}.")
+            logger.warning(f"The permission of {os.path.relpath(file_path)} is higher than {oct(permission_mode)}.")
 
 
 def check_file_safety(file_path: str, max_file_size=MAX_FILE_SIZE, is_check_file_size=True, permission_mode=0o640):
     if not is_path_exists(file_path):
-        raise ParametersInvalid(f"The path:{file_path} doesn't exist.")
+        raise ParametersInvalid(f"The path:{os.path.relpath(file_path)} doesn't exist.")
     if not os.path.isfile(file_path):
-        raise ParametersInvalid(f"The input:{file_path} is not a file.")
+        raise ParametersInvalid(f"The input:{os.path.relpath(file_path)} is not a file.")
     if is_check_file_size:
         check_file_size_lt(file_path, max_file_size)
     check_owner(file_path)
@@ -147,9 +147,9 @@ def check_file_safety(file_path: str, max_file_size=MAX_FILE_SIZE, is_check_file
 
 def check_dir_safety(dir_path: str, max_file_num=MAX_FILENUM_PER_DIR, is_check_file_num=True, permission_mode=0o750):
     if not is_path_exists(dir_path):
-        raise ParametersInvalid(f"The path:{dir_path} doesn't exist.")
+        raise ParametersInvalid(f"The path:{os.path.relpath(dir_path)} doesn't exist.")
     if not os.path.isdir(dir_path):
-        raise ParametersInvalid(f"The path:{dir_path} is not a dir.")
+        raise ParametersInvalid(f"The path:{os.path.relpath(dir_path)} is not a dir.")
     if is_check_file_num:
         check_file_num_lt(dir_path, max_file_num)
     check_owner(dir_path)
@@ -160,7 +160,7 @@ def check_file_num_lt(path: str, max_file_num=MAX_FILENUM_PER_DIR):
     filenames = os.listdir(path)
     if len(filenames) > max_file_num:
         raise ParametersInvalid(
-            f"The number of files in dir:{path} is {len(filenames)}, which exceeds the limit {max_file_num}."
+            f"The number of files in dir:{os.path.relpath(path)} is {len(filenames)}, which exceeds the limit {max_file_num}."
         )
 
 
@@ -168,7 +168,7 @@ def safe_listdir(file_path: str, max_file_num=MAX_FILENUM_PER_DIR):
     filenames = os.listdir(file_path)
     if len(filenames) > max_file_num:
         raise ParametersInvalid(
-            f"The number of files in dir:{file_path} is {len(filenames)}, which exceeds the limit {max_file_num}."
+            f"The number of files in dir:{os.path.relpath(file_path)} is {len(filenames)}, which exceeds the limit {max_file_num}."
         )
     return filenames
 
