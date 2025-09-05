@@ -98,7 +98,9 @@ class VideoAutoencoderConfig(ConfigMixin):
     ):
         file_utils.check_path_is_none(from_pretrained)
         from_pretrained = os.path.join(from_pretrained, "vae_2d")
-        vae_2d = dict(from_pretrained=from_pretrained,
+        model_path = file_utils.standardize_path(from_pretrained)
+        file_utils.check_dir_safety(model_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
+        vae_2d = dict(from_pretrained=model_path,
                       subfolder="vae",
                       micro_batch_size=4)
         self.vae_2d = vae_2d
