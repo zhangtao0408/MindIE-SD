@@ -28,6 +28,10 @@ std::tuple<at::Tensor, at::Tensor> la_mindie_sd_impl_npu(
     double scale_value, int64_t head_num, std::string input_layout,
     double keep_prob, int64_t pre_tokens, int64_t next_tokens, bool is_highPrecision)
 {
+    size_t query_dim = query.sizes().size();
+    if (query_dim != 4) {
+        throw std::invalid_argument("The first input dimension of la must be 4 but got " + str(query_dim));
+    }
     const at::Tensor& atten_mask = c10::value_or_else(atten_mask_opt, [] {return at::Tensor();});
     const at::Tensor& alibi_mask = c10::value_or_else(alibi_mask_opt, [] {return at::Tensor();});
     const at::Tensor& drop_mask = c10::value_or_else(drop_mask_opt, [] {return at::Tensor();});
