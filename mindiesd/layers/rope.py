@@ -21,13 +21,15 @@ import os
 from pathlib import Path
 
 import torch
-
-from ..utils import ParametersInvalid
+from ..utils import ParametersInvalid, file_utils
 
 current_path = Path(__file__).resolve()
-parent_path = os.path.dirname(str(current_path))
-parent_path = os.path.dirname(parent_path)
-ops_path = os.path.join(parent_path, 'plugin', 'libPTAExtensionOPS.so')
+if len(current_path.parents) < 2:
+    raise ParametersInvalid("The parents level is insufficient.")
+ops_path = current_path.parents[1] / "plugin"
+ops_path = file_utils.standardize_path(str(ops_path))
+file_utils.check_dir_safety(ops_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
+ops_path = os.path.join(ops_path, "libPTAExtensionOPS.so")
 torch.ops.load_library(ops_path)
 
 

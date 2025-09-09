@@ -24,16 +24,11 @@ import torch
 import torch_npu
 from .attention_operate import AttentionOperateBase, register_op_800
 from ...utils.exception import ParametersInvalid
+from ...utils import file_utils
 from .common import AttentionParam
 
 SEQ_LEN_PAD_BASE = 256
-MAX_TOKEN = 2147483647
-current_path = Path(__file__).resolve()
-parent_path = os.path.dirname(str(current_path))
-parent_path = os.path.dirname(parent_path)
-parent_path = os.path.dirname(parent_path)
-ops_path = os.path.join(parent_path, 'plugin', 'libPTAExtensionOPS.so')
-torch.ops.load_library(ops_path)
+MAX_TOKEN = 2**31 - 1
 MAX_DIM = 128
 MIN_SEQLEN_SELF = 4000
 MIN_SEQLEN_CROSS = 118404
@@ -42,6 +37,15 @@ SEQLEN_BASE = 256
 DIM_BASE = 128
 SEQLEN_INDEX = -2
 DIM_INDEX = -1
+
+current_path = Path(__file__).resolve()
+if len(current_path.parents) < 3:
+    raise ParametersInvalid("The parents level is insufficient.")
+ops_path = current_path.parents[2] / "plugin"
+ops_path = file_utils.standardize_path(str(ops_path))
+file_utils.check_dir_safety(ops_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
+ops_path = os.path.join(ops_path, "libPTAExtensionOPS.so")
+torch.ops.load_library(ops_path)
 
 
 @register_op_800("ascend_laser_attention")

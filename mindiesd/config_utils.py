@@ -54,20 +54,19 @@ class ConfigMixin:
         config_path = os.path.join(model_path, cls.config_name)
         config_dict = _load_json_dict(config_path)
 
-        # get all required parameters
+        # Get all required parameters
         all_parameters = inspect.signature(cls.__init__).parameters
 
         init_keys = set(dict(all_parameters))
-        init_keys.remove("self")
-        if 'kwargs' in init_keys:
-            init_keys.remove('kwargs')
+        init_keys.discard("self")
+        init_keys.discard('kwargs')
 
         init_dict = {}
         for key in init_keys:
-            # if key in config, use config
+            # If key in config, use config
             if key in config_dict:
                 init_dict[key] = config_dict.pop(key)
-            # if key in kwargs, use kwargs, this may rewrite config_dict
+            # If key in kwargs, use kwargs, this may rewrite config_dict
             if key in kwargs:
                 init_dict[key] = kwargs.pop(key)
         in_keys = set(init_dict.keys())
@@ -80,11 +79,11 @@ class ConfigMixin:
         parameters = init_signature.parameters
         for param_name, _ in parameters.items():
             if param_name != 'self':
-                setattr(self, param_name, value[param_name])  
+                setattr(self, param_name, value.get(param_name, None))
 
 
 def _load_json_dict(config_path):
     with file_utils.safe_open(config_path, "r", encoding="utf-8", 
-                            permission_mode=file_utils.CONFIG_FILE_PERMISSION) as reader:
+                              permission_mode=file_utils.CONFIG_FILE_PERMISSION) as reader:
         data = reader.read()
     return json.loads(data, strict=False)

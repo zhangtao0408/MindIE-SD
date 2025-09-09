@@ -19,11 +19,12 @@
 
 from dataclasses import dataclass
 from functools import wraps
+from collections import OrderedDict
 
 import torch
 
 
-attn_cache = {}
+attn_cache = OrderedDict()
 
 
 def lru_cache_by_attn_param(maxsize=None):
@@ -33,14 +34,14 @@ def lru_cache_by_attn_param(maxsize=None):
         def wrapper(attn_param, *args, **kwargs):
             cache_key = attn_param.to_hash()
             if cache_key in attn_cache:
+                attn_cache.move_to_end(cache_key)
                 return attn_cache[cache_key]
 
             result = func(attn_param, *args, **kwargs)
             attn_cache[cache_key] = result
 
             if maxsize is not None and len(attn_cache) > maxsize:
-                oldest_key = next(iter(attn_cache))
-                del attn_cache[oldest_key]
+                attn_cache.popitem(last=False)
             return result
 
         return wrapper
@@ -58,7 +59,7 @@ class AttentionParam:
 
     def to_str(self):
         param_str = f"batch_size:{self.batch_size}, head_num:{self.head_num}, head_dim:{self.head_dim}," \
-            f" q_seqlen:{self.q_seqlen}, kv_seqlen:{self.kv_seqlen}, dtyep:{self.dtype}"
+            f" q_seqlen:{self.q_seqlen}, kv_seqlen:{self.kv_seqlen}, dtype:{self.dtype}"
         return param_str
 
     def to_hash(self):

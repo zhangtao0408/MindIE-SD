@@ -39,10 +39,14 @@ class AttentionOperateBase(ABC):
     
     @classmethod
     def is_supported_layout(cls, layout: str) -> bool:
+        if cls.supported_layout is None:
+            raise ParametersInvalid("The supported_layout is not initialized in subclasses.")
         return layout in cls.supported_layout
 
     @classmethod
     def is_supported_dtype(cls, dtype: torch.dtype) -> bool:
+        if cls.supported_dtype is None:
+            raise ParametersInvalid("The supported_dtype is not initialized in subclasses.")
         return dtype in cls.supported_dtype
     
     @classmethod
@@ -65,16 +69,21 @@ class AttnOpRegistry:
     def __init__(self):
         self._registry = {}
 
-    def register(self, name, obj):
+    def register(self, name: str, obj):
+        if not isinstance(name, str):
+            raise ParametersInvalid("Name must be a string")
+        if not callable(obj):
+            raise ParametersInvalid("Object must be callable")
         self._registry[name] = obj
 
     def get_all(self):
         return self._registry
 
-    def get(self, name):
-        if name not in self._registry:
-            raise ParametersInvalid(f"Cannot find op: {name} in op registry.")
-        return self._registry.get(name)
+    def get(self, name: str):
+        try:
+            return self._registry[name]
+        except Exception as e:
+            raise ParametersInvalid(f"Cannot find op: {name} in op registry.") from e
 
 
 device_duo_op = AttnOpRegistry()

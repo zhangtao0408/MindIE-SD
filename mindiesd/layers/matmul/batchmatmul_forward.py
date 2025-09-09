@@ -23,19 +23,23 @@ from pathlib import Path
 import torch
 from ...utils.get_platform import get_npu_device, NPUDevice
 from ...utils.exception import ParametersInvalid
-from ...utils import logger
+from ...utils import logger, file_utils
 
-MAX_TOKEN = 2147483647
+BATCHMATMUL_V2 = "batchmatmulv2"
+BATCHMATMUL_V3 = "batchmatmulv3"
+
 current_path = Path(__file__).resolve()
-parent_path = os.path.dirname(str(current_path))
-parent_path = os.path.dirname(parent_path)
-parent_path = os.path.dirname(parent_path)
-ops_path = os.path.join(parent_path, 'plugin', 'libPTAExtensionOPS.so')
+if len(current_path.parents) < 3:
+    raise ParametersInvalid("The parents level is insufficient.")
+ops_path = current_path.parents[2] / "plugin"
+ops_path = file_utils.standardize_path(str(ops_path))
+file_utils.check_dir_safety(ops_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
+ops_path = os.path.join(ops_path, "libPTAExtensionOPS.so")
 torch.ops.load_library(ops_path)
 
 
 def batchmatmul_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=False, offset_x=0, offset_w=None,
-                        enable_hf32=False, op_type="batchmatmulv2"):
+                        enable_hf32=False, op_type=BATCHMATMUL_V2):
     """
     统一接口封装 batchmatmulv3_mindie_sd、batchmatmulv3duo_mindie_sd 和 batchmatmulv2_mindie_sd。
 
@@ -52,14 +56,14 @@ def batchmatmul_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=Fals
     返回:
         Tensor: 计算结果。
     """
-    if op_type == "batchmatmulv3":
-        return _batchmatmulv3_forward(x1, x2, bias, transpose_x1, transpose_x2, offset_x, offset_w, enable_hf32)
-    elif op_type == "batchmatmulv2":
-        return _batchmatmulv2_forward(x1, x2, bias, transpose_x1, transpose_x2, offset_x, offset_w, enable_hf32)
-
-    else:
+    if op_type not in [BATCHMATMUL_V2, BATCHMATMUL_V3]:
         logger.warning(f"Unsupported op_type: {op_type}."
                        f"Please use 'batchmatmulv2', 'batchmatmulv3'. Defaulting to 'batchmatmulv2'.")
+        op_type = BATCHMATMUL_V2
+
+    if op_type == BATCHMATMUL_V3:
+        return _batchmatmulv3_forward(x1, x2, bias, transpose_x1, transpose_x2, offset_x, offset_w, enable_hf32)
+    else:
         return _batchmatmulv2_forward(x1, x2, bias, transpose_x1, transpose_x2, offset_x, offset_w, enable_hf32)
 
 

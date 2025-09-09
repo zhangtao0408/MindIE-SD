@@ -47,6 +47,9 @@ def attention_math(query, key, value, attn_mask, scale):
     attn = query @ key.transpose(-2, -1)
     attn = attn.to(dtype=torch.float32)
     if attn_mask is not None:
+        if attn_mask.dim() not in [2, 4] or attn_mask.size(-2) != q_seqlen or attn_mask.size(-1) != kv_seqlen:
+            raise ParametersInvalid("The attn_mask must be a 2D tensor with shape [q_seqlen, kv_seqlen],"
+                                    " or a 4D tensor with shape [batch_size, num_heads, q_seqlen, kv_seqlen]")
         attn_bias = torch.zeros(q_seqlen, kv_seqlen, dtype=dtype).to(device)
         attn_bias.masked_fill_(attn_mask.logical_not(), float("-inf"))
         attn += attn_bias
@@ -60,8 +63,9 @@ def attention_math(query, key, value, attn_mask, scale):
 def get_attention_function_static(attn_param):
     logger.debug(f"Begin to get attention function in static mode. Current parameters are {attn_param.to_str()}")
 
-    if attn_param.to_hash() in ATTN_DICT:
-        op_type, layout = ATTN_DICT[attn_param.to_hash()]
+    hash_key = attn_param.to_hash()
+    if hash_key in ATTN_DICT:
+        op_type, layout = ATTN_DICT[hash_key]
     else:
         logger.debug("Unable to locate the cached result in the static table; "
                      "defaulting to the standard operation type and layout.")
@@ -72,9 +76,10 @@ def get_attention_function_static(attn_param):
 
 
 def get_attention_function(attn_param, op_type, layout):
-    if get_npu_device() == NPUDevice.Duo:
+    npu_device = get_npu_device()
+    if npu_device == NPUDevice.Duo:
         op_registry = device_duo_op.get_all()
-    elif get_npu_device() == NPUDevice.A2:
+    elif npu_device == NPUDevice.A2:
         op_registry = device_800_op.get_all()
     else:
         raise ParametersInvalid("Platform invalid. Please check env.")
@@ -101,9 +106,10 @@ def get_attention_function(attn_param, op_type, layout):
 @lru_cache_by_attn_param(maxsize=512)
 def get_attention_function_runtime(attn_param, query, key, value, attn_mask=None, scale=None):
     logger.debug(f"Begin to get attention function in runtime mode. Current parameters are {attn_param.to_str()}")
-    if get_npu_device() == NPUDevice.Duo:
+    npu_device = get_npu_device()
+    if npu_device == NPUDevice.Duo:
         all_op = device_duo_op.get_all()
-    elif get_npu_device() == NPUDevice.A2:
+    elif npu_device == NPUDevice.A2:
         all_op = device_800_op.get_all()
     else:
         raise ParametersInvalid("Platform invalid.")

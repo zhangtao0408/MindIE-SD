@@ -37,7 +37,7 @@ def attention_forward(query, key, value, attn_mask=None, scale=None, fused=True,
             The input value of attention calculation formula.
         attn_mask ('torch.Tensor', *optional*, defaults to `None`):
             The input attn_mask of attention calculation formula.
-        scale ('torch.Tensor', *optional*, defaults to `None`):
+        scale ('float', *optional*, defaults to `None`):
             The input scale of attention calculation formula.
         fused ('bool', *optional*, defaults to `True`):
             Whether to use the fusion operator. Set 'False' to use original calculation.
@@ -53,6 +53,9 @@ def attention_forward(query, key, value, attn_mask=None, scale=None, fused=True,
             layout ('str'): Operator layout, supports 'BNSD', 'BSND', 'BSH'.
                 Only takes effect when opt_mode is set to 'manual'.
     """
+
+    input_params = (query, key, value, attn_mask, scale, fused)
+    check_input_params(input_params)
     attn_param = AttentionParam(
         query.shape[0], query.shape[-2], query.shape[-1], query.shape[1], key.shape[1], query.dtype)
     if scale is None:
@@ -74,3 +77,25 @@ def attention_forward(query, key, value, attn_mask=None, scale=None, fused=True,
         raise ParametersInvalid(f"The input 'opt_mode':{opt_mode} is invalid. "
             f"The list of supported options is ['runtime', 'static', 'manual']")
     return attn_func(query, key, value, attn_mask, scale)
+
+
+def check_input_params(input_params):
+    query, key, value, attn_mask, scale, fused = input_params
+    if not isinstance(query, torch.Tensor):
+        raise ParametersInvalid(f"The data type of input query must be torch.Tensor, but got {type(query)}.")
+    if not isinstance(key, torch.Tensor):
+        raise ParametersInvalid(f"The data type of input key must be torch.Tensor, but got {type(key)}.")
+    if not isinstance(value, torch.Tensor):
+        raise ParametersInvalid(f"The data type of input value must be torch.Tensor, but got {type(value)}.")
+    if query.dim() != 4:
+        raise ParametersInvalid(f"The dimensional of input query must be a 4, but got {query.dim()}.")
+    if key.dim() != 4:
+        raise ParametersInvalid(f"The dimensional of input key must be a 4, but got {key.dim()}.")
+    if value.dim() != 4:
+        raise ParametersInvalid(f"The dimensional of input value must be a 4, but got {value.dim()}.")
+    if not isinstance(fused, bool):
+        raise ParametersInvalid(f"The data type of input fused must be bool, but got {type(fused)}.")
+    if attn_mask is not None and not isinstance(attn_mask, torch.Tensor):
+        raise ParametersInvalid(f"The data type of input attn_mask must be torch.Tensor, but got {type(attn_mask)}.")
+    if scale is not None and not isinstance(scale, float):
+        raise ParametersInvalid(f"The data type of input scale must be bool, but got {type(scale)}.")
