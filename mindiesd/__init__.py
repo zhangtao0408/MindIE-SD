@@ -28,6 +28,7 @@ __all__ = [
     'CacheConfig',
     'CacheAgent',
     'attention_forward',
+    'attention_forward_varlen',
     'rotary_position_embedding',
     'get_activation_layer',
     'Linear',
@@ -50,5 +51,12 @@ from .pipeline.open_sora_pipeline import OpenSoraPipeline12
 from .pipeline.compile_pipe import compile_pipe
 
 from .runtime import CacheConfig, CacheAgent
-from .layers import attention_forward, rotary_position_embedding, get_activation_layer, Linear, RMSNorm
+from .layers import (
+    attention_forward,
+    attention_forward_varlen,
+    rotary_position_embedding,
+    get_activation_layer,
+    Linear,
+    RMSNorm,
+)
 from .quantization import quantize, TimestepManager, TimestepPolicyConfig, QuantFA

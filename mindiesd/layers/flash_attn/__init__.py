@@ -18,3 +18,4 @@
 # LICENSE file in the root directory of this source tree.
 
 from .attention_forward import attention_forward
+from .attention_forward_varlen import attention_forward_varlen
