@@ -17,6 +17,7 @@
 import torch
 import torch.nn as nn
 import torch_npu
+from ..utils.exception import ParametersInvalid
 
 
 class RMSNorm(nn.Module):
@@ -29,6 +30,8 @@ class RMSNorm(nn.Module):
         self.variance_epsilon = eps
 
     def forward(self, hidden_states, if_fused=True):
+        if hidden_states.dim() < 2 or hidden_states.dim() > 8:
+            raise ParametersInvalid("The input dimension should be greater than 1 and less than 9.")
         if if_fused:
             return torch_npu.npu_rms_norm(hidden_states, self.weight, epsilon=self.variance_epsilon)[0]
         else:

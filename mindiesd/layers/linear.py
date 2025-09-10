@@ -18,6 +18,7 @@ import torch
 import torch.nn as nn
 from torch import Tensor
 from .matmul import matmul_forward, batchmatmul_forward
+from ..utils.exception import ParametersInvalid
 
 
 class Linear(nn.Module):
@@ -38,6 +39,8 @@ class Linear(nn.Module):
         self.op_type = op_type
 
     def forward(self, input: Tensor) -> Tensor:
+        if input.dim() < 2:
+            raise ParametersInvalid("The input dimension should be greater than 1.")
         flattened_input, transpose_x2, original_shape = self._process_input(input)
 
         result = self._apply_matmul(flattened_input, self.weight, self.bias, self.op_type, transpose_x2)
