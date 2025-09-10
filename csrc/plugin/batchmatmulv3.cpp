@@ -29,6 +29,16 @@ at::Tensor batchmatmulv3_mindie_sd_impl_npu(
     const c10::optional<int64_t> &offset_x_opt,
     const c10::optional<bool> &enable_hf32_opt)
 {
+    size_t x1_dim = x1.sizes().size();
+    if (x1_dim != 3) {  // 3: batchmatmulv3 input dim
+        throw std::invalid_argument("The first input dimension of BatchMatmulv3 must be 3 but got " + str(x1_dim));
+    }
+
+    size_t x2_dim = x2.sizes().size();
+    if (x2_dim != 3 and x2_dim != 2) {  // batchmatmulv3 input dim
+        throw std::invalid_argument("The second input dimension of BatchMatmulv3 must be 2 or 3 but got " + str(x2_dim));
+    }
+
     bool adj_x1 = adj_x1_opt.value_or(false);
     bool adj_x2 = adj_x2_opt.value_or(false);
     int64_t offset_x = offset_x_opt.value_or(0);
