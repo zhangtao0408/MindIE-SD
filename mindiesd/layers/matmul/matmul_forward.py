@@ -25,9 +25,6 @@ from ...utils.get_platform import get_npu_device, NPUDevice
 from ...utils.exception import ParametersInvalid
 from ...utils import logger, file_utils
 
-MATMUL_V2 = "matmulv2"
-MATMUL_V3 = "matmulv3"
-
 current_path = Path(__file__).resolve()
 if len(current_path.parents) < 3:
     raise ParametersInvalid("The parents level is insufficient.")
@@ -39,10 +36,8 @@ torch.ops.load_library(ops_path)
 
 
 def matmul_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=False, offset_x=0, offset_w=None,
-                   enable_hf32=False, op_type=MATMUL_V2):
+                   enable_hf32=False, op_type="matmulv2"):
     """
-    统一接口封装 matmulv3_mindie_sd、matmulv3duo_mindie_sd 和 matmulv2_mindie_sd。
-
     参数:
         x1 (Tensor): 输入张量1。
         x2 (Tensor): 输入张量2。
@@ -52,19 +47,15 @@ def matmul_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=False, of
         offset_x (int, optional): 输入偏移量，默认为 0。
         enable_hf32 (bool, optional): 是否启用 hf32, 默认为 False(仅 v3 支持）。
         offset_w (Tensor, optional): 权重偏移量，默认为 None(仅 v2 支持）。
-        op_type (str, optional): 使用的版本 ("matmulv2"、"matmulv3")，默认为 "matmulv2"。
+        op_type (str, optional): 目前仅支持 "matmulv2"。
 
     返回:
         Tensor: 计算结果。
     """
-    if op_type not in [MATMUL_V2, MATMUL_V3]:
-        logger.warning(f"Unsupported op_type: {op_type}. Please use 'matmulv2', 'matmulv3'. Defaulting to 'matmulv2'.")
-        op_type = MATMUL_V2
-
-    if op_type == MATMUL_V3:
-        return _matmulv3_forward(x1, x2, bias, transpose_x1, transpose_x2, offset_x, offset_w, enable_hf32)
-    else:
-        return _matmulv2_forward(x1, x2, bias, transpose_x1, transpose_x2, offset_x, offset_w, enable_hf32)
+    if op_type != "matmulv2":
+        logger.warning(f"Unsupported op_type: {op_type}. Currently only use 'matmulv2', 'matmulv3' needs to be fixed.")
+    
+    return _matmulv2_forward(x1, x2, bias, transpose_x1, transpose_x2, offset_x, offset_w, enable_hf32)
 
 
 def _matmulv2_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=False,
@@ -78,36 +69,3 @@ def _matmulv2_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=False,
         transpose_x2=transpose_x2,
         offset_x=offset_x
     )
-
-
-def _matmulv3_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=False,
-                      offset_x=0, offset_w=None, enable_hf32=False):
-    npu_device = get_npu_device()
-    if npu_device == NPUDevice.A2:
-        if offset_w is not None:
-            raise ValueError("The offset_w parameter is not supported in matmulv3_mindie_sd. Please use op_type='v2'.")
-
-        # use matmulv3_mindie_sd
-        return torch.ops.mindie.matmulv3_mindie_sd(
-            x1=x1,
-            x2=x2,
-            bias=bias,
-            transpose_x1=transpose_x1,
-            transpose_x2=transpose_x2,
-            offset_x=offset_x,
-            enable_hf32=enable_hf32
-        )
-
-    elif npu_device == NPUDevice.Duo:
-        unspoorted_params = transpose_x1 or transpose_x2 or offset_x != 0 or enable_hf32 or offset_w is not None
-        if unspoorted_params:
-            raise ValueError("matmulv3duo_mindie_sd only supports the x1, x2, and bias parameters.")
-
-        # use matmulv3duo_mindie_sd
-        return torch.ops.mindie.matmulv3duo_mindie_sd(
-            x1=x1,
-            x2=x2,
-            bias=bias
-        )
-    else:
-        raise ParametersInvalid("Platform invalid. Please check env.")

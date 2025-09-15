@@ -73,12 +73,6 @@ class TestLinearModes(unittest.TestCase):
 
         logging.info(f"{test_name} ({op_type}) completed in {execution_time:.6f} seconds.")
 
-    def test_linear_mmv3(self):
-        self.run_test_and_measure_time("test_linear_mmv3", "matmulv3", transpose_weight=True)
-
-    def test_linear_mmv3_no_t(self):
-        self.run_test_and_measure_time("test_linear_mmv3_no_t", "matmulv3", transpose_weight=False)
-
     def test_linear_bmmv3(self):
         self.run_test_and_measure_time("test_linear_bmmv3", "batchmatmulv3", transpose_weight=True)
 

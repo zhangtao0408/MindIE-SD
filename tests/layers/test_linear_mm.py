@@ -37,35 +37,6 @@ class TestLinearModes(unittest.TestCase):
         self.result = self.q(self.x)
         self.result_cpu = self.result.to("cpu").to(dtype=torch.float32).reshape(1, -1)
 
-    def test_linear_mmv3(self):
-        self.q_sd = Linear(OUT_FEATURES, IN_FEATURES, op_type="matmulv3").to("npu").to(torch.float16)
-        self.q_sd.weight.data.copy_(self.q.weight.data)
-        self.q_sd.bias.data.copy_(self.q.bias.data)
-        self.q_sd.weight.transpose(0, 1)
-        result_sd = self.q_sd(self.x)
-        result_sd_cpu = result_sd.to("cpu").to(dtype=torch.float32).reshape(1, -1)
-        cosine_sim = torch.cosine_similarity(self.result_cpu, result_sd_cpu)[0]
-
-        delta = (self.result_cpu - result_sd_cpu).abs()
-        max_error = delta.max().item()
-        mean_error = delta.mean().item()
-
-        self.assertGreater(cosine_sim, 0.999, f"Cosine similarity too low.")
-
-    def test_linear_mmv3_no_t(self):
-        self.q_sd = Linear(OUT_FEATURES, IN_FEATURES, op_type="matmulv3").to("npu").to(torch.float16)
-        self.q_sd.weight.data.copy_(self.q.weight.data)
-        self.q_sd.bias.data.copy_(self.q.bias.data)
-        result_sd = self.q_sd(self.x)
-        result_sd_cpu = result_sd.to("cpu").to(dtype=torch.float32).reshape(1, -1)
-        cosine_sim = torch.cosine_similarity(self.result_cpu, result_sd_cpu)[0]
-
-        delta = (self.result_cpu - result_sd_cpu).abs()
-        max_error = delta.max().item()
-        mean_error = delta.mean().item()
-
-        self.assertGreater(cosine_sim, 0.999, f"Cosine similarity too low.")
-
     def test_linear_bmmv3(self):
         self.q_sd = Linear(OUT_FEATURES, IN_FEATURES, op_type="batchmatmulv3").to("npu").to(torch.float16)
         self.q_sd.weight.data.copy_(self.q.weight.data)
