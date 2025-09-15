@@ -28,9 +28,9 @@ if len(current_path.parents) < 2:
     raise ParametersInvalid("The parents level is insufficient.")
 ops_path = current_path.parents[1] / "plugin"
 ops_path = file_utils.standardize_path(str(ops_path))
-file_utils.check_dir_safety(ops_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
-ops_path = os.path.join(ops_path, "libPTAExtensionOPS.so")
-torch.ops.load_library(ops_path)
+ops_file = os.path.join(ops_path, "libPTAExtensionOPS.so")
+file_utils.check_file_safety(ops_file, permission_mode=file_utils.MODELDATA_FILE_PERMISSION)
+torch.ops.load_library(ops_file)
 
 
 def check_input_params(x, cos, sin, rotated_mode, head_first, fused):

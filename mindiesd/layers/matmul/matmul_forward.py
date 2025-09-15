@@ -30,9 +30,9 @@ if len(current_path.parents) < 3:
     raise ParametersInvalid("The parents level is insufficient.")
 ops_path = current_path.parents[2] / "plugin"
 ops_path = file_utils.standardize_path(str(ops_path))
-file_utils.check_dir_safety(ops_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
-ops_path = os.path.join(ops_path, "libPTAExtensionOPS.so")
-torch.ops.load_library(ops_path)
+ops_file = os.path.join(ops_path, "libPTAExtensionOPS.so")
+file_utils.check_file_safety(ops_file, permission_mode=file_utils.MODELDATA_FILE_PERMISSION)
+torch.ops.load_library(ops_file)
 
 
 def matmul_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=False, offset_x=0, offset_w=None,

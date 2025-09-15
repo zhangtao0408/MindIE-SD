@@ -20,16 +20,6 @@ import torch_npu
 from ..utils import ParametersInvalid
 
 
-class GEGLU(nn.Module):
-
-    def __init__(self):
-        super().__init__()
-
-    def forward(self, hidden_states):
-
-        return torch_npu.npu_geglu(hidden_states, dim=-1, approximate=1)[0]
-
-
 class GELU(nn.Module):
     def __init__(self, approximate="none"):
         super().__init__()
@@ -44,6 +34,7 @@ class GELU(nn.Module):
             raise ParametersInvalid(f"The approximate only support 'none', 'tanh' and 'fast', "
                                     f"but got {self.approximate}")
 
+
 ACTIVATION_FUNCTIONS = {
     "swish": nn.SiLU(),
     "silu": nn.SiLU(),
@@ -53,10 +44,6 @@ ACTIVATION_FUNCTIONS = {
     "gelu-tanh": GELU(approximate="tanh"),
     "gelu-fast": GELU(approximate="fast")
 }
-
-
-def approx_gelu():
-    return nn.GELU(approximate="tanh")
 
 
 def get_activation_layer(act_type: str) -> nn.Module:

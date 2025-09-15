@@ -16,7 +16,7 @@
 
 from .flash_attn.attention_forward import attention_forward
 from .flash_attn.attention_forward_varlen import attention_forward_varlen
-from .activation import approx_gelu, get_activation_layer
+from .activation import get_activation_layer
 from .linear import Linear
 from .norm import RMSNorm
 from .rope import rotary_position_embedding
