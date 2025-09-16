@@ -78,7 +78,8 @@ class OpenSoraPipeline(ConfigMixin):
         """
         [num_frames, image_size, fps, enable_sequence_parallelism, set_patch_parallel, dtype] =\
             _get_values_from_kwargs(kwargs, key_default_values)
-        file_utils.check_path_is_none(model_path)
+        model_path = file_utils.standardize_path(model_path)
+        file_utils.check_dir_safety(model_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
         init_dict, _ = cls.load_config(model_path, **kwargs)
 
         init_list = [VAE, TEXT_ENCODER, TOKENIZER, TRANSFORMER, SCHEDULER]
@@ -107,6 +108,8 @@ class OpenSoraPipeline(ConfigMixin):
                 sub_folder = os.path.join(model_path, key)
 
                 from_pretrained = kwargs.pop(FROM_PRETRAINED, sub_folder)
+                from_pretrained = file_utils.standardize_path(from_pretrained)
+                file_utils.check_dir_safety(from_pretrained, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
 
                 if key == TRANSFORMER:
                     _check(pipe_init_dict)
