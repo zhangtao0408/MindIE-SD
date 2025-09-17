@@ -42,8 +42,8 @@ def copy_so_files(src_dir, dest_dir):
         logging.info(f"Copied {src_file} to {dest_file}")
 
 
-build_script_path = os.path.join(os.path.abspath(os.getcwd()), 'csrc')
-subprocess.check_call(['bash', './build.sh'], cwd=build_script_path)
+build_script_path = os.path.join(os.path.abspath(os.getcwd()), 'build')
+subprocess.check_call(['bash', './build_plugin.sh'], cwd=build_script_path)
 
 source_dir = os.path.join(build_script_path, 'build')  # .so文件位于csrc/build/
 destination_dir = os.path.join(os.path.abspath(os.getcwd()), 'mindiesd', 'plugin')  # 目标位置为mindiesd/plugin/

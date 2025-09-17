@@ -22,16 +22,8 @@ if [ ! -d "$OUTPUT_DIR" ];then
     mkdir -p $OUTPUT_DIR
 fi
 
-AFT_PATH=""
-while getopts ":a" opt; do
-    case $opt in
-        a) AFT_PATH=${PROJ_ROOT_DIR}/../ascend-faster-transformer ;;
-        \?) echo "Invalid option: -$OPTARG."
-            exit 1 ;;
-        :) echo "Option -$OPTARG requires an argument."
-            exit 1 ;;
-    esac
-done
+AFT_PATH=${PROJ_ROOT_DIR}
+chmod a-w $BUILD_DIR/*
 
 rm -rf ${PROJ_ROOT_DIR}/dist/*
 cd ${PROJ_ROOT_DIR}
@@ -73,7 +65,7 @@ cp ${PROJ_ROOT_DIR}/dist/mindie*.whl ${OUTPUT_DIR}/Ascend-mindie-sd_${MindIESDVe
 cp ${PROJ_ROOT_DIR}/requirements.txt ${OUTPUT_DIR}/Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}
 
 if [ -n "$AFT_PATH" ] && [ -d "$AFT_PATH" ]; then
-    RELEASE_TMP_DIR=${OUTPUT_DIR}/Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}
+    export RELEASE_TMP_DIR=${OUTPUT_DIR}/Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}
     source ${AFT_PATH}/build/build_ops.sh ${AFT_PATH}/build
     SET_ENV_PATH=${OUTPUT_DIR}/Ascend-mindie-sd_${MindIESDVersion}_${PYTHON_VERSION}_linux_${ARCH}/set_env.sh
     touch ${SET_ENV_PATH}

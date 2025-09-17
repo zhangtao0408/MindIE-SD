@@ -1,0 +1,343 @@
+/**
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "ascend_laser_attention_tiling.h"
+
+#include <string>
+#include <cinttypes>
+
+#include "register/op_def_registry.h"
+#include "tiling/platform/platform_ascendc.h"
+
+
+using namespace std;
+
+namespace {
+constexpr size_t CONST_ONES_SIZE = 16384 * 2;  // half
+constexpr size_t CONST_ZERO_SIZE = 32 * 128 * 4; // float
+constexpr size_t MAX_TOKEN = 2147483647;
+const int ALIGNNUM = 16;
+inline __attribute__((always_inline)) int32_t CeilDiv(int32_t num, int32_t div)
+{
+    if (div == 0) {
+        return 0;
+    }
+    return (num + div - 1) / div;
+}
+
+inline __attribute__((always_inline)) int32_t Align(int32_t num, int32_t alignNum)
+{
+    if (alignNum != 0) {
+        return (num + alignNum - 1) / alignNum * alignNum;
+    } else {
+        return num + alignNum - 1;
+    }
+}
+
+}
+
+namespace optiling {
+class AscendLaserAttentionTiling {
+public:
+    AscendLaserAttentionTilingData tilingData;
+
+    ge::graphStatus Tiling4LaserAttention(gert::TilingContext* context);
+
+    ge::graphStatus DoTiling(gert::TilingContext* context);
+
+    ge::graphStatus CheckTiling(gert::TilingContext* context);
+};
+
+static ge::graphStatus InferShape(gert::InferShapeContext *context)
+{
+    const gert::Shape *queryShape = context->GetInputShape(0);
+    gert::Shape *softmaxOut = context->GetOutputShape(0);
+    softmaxOut->SetDimNum(queryShape->GetDimNum()-1);
+    softmaxOut->SetDim(0, queryShape->GetDim(0));
+    softmaxOut->SetDim(1, queryShape->GetDim(1));
+    softmaxOut->SetDim(2, queryShape->GetDim(2));    // index is 2
+
+    gert::Shape *attnOut = context->GetOutputShape(1);
+    attnOut->SetDimNum(queryShape->GetDimNum());
+    attnOut->SetDim(0, queryShape->GetDim(0));
+    attnOut->SetDim(1, queryShape->GetDim(1));
+    attnOut->SetDim(2, queryShape->GetDim(2));    // index is 2
+    attnOut->SetDim(3, queryShape->GetDim(3));    // index is 3
+
+    return ge::GRAPH_SUCCESS;
+}
+
+static ge::graphStatus InferDtype(gert::InferDataTypeContext *context)
+{
+    if (context == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    const ge::DataType queryDtype = context->GetInputDataType(0);
+    context->SetOutputDataType(0, queryDtype);
+    context->SetOutputDataType(1, queryDtype);
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus AscendLaserAttentionTiling::DoTiling(gert::TilingContext* context)
+{
+    const auto platformInfo = context->GetPlatformInfo();
+    const auto ascendcPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
+    const auto aicNum = ascendcPlatform.GetCoreNumAic();
+
+    auto col_size = tilingData.get_kSeqLength();
+    if (tilingData.get_sparseMode() == 1) {
+        col_size = tilingData.get_windowLen();
+    }
+
+    int32_t coreNumPerGroup = 1;
+    int32_t factor = 2;
+    if (col_size <= 8 * 1024 / factor) {    // value is 8 * 1024
+        coreNumPerGroup = 1;
+    } else if (col_size > 8 * 1024 / factor && col_size <= 16 * 1024 / factor) {    // value is 8、16、1024
+        coreNumPerGroup = 2;    // 2 is coreNumPerGroup
+    } else if (col_size > 16 * 1024 / factor && col_size <= 32 * 1024 / factor) {    // value is 16、32、1024
+        coreNumPerGroup = 4;    // 4 is coreNumPerGroup
+    } else {
+        if (aicNum == 20) {    // 20 is aicNum
+            coreNumPerGroup = 4;    // 4 is coreNumPerGroup
+        } else {
+            coreNumPerGroup = 8;    // 8 is coreNumPerGroup
+        }
+    }
+
+    tilingData.set_coreNumPerGroup(coreNumPerGroup);
+    tilingData.set_coreGroupNum(aicNum/coreNumPerGroup);
+
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus AscendLaserAttentionTiling::CheckTiling(gert::TilingContext* context)
+{
+    if (tilingData.get_batchSize() == 0) {
+        cout << context->GetNodeName() << "op [TilingData]: batchSize is 0. " << endl;
+        return ge::GRAPH_FAILED;
+    }
+
+    if (tilingData.get_headNum() == 0) {
+        cout << context->GetNodeName() << "op [TilingData]: headNum is 0. " << endl;
+        return ge::GRAPH_FAILED;
+    }
+
+    if (tilingData.get_qSeqLength() == 0) {
+        cout << context->GetNodeName() << "op [TilingData]: qSeqLength is 0. " << endl;
+        return ge::GRAPH_FAILED;
+    }
+
+    if (tilingData.get_kSeqLength() == 0) {
+        cout << context->GetNodeName() << "op [TilingData]: kSeqLength is 0. " << endl;
+        return ge::GRAPH_FAILED;
+    }
+
+    if (tilingData.get_vSeqLength() == 0) {
+        cout << context->GetNodeName() << "op [TilingData]: vSeqLength is 0. " << endl;
+        return ge::GRAPH_FAILED;
+    }
+
+    // sparse场景下windowsLength需要是256的倍数
+    if (tilingData.get_sparseMode() == 1 && (tilingData.get_windowLen() % 256 != 0)) {
+        cout << context->GetNodeName() << "op [TilingData]: windowLen= " << tilingData.get_windowLen() << endl;
+        return ge::GRAPH_FAILED;
+    }
+
+    return ge::GRAPH_SUCCESS;
+}
+
+ge::graphStatus AscendLaserAttentionTiling::Tiling4LaserAttention(gert::TilingContext* context)
+{
+    const auto queryShape = context->GetInputShape(0);
+    const auto keyShape = context->GetInputShape(1);
+    const auto valueShape = context->GetInputShape(2);
+    const auto maskShape = context->GetInputShape(3);
+    const auto pScale = context->GetAttrs()->GetAttrPointer<float>(0);
+    const auto pHeadNum = context->GetAttrs()->GetAttrPointer<int32_t>(1);
+    const char* inputLayout = context->GetAttrs()->GetAttrPointer<char>(2);
+    const auto keep_prob = context->GetAttrs()->GetAttrPointer<float>(3);
+    const auto pre_tokens = context->GetAttrs()->GetAttrPointer<int32_t>(4);
+    const auto next_tokens = context->GetAttrs()->GetAttrPointer<int32_t>(5);
+    const auto isHighPrecision = context->GetAttrs()->GetAttrPointer<bool>(6);
+
+    const auto qkvShape = queryShape->GetStorageShape(); // [batchSize, headNum, seqSize, headDim]
+    int32_t batchSize = qkvShape.GetDim(0);
+    int32_t headNum = *pHeadNum;
+    int32_t seqSize = qkvShape.GetDim(2);
+    int32_t headDim = qkvShape.GetDim(3);
+    int32_t qSeqLength = queryShape->GetStorageShape().GetDim(2);
+    int32_t kSeqLength = keyShape->GetStorageShape().GetDim(2);
+    int32_t vSeqLength = valueShape->GetStorageShape().GetDim(2);
+
+    int32_t maskSeqLength = 0;
+    if (maskShape != nullptr) {
+        maskSeqLength = maskShape->GetStorageShape().GetDim(0);
+    }
+
+    tilingData.set_batchSize(batchSize);
+    tilingData.set_headNum(headNum);
+    tilingData.set_seqSize(seqSize);
+    tilingData.set_headDim(headDim);
+
+    tilingData.set_qSeqLength(qSeqLength);
+    tilingData.set_kSeqLength(kSeqLength);
+    tilingData.set_vSeqLength(vSeqLength);
+    tilingData.set_maskSeqLength(maskSeqLength);
+    tilingData.set_scale(*pScale);
+
+    bool isTriangle = maskShape != nullptr;
+    tilingData.set_isTriangle(isTriangle);
+    int32_t attenType = 0;
+    int32_t sparseMode = 0;
+    int32_t headGroupSize = 1;
+    int32_t windowLen = 0;
+    if (queryShape->GetStorageShape().GetDim(1) != keyShape->GetStorageShape().GetDim(1)) {
+        attenType = 1;
+        headGroupSize = queryShape->GetStorageShape().GetDim(1) / keyShape->GetStorageShape().GetDim(1);
+    }
+    if (*pre_tokens == MAX_TOKEN) {
+        windowLen = 0;
+    } else {
+        windowLen = *pre_tokens;
+    }
+    tilingData.set_attenType(attenType);
+    tilingData.set_sparseMode(sparseMode);
+    tilingData.set_headGroupSize(headGroupSize);
+    tilingData.set_windowLen(windowLen);
+    tilingData.set_isHighPrecision(*isHighPrecision);
+
+    DoTiling(context);
+
+    return ge::GRAPH_SUCCESS;
+}
+
+static ge::graphStatus AscendLaserAttentionTilingFunc(gert::TilingContext* context)
+{
+    AscendLaserAttentionTiling tiling;
+    tiling.Tiling4LaserAttention(context);
+
+    // set block_dim & workspace
+    const auto platformInfo = context->GetPlatformInfo();
+    const auto ascendcPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
+    const auto aicNum = ascendcPlatform.GetCoreNumAic();
+    if (aicNum == 25) {    // 25 is aicNum
+        context->SetBlockDim(24);    // 24 is blockdim
+    } else {
+        context->SetBlockDim(aicNum);
+    }
+    auto workspaces = context->GetWorkspaceSizes(1);
+    // 2 for pingpong
+    auto col_size = tiling.tilingData.get_kSeqLength();
+    if (tiling.tilingData.get_sparseMode() == 1) {
+        col_size = tiling.tilingData.get_windowLen();
+    }
+    auto rowSumSize = tiling.tilingData.get_batchSize() *
+        tiling.tilingData.get_headNum() * tiling.tilingData.get_seqSize() * sizeof(float);
+    workspaces[0] = tiling.tilingData.get_coreGroupNum() *
+        tiling.tilingData.get_coreNumPerGroup() * 128 * 128 * 32 * 2 * 4 +    // 128、32、2、4 is offset
+        tiling.tilingData.get_coreGroupNum() *
+        tiling.tilingData.get_coreNumPerGroup() * 256 * 128 * 8 * 2 * 4 * 2 +    // 256、128、8、2、4 is offset
+        rowSumSize + ascendcPlatform.GetLibApiWorkSpaceSize();
+
+    tiling.tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(),
+        context->GetRawTilingData()->GetCapacity());
+    context->GetRawTilingData()->SetDataSize(tiling.tilingData.GetDataSize());
+
+    auto dtype = context->GetInputTensor(0)->GetDataType();
+    auto dtype_bytes = GetSizeByDataType(dtype);
+    if (dtype == ge::DT_BF16) {
+        context->SetTilingKey(1);
+    } else {
+        context->SetTilingKey(0); // FP16
+    }
+
+    return tiling.CheckTiling(context);
+}
+}
+
+namespace ops {
+    class AscendLaserAttention : public OpDef {
+    public:
+        explicit AscendLaserAttention(const char* name) : OpDef(name)
+        {
+            this->Input("query")
+                    .ParamType(REQUIRED)
+                    .DataType({ge::DT_FLOAT16, ge::DT_BF16})
+                    .Format({ge::FORMAT_ND, ge::FORMAT_ND});
+            this->Input("key")
+                    .ParamType(REQUIRED)
+                    .DataType({ge::DT_FLOAT16, ge::DT_BF16})
+                    .Format({ge::FORMAT_ND, ge::FORMAT_ND});
+            this->Input("value")
+                    .ParamType(REQUIRED)
+                    .DataType({ge::DT_FLOAT16, ge::DT_BF16})
+                    .Format({ge::FORMAT_ND, ge::FORMAT_ND});
+            this->Input("atten_mask")
+                    .ParamType(OPTIONAL)
+                    .DataType({ge::DT_FLOAT16, ge::DT_BF16})
+                    .Format({ge::FORMAT_ND, ge::FORMAT_ND});
+            this->Input("alibi_mask")
+                    .ParamType(OPTIONAL)
+                    .DataType({ge::DT_FLOAT16, ge::DT_BF16})
+                    .Format({ge::FORMAT_ND, ge::FORMAT_ND});
+            this->Input("drop_mask")
+                    .ParamType(OPTIONAL)
+                    .DataType({ge::DT_UINT8, ge::DT_UINT8})
+                    .Format({ge::FORMAT_ND, ge::FORMAT_ND});
+            // （qseqlen，1）
+            this->Output("softmax_log_max_sum")
+                    .ParamType(REQUIRED)
+                    .DataType({ge::DT_FLOAT, ge::DT_FLOAT})
+                    .Format({ge::FORMAT_ND, ge::FORMAT_ND});
+            this->Output("attention_out")
+                    .ParamType(REQUIRED)
+                    .DataType({ge::DT_FLOAT, ge::DT_FLOAT})
+                    .Format({ge::FORMAT_ND, ge::FORMAT_ND});
+            this->Attr("scale_value")
+                    .AttrType(REQUIRED)
+                    .Float();
+            this->Attr("head_num")
+                    .AttrType(REQUIRED)
+                    .Int();
+            this->Attr("input_layout")
+                    .AttrType(REQUIRED)
+                    .String();
+            this->Attr("keep_prob")
+                    .AttrType(OPTIONAL)
+                    .Float(1.0);
+            this->Attr("pre_tokens")
+                    .AttrType(OPTIONAL)
+                    .Int(MAX_TOKEN);    // 2147483647 is pre_tokens
+            this->Attr("next_tokens")
+                    .AttrType(OPTIONAL)
+                    .Int(1);
+            this->Attr("is_highPrecision")
+                    .AttrType(OPTIONAL)
+                    .Bool(true);
+
+            this->SetInferShape(optiling::InferShape)
+            .SetInferDataType(optiling::InferDtype);
+
+            this->AICore().SetTiling(optiling::AscendLaserAttentionTilingFunc);
+            this->AICore().AddConfig("ascend310p");
+            this->AICore().AddConfig("ascend910");
+            this->AICore().AddConfig("ascend910b");
+        }
+    };
+
+    OP_ADD(AscendLaserAttention);
+} // namespace optiling

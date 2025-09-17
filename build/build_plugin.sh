@@ -1,4 +1,5 @@
 #!/bin/bash
+# -*- coding: utf-8 -*-
 # Copyright(C) 2025. Huawei Technologies Co.,Ltd. All rights reserved.
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
@@ -33,5 +34,5 @@ set -e
 
 rm -rf build
 mkdir -p build
-cmake -B build
+cmake -B build ../csrc
 cmake --build build -j
