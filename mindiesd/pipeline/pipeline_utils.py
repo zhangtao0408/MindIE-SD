@@ -118,7 +118,8 @@ class OpenSoraPipeline(ConfigMixin):
                     caption_channels = pipe_init_dict.get(TEXT_ENCODER).config.d_model
                     pipe_init_dict[key] = class_obj.from_pretrained(sub_folder, input_size=latent_size,
                         in_channels=in_channels, caption_channels=caption_channels,
-                        enable_sequence_parallelism=enable_sequence_parallelism, dtype=dtype, **kwargs)
+                        enable_sequence_parallelism=enable_sequence_parallelism, dtype=dtype,
+                        trust_remote_code=False, **kwargs)
                 else:
                     initializer = _get_initializers().get(key, init_default)
                     pipe_init_dict[key] = initializer(class_obj, sub_folder, from_pretrained,
@@ -158,7 +159,9 @@ def _check(pipe_init_dict):
 
 def init_text_encoder(class_obj, sub_folder, from_pretrained, set_patch_parallel, **kwargs):
     file_utils.check_file_under_dir(sub_folder)
-    return class_obj.from_pretrained(sub_folder, local_files_only=True).to(kwargs.get(DTYPE))
+    return class_obj.from_pretrained(sub_folder,
+                                     local_files_only=True,
+                                     trust_remote_code=False).to(kwargs.get(DTYPE))
 
 
 def init_scheduler(class_obj, sub_folder, from_pretrained, set_patch_parallel, **kwargs):
@@ -169,6 +172,7 @@ def init_vae(class_obj, sub_folder, from_pretrained, set_patch_parallel, **kwarg
     vae = class_obj.from_pretrained(sub_folder,
                                     from_pretrained=from_pretrained,
                                     set_patch_parallel=set_patch_parallel,
+                                    trust_remote_code=False,
                                     **kwargs)
     vae.to(kwargs.get(DTYPE))
     return vae
@@ -176,4 +180,7 @@ def init_vae(class_obj, sub_folder, from_pretrained, set_patch_parallel, **kwarg
 
 def init_default(class_obj, sub_folder, from_pretrained, set_patch_parallel, **kwargs):
     file_utils.check_file_under_dir(sub_folder)
-    return class_obj.from_pretrained(sub_folder, local_files_only=True, **kwargs)
+    return class_obj.from_pretrained(sub_folder,
+                                     local_files_only=True,
+                                     trust_remote_code=False,
+                                     **kwargs)

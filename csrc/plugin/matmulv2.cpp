@@ -28,6 +28,14 @@ at::Tensor matmulv2_mindie_sd_impl_npu(
     const c10::optional<bool> &transpose_x2_opt,
     const c10::optional<int64_t> &offset_x_opt)
 {
+    size_t x1_dim = input_x1.sizes().size();
+    if (x1_dim != 2) {
+        throw std::invalid_argument("The first input dimension of Matmul must be 2 but got " + str(x1_dim));
+    }
+    size_t x2_dim = input_x2.sizes().size();
+    if (x2_dim != 2 and x2_dim != 1) {
+        throw std::invalid_argument("The second input dimension of Matmul must be 1 or 2 but got " + str(x2_dim));
+    }
     bool transpose_x1 = transpose_x1_opt.value_or(false);
     bool transpose_x2 = transpose_x2_opt.value_or(false);
     int64_t offset_x = offset_x_opt.value_or(0);
@@ -40,9 +48,6 @@ at::Tensor matmulv2_mindie_sd_impl_npu(
             at_npu::native::empty_with_format({input_x1.sizes()[0], input_x2.sizes()[0]},
             input_x1.options(), at_npu::native::get_npu_format(input_x1));
     } else {
-        TORCH_CHECK(input_x2.dim() == 2,
-                    "input_x2 must have 2 dimensions, but got shape: ",
-                    input_x2.sizes())
         output_y =
             at_npu::native::empty_with_format({input_x1.sizes()[0], input_x2.sizes()[1]},
             input_x1.options(), at_npu::native::get_npu_format(input_x1));

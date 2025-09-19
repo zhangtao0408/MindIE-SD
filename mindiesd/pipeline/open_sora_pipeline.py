@@ -19,7 +19,7 @@ from typing import Tuple, List
 import torch
 import torch_npu
 
-from transformers import AutoTokenizer, T5EncoderModel
+from transformers import T5TokenizerFast, T5EncoderModel
 
 from .pipeline_utils import OpenSoraPipeline
 from ..models import STDiT3, VideoAutoencoder
@@ -36,6 +36,39 @@ target_fps = [8]
 target_output_type = ["latent", "thwc"]
 target_dtype = [torch.bfloat16, torch.float16]
 MAX_PROMPT_LENGTH = 1024 # the limits of open-sora1.2
+
+
+def check_init_input(input_models, input_params):
+    text_encoder, tokenizer, transformer, vae, scheduler = input_models
+    num_frames, image_size, fps, dtype = input_params
+    if not isinstance(text_encoder, T5EncoderModel):
+        raise ParametersInvalid(f"The data type of input text_encoder must be T5EncoderModel, but got {type(text_encoder)}.")
+    if not isinstance(tokenizer, T5TokenizerFast):
+        raise ParametersInvalid(f"The data type of input tokenizer must be T5TokenizerFast, but got {type(tokenizer)}.")
+    if not isinstance(transformer, STDiT3):
+        raise ParametersInvalid(f"The data type of input transformer must be STDiT3, but got {type(transformer)}.")
+    if not isinstance(vae, VideoAutoencoder):
+        raise ParametersInvalid(f"The data type of input vae must be VideoAutoencoder, but got {type(vae)}.")
+    if not isinstance(scheduler, RFlowScheduler):
+        raise ParametersInvalid(f"The data type of input scheduler must be RFlowScheduler, but got {type(scheduler)}.")
+    if not isinstance(num_frames, int):
+        raise ParametersInvalid(f"The data type of input num_frames must be int, but got {type(num_frames)}.")
+    if not isinstance(image_size, tuple):
+        raise ParametersInvalid(f"The data type of input image_size must be tuple, but got {type(image_size)}.")
+    if not isinstance(fps, int):
+        raise ParametersInvalid(f"The data type of input fps must be int, but got {type(fps)}.")
+    if not isinstance(dtype, torch.dtype):
+        raise ParametersInvalid(f"The data type of input dtype must be torch.dtype, but got {type(dtype)}.")
+
+    value_checks = {
+        "num_frames": (num_frames, target_num_frames),
+        "image_size": (image_size, target_image_size),
+        "fps": (fps, target_fps),
+        "dtype": (dtype, target_dtype)
+    }
+    for attr, (val, target_vals) in value_checks.items():
+        if val not in target_vals:
+            raise ModelInitError(f"{attr} must be expected target of {target_vals}")
 
 
 def check_call_input(output_type, prompts, seed):
@@ -58,7 +91,7 @@ def check_call_input(output_type, prompts, seed):
 
 class OpenSoraPipeline12(OpenSoraPipeline):
 
-    def __init__(self, text_encoder: T5EncoderModel, tokenizer: AutoTokenizer, transformer: STDiT3,
+    def __init__(self, text_encoder: T5EncoderModel, tokenizer: T5TokenizerFast, transformer: STDiT3,
                  vae: VideoAutoencoder, scheduler: RFlowScheduler,
                  num_frames: int = 32, image_size: Tuple[int, int] = (720, 1280), fps: int = 8,
                  dtype: torch.dtype = torch.bfloat16):
@@ -69,6 +102,11 @@ class OpenSoraPipeline12(OpenSoraPipeline):
         except Exception as e:
             raise ModelInitError("Failed to find the opensora library. Please set the environment path \
                                  by referring to the mindiesd development manual.") from e
+
+        input_models = (text_encoder, tokenizer, transformer, vae, scheduler)
+        input_params = (num_frames, image_size, fps, dtype)
+        check_init_input(input_models, input_params)
+
         self.opensora_pipeline = opensora12(text_encoder, tokenizer, transformer,
                                             vae, scheduler, num_frames, image_size, fps, dtype)
 
