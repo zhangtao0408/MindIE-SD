@@ -8,7 +8,7 @@ function create_empty_custom_project(){
     cd ${current_script_dir}
     rm -rf ${dst}
     ${msopgen} gen -i ir_demo.json -f onnx \
-        -c ai_core-ascend310p,ai_core-ascend910,ai_core-ascend910b -lan cpp -out ${dst}
+        -c ai_core-ascend910,ai_core-ascend910b -lan cpp -out ${dst}
     rm ${dst}/framework/onnx_plugin/*.cc
     rm ${dst}/op_host/*.h
     rm ${dst}/op_host/*.cpp
@@ -57,6 +57,33 @@ function revise_settings(){
     local offset_line_num=$((line_num+2))
     sed -i "${offset_line_num}s#\"value\": \"False\"#\"value\": \"True\"#g" CMakePresets.json
     sed -i "6s# <foss@huawei.com>##g" cmake/util/makeself/makeself-header.sh
+
+    if [ ! -f "CMakeLists.txt" ]; then
+        echo "Error: Can't find CMakeLists.txt"
+        exit 1
+    fi
+
+    OPTIONS=(
+        "-fno-common"
+        "-Wfloat-equal"
+        "-Wall"
+        "-Wextra"
+    )
+
+    cp CMakeLists.txt CMakeLists.txt.bak
+
+    if grep -q "add_compile_options" CMakeLists.txt; then
+        for opt in "${OPTIONS[@]}"; do
+            if ! grep -q "$opt" CMakeLists.txt; then
+                sed -i "0,/add_compile_options/ s/\(add_compile_options.*\))/\1 $opt)/" CMakeLists.txt
+                echo "Add: $opt"
+            else
+                echo "$opt already exists and no need to add again"
+            fi
+        done
+    else
+        sed -i '/project(opp)/a add_compile_options('"${OPTIONS[*]}"')' CMakeLists.txt
+    fi
 }
 
 function build_and_install(){

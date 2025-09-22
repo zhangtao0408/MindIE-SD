@@ -221,7 +221,7 @@ namespace Address {
             PhyAddrForwardCube1Online<T_LEFT, T_RIGHT, T_OUTPUT> *src, int64_t &src_len, int64_t round_id) {
             int64_t index = 0;
             int64_t tri_block_num_per_column = this->blockNumPerColumn_ - 2 * this->isOdd_;
-            for (int64_t i = 0; i < src_len; ++i) {
+            for (int64_t i = 0; i < src_len && index < src_len; ++i) {
                 int64_t iR = addr[i].iR;
                 int64_t iC = addr[i].iC;
                 int64_t kx = addr[i].kx;
@@ -284,6 +284,9 @@ namespace Address {
                 }
 
                 if (!sparse_flag && switch_index < iC) {
+                    if (index >= src_len) {
+                        break;
+                    }
                     src[index].left = left + bn_offset_left_matrix + q_right_offset_section;
                     src[index].right = right + bn_offset_gqa_right_matrix + k_right_offset_section;
                     src[index].kx = kx;
@@ -300,6 +303,9 @@ namespace Address {
 
                     index++;
                 } else if (!sparse_flag && iC <= switch_index && iC + kx - 1 > switch_index) {
+                    if (index + 1 >= src_len) {
+                        break;
+                    }
                     src[index].left = left + bn_offset_left_matrix + q_left_offset_section;
                     src[index].right = right + bn_offset_gqa_right_matrix + k_left_offset_section;
                     src[index].kx = switch_index - iC + 1;
@@ -326,6 +332,9 @@ namespace Address {
 
                     index += 2;
                 } else if (!sparse_flag && iC <= switch_index && iC + kx - 1 <= switch_index) {
+                    if (index >= src_len) {
+                        break;
+                    }
                     src[index].left = left + bn_offset_left_matrix + q_left_offset_section;
                     src[index].right = right + bn_offset_gqa_right_matrix + k_left_offset_section;
                     src[index].kx = kx;
@@ -340,6 +349,9 @@ namespace Address {
                     index++;
 
                 } else {
+                    if (index >= src_len) {
+                        break;
+                    }
                     src[index].left = left + bn_offset_left_matrix + q_sparse_offset_section;
                     src[index].right = right + bn_offset_gqa_right_matrix + k_sparse_offset_section;
                     src[index].k = k;
@@ -426,7 +438,7 @@ namespace Address {
             // 负载均衡的地址偏移
             int64_t index = 0;
             int64_t tri_blocks_per_column = this->blockNumPerColumn_ - 2 * this->isOdd_;
-            for (int64_t i = 0; i < src_len; ++i) {
+            for (int64_t i = 0; i < src_len && index < src_len; ++i) {
                 // left、right、out的地址配置
                 int64_t iR = addr[i].iR;
                 int64_t iC = addr[i].iC;
@@ -477,6 +489,9 @@ namespace Address {
                 }
 
                 if (!sparse_flag && switch_index < iC) {
+                    if (index >= src_len) {
+                        break;
+                    }
                     src[index].right = right + bn_offset_gqa_right_matrix +
                         col_index_right_section * ATTENTION_SCORE_BLOCK_SIZE;
                     src[index].out = out + bn_offset_out + row_index_right_section * ATTENTION_SCORE_BLOCK_SIZE;
@@ -497,6 +512,9 @@ namespace Address {
                     }
                     ++index;
                 } else if (!sparse_flag && iC <= switch_index && iC + kx - 1 > switch_index) {
+                    if (index + 1 >= src_len) {
+                        break;
+                    }
                     src[index].right = right + bn_offset_gqa_right_matrix +
                         col_index_left_section * ATTENTION_SCORE_BLOCK_SIZE;
                     src[index].out = out + bn_offset_out + row_index_left_section * ATTENTION_SCORE_BLOCK_SIZE;
@@ -523,6 +541,9 @@ namespace Address {
 
                     index += 2;
                 } else if (!sparse_flag && iC <= switch_index && iC + kx - 1 <= switch_index) {
+                    if (index >= src_len) {
+                        break;
+                    }
                     src[index].right = right + bn_offset_gqa_right_matrix +
                         col_index_left_section * ATTENTION_SCORE_BLOCK_SIZE;
                     src[index].out = out + bn_offset_out + row_index_left_section * ATTENTION_SCORE_BLOCK_SIZE;
@@ -537,6 +558,9 @@ namespace Address {
 
                     index++;
                 } else {
+                    if (index >= src_len) {
+                        break;
+                    }
                     src[index].right = right + bn_offset_gqa_right_matrix +
                             col_index_sparse_section * ATTENTION_SCORE_BLOCK_SIZE;
                     src[index].out = out + bn_offset_out + row_index_sparse_section * ATTENTION_SCORE_BLOCK_SIZE;

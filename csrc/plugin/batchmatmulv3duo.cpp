@@ -31,10 +31,10 @@ at::Tensor batchmatmulv3duo_mindie_sd_impl_npu(
     }
 
     size_t x2_dim = x2.sizes().size();
-    if (x2_dim != 3 and x2_dim != 2) {  // batchmatmulv3duo input dim
-        throw std::invalid_argument("The second input dimension of BatchMatmulv3duo must be 2 or 3 but got " + str(x2_dim));
+    if (x2_dim != 3) {  // batchmatmulv3duo input dim
+        throw std::invalid_argument("The second input dimension of BatchMatmulv3duo must be 3 but got " + str(x2_dim));
     }
-    
+
     const at::Tensor& bias = c10::value_or_else(bias_opt, [] {return at::Tensor();});
     const at::Tensor& offset_w = c10::value_or_else(offset_w_opt, [] {return at::Tensor();});
 

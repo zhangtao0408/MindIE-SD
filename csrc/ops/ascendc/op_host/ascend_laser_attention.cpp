@@ -63,15 +63,31 @@ public:
 
 static ge::graphStatus InferShape(gert::InferShapeContext *context)
 {
+    if (context == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
     const gert::Shape *queryShape = context->GetInputShape(0);
+    if (queryShape == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
     gert::Shape *softmaxOut = context->GetOutputShape(0);
-    softmaxOut->SetDimNum(queryShape->GetDimNum()-1);
+    if (softmaxOut == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    int32_t queryDimNum = queryShape->GetDimNum();
+    if (queryDimNum < 4) {
+        return ge::GRAPH_FAILED;
+    }
+    softmaxOut->SetDimNum(queryDimNum - 1);
     softmaxOut->SetDim(0, queryShape->GetDim(0));
     softmaxOut->SetDim(1, queryShape->GetDim(1));
     softmaxOut->SetDim(2, queryShape->GetDim(2));    // index is 2
 
     gert::Shape *attnOut = context->GetOutputShape(1);
-    attnOut->SetDimNum(queryShape->GetDimNum());
+    if (attnOut == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    attnOut->SetDimNum(queryDimNum);
     attnOut->SetDim(0, queryShape->GetDim(0));
     attnOut->SetDim(1, queryShape->GetDim(1));
     attnOut->SetDim(2, queryShape->GetDim(2));    // index is 2
@@ -93,8 +109,14 @@ static ge::graphStatus InferDtype(gert::InferDataTypeContext *context)
 
 ge::graphStatus AscendLaserAttentionTiling::DoTiling(gert::TilingContext* context)
 {
+    if (context == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
     const auto platformInfo = context->GetPlatformInfo();
-    const auto ascendcPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
+    if (platformInfo == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    const auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfo);
     const auto aicNum = ascendcPlatform.GetCoreNumAic();
 
     auto col_size = tilingData.get_kSeqLength();
@@ -119,13 +141,16 @@ ge::graphStatus AscendLaserAttentionTiling::DoTiling(gert::TilingContext* contex
     }
 
     tilingData.set_coreNumPerGroup(coreNumPerGroup);
-    tilingData.set_coreGroupNum(aicNum/coreNumPerGroup);
+    tilingData.set_coreGroupNum(aicNum / coreNumPerGroup);
 
     return ge::GRAPH_SUCCESS;
 }
 
 ge::graphStatus AscendLaserAttentionTiling::CheckTiling(gert::TilingContext* context)
 {
+    if (context == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
     if (tilingData.get_batchSize() == 0) {
         cout << context->GetNodeName() << "op [TilingData]: batchSize is 0. " << endl;
         return ge::GRAPH_FAILED;
@@ -162,17 +187,27 @@ ge::graphStatus AscendLaserAttentionTiling::CheckTiling(gert::TilingContext* con
 
 ge::graphStatus AscendLaserAttentionTiling::Tiling4LaserAttention(gert::TilingContext* context)
 {
+    if (context == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    int32_t inputNum = context->GetComputeNodeInputNum();
+    if (inputNum < 4) {
+        return ge::GRAPH_FAILED;
+    }
     const auto queryShape = context->GetInputShape(0);
     const auto keyShape = context->GetInputShape(1);
     const auto valueShape = context->GetInputShape(2);
     const auto maskShape = context->GetInputShape(3);
+    if (queryShape == nullptr || keyShape == nullptr || valueShape == nullptr || maskShape == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
     const auto pScale = context->GetAttrs()->GetAttrPointer<float>(0);
     const auto pHeadNum = context->GetAttrs()->GetAttrPointer<int32_t>(1);
-    const char* inputLayout = context->GetAttrs()->GetAttrPointer<char>(2);
-    const auto keep_prob = context->GetAttrs()->GetAttrPointer<float>(3);
     const auto pre_tokens = context->GetAttrs()->GetAttrPointer<int32_t>(4);
-    const auto next_tokens = context->GetAttrs()->GetAttrPointer<int32_t>(5);
     const auto isHighPrecision = context->GetAttrs()->GetAttrPointer<bool>(6);
+    if (pScale == nullptr || pHeadNum == nullptr || pre_tokens == nullptr || isHighPrecision == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
 
     const auto qkvShape = queryShape->GetStorageShape(); // [batchSize, headNum, seqSize, headDim]
     int32_t batchSize = qkvShape.GetDim(0);
@@ -205,9 +240,14 @@ ge::graphStatus AscendLaserAttentionTiling::Tiling4LaserAttention(gert::TilingCo
     int32_t sparseMode = 0;
     int32_t headGroupSize = 1;
     int32_t windowLen = 0;
-    if (queryShape->GetStorageShape().GetDim(1) != keyShape->GetStorageShape().GetDim(1)) {
+    int32_t queryDim = queryShape->GetStorageShape().GetDim(1);
+    int32_t keyDim = keyShape->GetStorageShape().GetDim(1);
+    if (keyDim <= 0) {
+        return ge::GRAPH_FAILED;
+    }
+    if (queryDim != keyDim) {
         attenType = 1;
-        headGroupSize = queryShape->GetStorageShape().GetDim(1) / keyShape->GetStorageShape().GetDim(1);
+        headGroupSize = queryDim / keyDim;
     }
     if (*pre_tokens == MAX_TOKEN) {
         windowLen = 0;
@@ -227,12 +267,18 @@ ge::graphStatus AscendLaserAttentionTiling::Tiling4LaserAttention(gert::TilingCo
 
 static ge::graphStatus AscendLaserAttentionTilingFunc(gert::TilingContext* context)
 {
+    if (context == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
     AscendLaserAttentionTiling tiling;
     tiling.Tiling4LaserAttention(context);
 
     // set block_dim & workspace
     const auto platformInfo = context->GetPlatformInfo();
-    const auto ascendcPlatform = platform_ascendc::PlatformAscendC(context->GetPlatformInfo());
+    if (platformInfo == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    const auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfo);
     const auto aicNum = ascendcPlatform.GetCoreNumAic();
     if (aicNum == 25) {    // 25 is aicNum
         context->SetBlockDim(24);    // 24 is blockdim
@@ -240,11 +286,6 @@ static ge::graphStatus AscendLaserAttentionTilingFunc(gert::TilingContext* conte
         context->SetBlockDim(aicNum);
     }
     auto workspaces = context->GetWorkspaceSizes(1);
-    // 2 for pingpong
-    auto col_size = tiling.tilingData.get_kSeqLength();
-    if (tiling.tilingData.get_sparseMode() == 1) {
-        col_size = tiling.tilingData.get_windowLen();
-    }
     auto rowSumSize = tiling.tilingData.get_batchSize() *
         tiling.tilingData.get_headNum() * tiling.tilingData.get_seqSize() * sizeof(float);
     workspaces[0] = tiling.tilingData.get_coreGroupNum() *
@@ -258,7 +299,6 @@ static ge::graphStatus AscendLaserAttentionTilingFunc(gert::TilingContext* conte
     context->GetRawTilingData()->SetDataSize(tiling.tilingData.GetDataSize());
 
     auto dtype = context->GetInputTensor(0)->GetDataType();
-    auto dtype_bytes = GetSizeByDataType(dtype);
     if (dtype == ge::DT_BF16) {
         context->SetTilingKey(1);
     } else {
@@ -333,7 +373,6 @@ namespace ops {
             .SetInferDataType(optiling::InferDtype);
 
             this->AICore().SetTiling(optiling::AscendLaserAttentionTilingFunc);
-            this->AICore().AddConfig("ascend310p");
             this->AICore().AddConfig("ascend910");
             this->AICore().AddConfig("ascend910b");
         }

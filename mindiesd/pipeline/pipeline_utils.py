@@ -165,7 +165,7 @@ def init_text_encoder(class_obj, sub_folder, from_pretrained, set_patch_parallel
 
 
 def init_scheduler(class_obj, sub_folder, from_pretrained, set_patch_parallel, **kwargs):
-    return class_obj.from_config(sub_folder)
+    return class_obj.from_config(sub_folder, trust_remote_code=False)
 
 
 def init_vae(class_obj, sub_folder, from_pretrained, set_patch_parallel, **kwargs):
