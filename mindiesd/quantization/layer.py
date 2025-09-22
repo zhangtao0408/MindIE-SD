@@ -347,6 +347,7 @@ class QuantFA(nn.Module):
         self.quant_attn = torch_atb.Operation(self_attention_param)
 
         self.attn_param_cache = {}
+        self.maxsize = 512
 
     def forward(self, query, key, value, seq_len_list):
         """
@@ -408,6 +409,8 @@ class QuantFA(nn.Module):
         else:
             seq_len = torch.tensor(seq_len_list, dtype=torch.int32)
             self.attn_param_cache[cache_key] = seq_len
+        if self.maxsize is not None and len(self.attn_param_cache) > self.maxsize:
+            self.attn_param_cache.popitem(last=False)
         query = self.quant1.forward([query, self.q_scale2, self.q_offset2])[0]
         key = self.quant2.forward([key, self.k_scale2, self.kv_offset2])[0]
         value = self.quant3.forward([value, self.v_scale2, self.kv_offset2])[0]
