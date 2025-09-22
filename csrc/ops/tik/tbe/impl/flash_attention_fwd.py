@@ -52,14 +52,14 @@ class FlashAttentionFwd:
             return
 
         # NZ
-        self.q_shape = self.extract_tensor_cur_shape(self.q)    # 获取tensor当前的shape
-        self.k_shape = self.extract_tensor_cur_shape(self.k)    # 获取tensor当前的shape
-        self.v_shape = self.extract_tensor_cur_shape(self.v)    # 获取tensor当前的shape
+        self.q_shape = self.extract_tensor_cur_shape(q)    # 获取tensor当前的shape
+        self.k_shape = self.extract_tensor_cur_shape(k)    # 获取tensor当前的shape
+        self.v_shape = self.extract_tensor_cur_shape(v)    # 获取tensor当前的shape
 
         # ND
-        self.q_ori_shape = self.extract_tensor_ori_shape(self.q)    # 获取tensor原始的shape
-        self.k_ori_shape = self.extract_tensor_ori_shape(self.k)    # 获取tensor原始的shape
-        self.v_ori_shape = self.extract_tensor_ori_shape(self.v)    # 获取tensor原始的shape
+        self.q_ori_shape = self.extract_tensor_ori_shape(q)    # 获取tensor原始的shape
+        self.k_ori_shape = self.extract_tensor_ori_shape(k)    # 获取tensor原始的shape
+        self.v_ori_shape = self.extract_tensor_ori_shape(v)    # 获取tensor原始的shape
         
         self.check_shape()
         if not self.valid:
@@ -161,8 +161,6 @@ class FlashAttentionFwd:
         return
 
     def init_gm(self):
-        if not self.valid:
-            return
         # input gm
         self.Q_gm = self.tik_instance.Tensor(FP16, self.q_shape, name="Q_gm", scope=GM)
         self.K_gm = self.tik_instance.Tensor(FP16, self.k_shape, name="K_gm", scope=GM)
@@ -176,8 +174,6 @@ class FlashAttentionFwd:
 
     def tiling(self):
         """Tiling for FlashAttention"""
-        if not self.valid:
-            return
         self.Br = min(64, self.actual_Nq)
         self.Bc = min(512, self.actual_N)
 
@@ -209,8 +205,6 @@ class FlashAttentionFwd:
 
     def prepare_global_ones(self):
         """Prepare ones tensor for cube impl row_sum"""
-        if not self.valid:
-            return
         Bc_aligned = self.tik_ops_utils.up_align_to_K0(self.Bc)
         last_Bc_aligned = self.tik_ops_utils.up_align_to_K0(self.last_Bc)
         self.ones_l1 = self.tik_instance.Tensor(FP16, (Bc_aligned, 16), name="ones_l1", scope=L1)
@@ -225,8 +219,6 @@ class FlashAttentionFwd:
 
     def get_total_block_num(self):
         """Calc total block num"""
-        if not self.valid:
-            return None
         block_num = 0
         for _ in range(self.B):
             for _ in range(self.Tr):
@@ -242,8 +234,6 @@ class FlashAttentionFwd:
                              tr_start,
                              tr_end):
         """Update each core task map"""
-        if not self.valid:
-            return
         core_b_map[core_idx][0] = min(core_b_map[core_idx][0], b_start)
         if tr_end == 0:  # 跨head，但跨过的head不会被当前的core处理
             core_b_map[core_idx][1] = max(core_b_map[core_idx][1], b_end - 1)
@@ -263,8 +253,6 @@ class FlashAttentionFwd:
 
     def convert_py_dict_to_tik_tensor(self, core_b_map, core_b_tr_map):
         """Convert python dict to tik tensor"""
-        if not self.valid:
-            return None
         core_idx_to_batch_info = self.tik_instance.Tensor(
             "int32", (self.core_num, 2), name="core_idx_to_batch_info", scope=UB
         )
@@ -284,8 +272,6 @@ class FlashAttentionFwd:
 
     def get_core_task_info(self):
         """Get batch start, batch number, outer loop start and end of each NPU core"""
-        if not self.valid:
-            return None
         if self.core_num > self.B * self.Tr:
             self.core_num = self.B * self.Tr
 
@@ -325,8 +311,6 @@ class FlashAttentionFwd:
 
     def get_gm_offset(self, batch_start, batch_idx, h, w, block_h, block_idx):
         """Calc gm offset"""
-        if not self.valid:
-            return None
         gm_offset = (batch_start + batch_idx) * h * w + block_idx * block_h * self.N0
         return gm_offset
 
@@ -340,8 +324,6 @@ class FlashAttentionFwd:
         :param n:
         :return:
         """
-        if not self.valid:
-            return None
         m_aligned = self.tik_ops_utils.up_align_to_K0(m)
         n_aligned = self.tik_ops_utils.up_align_to_K0(n)
         n0 = 16
@@ -418,8 +400,6 @@ class FlashAttentionFwd:
         """Refer to Algorithm 2 line13
         mi_new = max(mi, mij), li_new = exp(mi-mi_new)*li + exp(mij - mi_new) * lij
         """
-        if not self.valid:
-            return None
         vec_len_aligned = self.tik_ops_utils.up_align_to_K0(vec_len)
         mi_new_ub = self.tik_instance.Tensor(FP16, (vec_len_aligned,), name="mi_new_ub", scope=UB)
         li_new_ub = self.tik_instance.Tensor(FP16, (vec_len_aligned,), name="li_new_ub", scope=UB)
@@ -501,8 +481,6 @@ class FlashAttentionFwd:
         :param o_gm_offset:
         :return: None
         """
-        if not self.valid:
-            return
         vec_gm_offset = (batch_start + batch_idx) * self.Nq + q_blk_idx * self.Br
         q_blk_h_aligned = self.tik_ops_utils.up_align_to_K0(q_blk_h)
         Pij_Vj_matmul_res_ub = self.tik_ops_utils.matmul_compute(Pij_l1_K1MK0_ed, Vj_l1_K1NK0_ed, q_blk_h,
@@ -593,8 +571,6 @@ class FlashAttentionFwd:
     def compute_in_each_kv_block(self, batch_start, batch_idx, kv_blk_idx, kv_blk_h,
                                  core_idx_to_tr_info, core_idx):
         """The forward computation in each outer loop"""
-        if not self.valid:
-            return
         kv_blk_h_aligned = self.tik_ops_utils.up_align_to_K0(kv_blk_h)
         kv_gm_offset = self.get_gm_offset(batch_start, batch_idx, self.N, self.d, self.Bc,
                                           kv_blk_idx)
@@ -661,9 +637,6 @@ class FlashAttentionFwd:
                                 kv_blk_h, q_blk_h, q_blk_idx, kv_blk_idx, Sij_ub_ws=None, Qi_l1_ws=None,
                                 lij_ub_ws=None, mij_ub_ws=None, tr_end=None):
         """The forward computation in each inner loop"""
-        if not self.valid:
-            return
-        kv_blk_h_aligned = self.tik_ops_utils.up_align_to_K0(kv_blk_h)
         q_blk_h_aligned = self.tik_ops_utils.up_align_to_K0(q_blk_h)
         qo_gm_offset = self.get_gm_offset(batch_start, batch_idx, self.Nq, self.d, self.Br, q_blk_idx)
         if Sij_ub_ws is None:
@@ -714,8 +687,6 @@ class FlashAttentionFwd:
 
     def compute_one_core(self, batch_start_sc, batch_num_sc, core_idx_to_tr_info, core_idx):
         """The computation of FlashAttention forward on each core"""
-        if not self.valid:
-            return
         with self.tik_instance.for_range(0, batch_num_sc, name="batch_index") as batch_idx:
             with self.tik_instance.for_range(0, self.Tc - 1, name="kv_blk_idx") as kv_blk_idx:
                 self.compute_in_each_kv_block(batch_start_sc, batch_idx, kv_blk_idx, self.Bc,
@@ -726,11 +697,6 @@ class FlashAttentionFwd:
 
     def compute_process(self):
         """The compute process of FlashAttention forward"""
-        if not self.valid:
-            return
-        self.init_gm()
-        self.tiling()
-        self.prepare_global_ones()
         core_idx_to_batch_info, core_idx_to_tr_info = self.get_core_task_info()
         with self.tik_instance.for_range(begint=0, endt=self.core_num, name="core_index",
                                          block_num=self.core_num) as core_idx:
