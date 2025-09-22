@@ -802,6 +802,9 @@ __aicore__ inline void CubeForward<TYPE, IF_BF16, WORKSPACE_TYPE>::Init(__gm__ u
     this->gm_O = gm_O;
 
     this->Y = Y;
+    if (this->Y == 0) {
+        return;
+    }
     this->F = F;
     this->B = B;
     this->N = N;
@@ -809,6 +812,9 @@ __aicore__ inline void CubeForward<TYPE, IF_BF16, WORKSPACE_TYPE>::Init(__gm__ u
     this->S2 = S2;
     this->D = D;
     this->nG = nG;
+    if (this->nG == 0) {
+        return;
+    }
     this->G = N / nG;
 
     this->qk_triangle = qk_triangle;
@@ -845,7 +851,12 @@ __aicore__ inline void CubeForward<TYPE, IF_BF16, WORKSPACE_TYPE>::Init(__gm__ u
     cur_core_index = get_block_idx();
     core_group_index = cur_core_index / Y;
     local_block_index = cur_core_index % Y;
-
+    if (N < 0 || L < 0) {
+        return
+    }
+    if (N > std::numeric_limits<int32_t>::max() / L) {
+        return
+    }
     row_per_batch = N * L;
     this->rowsum_gm = gm_rowsum;
     this->rowsum_diag = gm_rowsum_diag + cur_core_index * BASE_BLOCK_SIZE * 2 * MAX_SWITCH_TIME * 2;
