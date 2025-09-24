@@ -26,7 +26,6 @@ from ..utils import file_utils
 from ..utils import ModelInitError
 
 DIFFUSER_SAFETENSORS_WEIGHTS_NAME = "diffusion_pytorch_model.safetensors"
-WEIGHTS_NAME = "diffusion_pytorch_model.bin"
 
 
 class DiffusionModel(nn.Module):

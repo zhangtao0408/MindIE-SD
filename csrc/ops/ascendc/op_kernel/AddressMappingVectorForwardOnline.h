@@ -77,6 +77,27 @@ namespace Address {
         __aicore__ __inline__ void
         forward_addrMapping_pre(ForWardAddrOnline *addr, int64_t &addr_len, int64_t round_id)
         {
+            if (this->coreNum_ == 0) {
+                return;
+            }
+            if (this->ky_ == 0) {
+                return;
+            }
+            if (this->blockNumPerRow_ == 0) {
+                return;
+            }
+            if (this->blockNumPerCol_ == 0) {
+                return;
+            }
+            if (this->blockNumPerHead_ == 0) {
+                return;
+            }
+            if (this->blockNumPerBatch_ == 0) {
+                return;
+            }
+            if (this->headNum_ == 0) {
+                return;
+            }
             // 当前核计算起始块的索引
             int64_t skip_block = this->coreNum_ * this->blockNumPerRow_ * this->ky_;
             int64_t outer_row = (round_id * this->kx_) / this->blockNumPerRow_ * skip_block;
@@ -215,6 +236,9 @@ namespace Address {
          */
         __aicore__ __inline__ void set_local_info()
         {
+            if (this->vectorNum_ == 0) {
+                return;
+            }
             this->processLineNum_ = SIZE_128 / 2;    // 2 is value
             this->totalLines_ = this->batchSize_ * this->headNum_ * this->querySequenceLen_;
 
@@ -253,6 +277,9 @@ namespace Address {
                            FORWARD_SECTION_INFO &section)
         {
             int64_t diag_out_offset = this->coreIndex_ * this->ky_ * ATTENTION_SCORE_BLOCK_SIZE * MAX_SWITCH_TIME *2;
+            if (this->vectorIndex_ == 0) {
+                return;
+            }
             for (int64_t i = 0; i < src_len; ++i) {
                 int64_t b = addr[i].b;
                 int64_t n = addr[i].n;
@@ -309,6 +336,9 @@ namespace Address {
             int64_t index = 0;
             int64_t diag_out_offset = this->coreIndex_ * this->ky_ * ATTENTION_SCORE_BLOCK_SIZE * MAX_SWITCH_TIME*2;
             int64_t tri_block_num_per_column = this->blockNumPerCol_ - 2 * this->isOdd_;
+            if (this->vectorIndex_ == 0) {
+                return;
+            }
             for (int64_t i = 0; i < src_len; ++i) {
                 int64_t b = addr[i].b;
                 int64_t n = addr[i].n;
@@ -448,6 +478,9 @@ namespace Address {
             this->sparseMode_ = sparse_mode;
             this->blockNumPerCore_ = block_num_per_core;
             this->ky_ = ky;
+            if (ky == 0) {
+                return;
+            }
             this->kx_ = (ky != 0) ? (block_num_per_core / ky) : 0;
             this->isOdd_ = this->querySequenceLen_ / BASE_BLOCK_LENGTH / 2 % 2;    // 2 is index
         }
@@ -514,6 +547,9 @@ namespace Address {
          */
         __aicore__ __inline__ bool is_running(int64_t round_id)
         {
+            if (this->blockNumPerRow_ == 0) {
+                return;
+            }
             int64_t skip_block = this->coreNum_ * this->blockNumPerRow_ * this->ky_;
             int64_t outer_row = (round_id * this->kx_) / this->blockNumPerRow_ * skip_block;
             int64_t inner_row = this->coreIndex_ * this->ky_ * this->blockNumPerRow_;

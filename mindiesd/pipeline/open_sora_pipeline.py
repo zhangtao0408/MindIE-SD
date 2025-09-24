@@ -27,7 +27,6 @@ from ..schedulers import RFlowScheduler
 from ..utils import ParametersInvalid, ModelInitError
 
 torch_npu.npu.config.allow_internal_format = False
-NUM_FRAMES = 'num_frames'
 
 
 target_image_size = [(720, 1280), (512, 512)]

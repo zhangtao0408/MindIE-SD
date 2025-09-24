@@ -71,6 +71,27 @@ namespace Address {
         __aicore__ __inline__ void
         forward_addrMapping_pre(ForWardAddrOnline *addr, int64_t &addr_len, int64_t round_id)
         {
+            if (this->coreNum_ == 0) {
+                return;
+            }
+            if (this->ky_ == 0) {
+                return;
+            }
+            if (this->blockNumPerRow_ == 0) {
+                return;
+            }
+            if (this->blockNumPerColumn_ == 0) {
+                return;
+            }
+            if (this->blockNumPerHead_ == 0) {
+                return;
+            }
+            if (this->blockNumPerBatch_ == 0) {
+                return;
+            }
+            if (this->headNum_ == 0) {
+                return;
+            }
             // 当前核计算起始块的索引
             int64_t skip_block = this->coreNum_ * this->blockNumPerRow_ * this->ky_;
             int64_t outer_row = (round_id * this->kx_) / this->blockNumPerRow_ * skip_block;
@@ -168,6 +189,12 @@ namespace Address {
                     out + this->coreNum_ * this->blockNumPerCore_ * ATTENTION_SCORE_BLOCK_SIZE +
                     this->localCoreIndex_ * this->blockNumPerCore_ * ATTENTION_SCORE_BLOCK_SIZE;
 
+            if (this->gqaGroupNum_ == 0) {
+                return;
+            }
+            if (this->headNum_ == 0) {
+                return;
+            }
             for (int64_t i = 0; i < src_len; ++i) {
                 int64_t b = addr[i].b;
                 int64_t n = addr[i].n;
@@ -221,6 +248,12 @@ namespace Address {
             PhyAddrForwardCube1Online<T_LEFT, T_RIGHT, T_OUTPUT> *src, int64_t &src_len, int64_t round_id) {
             int64_t index = 0;
             int64_t tri_block_num_per_column = this->blockNumPerColumn_ - 2 * this->isOdd_;
+            if (this->gqaGroupNum_ == 0) {
+                return;
+            }
+            if (this->headNum_ == 0) {
+                return;
+            }
             for (int64_t i = 0; i < src_len && index < src_len; ++i) {
                 int64_t iR = addr[i].iR;
                 int64_t iC = addr[i].iC;
@@ -384,6 +417,12 @@ namespace Address {
             auto left_offset_round_odd = left + this->coreNum_ * this->blockNumPerCore_ * ATTENTION_SCORE_BLOCK_SIZE +
                     this->localCoreIndex_ * this->blockNumPerCore_ * ATTENTION_SCORE_BLOCK_SIZE;
 
+            if (this->gqaGroupNum_ == 0) {
+                return;
+            }
+            if (this->headNum_ == 0) {
+                return;
+            }
             for (int64_t i = 0; i < src_len; ++i) {
                 auto b = addr[i].b;
                 auto n = addr[i].n;
@@ -438,6 +477,12 @@ namespace Address {
             // 负载均衡的地址偏移
             int64_t index = 0;
             int64_t tri_blocks_per_column = this->blockNumPerColumn_ - 2 * this->isOdd_;
+            if (this->gqaGroupNum_ == 0) {
+                return;
+            }
+            if (this->headNum_ == 0) {
+                return;
+            }
             for (int64_t i = 0; i < src_len && index < src_len; ++i) {
                 // left、right、out的地址配置
                 int64_t iR = addr[i].iR;
@@ -624,6 +669,9 @@ namespace Address {
          */
         __aicore__ __inline__ bool is_running(int64_t round_id)
         {
+            if (this->blockNumPerRow_ == 0) {
+                return;
+            }
             int64_t skip_block = this->coreNum_ * this->blockNumPerRow_ * this->ky_;
             int64_t outer_row = (round_id * this->kx_) / this->blockNumPerRow_ * skip_block;
             int64_t inner_row = this->localCoreIndex_ * this->ky_ * this->blockNumPerRow_;
@@ -643,6 +691,12 @@ namespace Address {
         __aicore__ __inline__ void set_tiling(int64_t core_num, int64_t local_core_index,
             int64_t block_num_per_core, int64_t ky)
         {
+            if (this->ky_ == 0) {
+                return;
+            }
+            if (this->blockNumPerCore_ == 0) {
+                return;
+            }
             // 初始化
             this->coreNum_ = core_num;
             this->localCoreIndex_ = local_core_index;
