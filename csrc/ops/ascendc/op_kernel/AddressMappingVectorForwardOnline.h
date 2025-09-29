@@ -548,7 +548,7 @@ namespace Address {
         __aicore__ __inline__ bool is_running(int64_t round_id)
         {
             if (this->blockNumPerRow_ == 0) {
-                return;
+                return false;
             }
             int64_t skip_block = this->coreNum_ * this->blockNumPerRow_ * this->ky_;
             int64_t outer_row = (round_id * this->kx_) / this->blockNumPerRow_ * skip_block;

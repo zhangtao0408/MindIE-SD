@@ -191,14 +191,13 @@ ge::graphStatus AscendLaserAttentionTiling::Tiling4LaserAttention(gert::TilingCo
         return ge::GRAPH_FAILED;
     }
     int32_t inputNum = context->GetComputeNodeInputNum();
-    if (inputNum < 4) {
+    if (inputNum < 3) {
         return ge::GRAPH_FAILED;
     }
     const auto queryShape = context->GetInputShape(0);
     const auto keyShape = context->GetInputShape(1);
     const auto valueShape = context->GetInputShape(2);
-    const auto maskShape = context->GetInputShape(3);
-    if (queryShape == nullptr || keyShape == nullptr || valueShape == nullptr || maskShape == nullptr) {
+    if (queryShape == nullptr || keyShape == nullptr || valueShape == nullptr) {
         return ge::GRAPH_FAILED;
     }
     const auto pScale = context->GetAttrs()->GetAttrPointer<float>(0);
@@ -219,9 +218,6 @@ ge::graphStatus AscendLaserAttentionTiling::Tiling4LaserAttention(gert::TilingCo
     int32_t vSeqLength = valueShape->GetStorageShape().GetDim(2);
 
     int32_t maskSeqLength = 0;
-    if (maskShape != nullptr) {
-        maskSeqLength = maskShape->GetStorageShape().GetDim(0);
-    }
 
     tilingData.set_batchSize(batchSize);
     tilingData.set_headNum(headNum);
@@ -234,7 +230,7 @@ ge::graphStatus AscendLaserAttentionTiling::Tiling4LaserAttention(gert::TilingCo
     tilingData.set_maskSeqLength(maskSeqLength);
     tilingData.set_scale(*pScale);
 
-    bool isTriangle = maskShape != nullptr;
+    bool isTriangle = false;
     tilingData.set_isTriangle(isTriangle);
     int32_t attenType = 0;
     int32_t sparseMode = 0;

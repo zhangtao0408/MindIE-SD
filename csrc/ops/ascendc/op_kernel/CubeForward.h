@@ -16,6 +16,8 @@
 #ifndef __CUBEFORWARD_H__
 #define __CUBEFORWARD_H__
 
+#include <cstdint>
+#include <limits>
 #include "ppmatmul_const.h"
 #include "AddressMappingForwardOnline.h"
 #include "kernel_operator.h"
@@ -852,10 +854,10 @@ __aicore__ inline void CubeForward<TYPE, IF_BF16, WORKSPACE_TYPE>::Init(__gm__ u
     core_group_index = cur_core_index / Y;
     local_block_index = cur_core_index % Y;
     if (N < 0 || L < 0) {
-        return
+        return;
     }
     if (N > std::numeric_limits<int32_t>::max() / L) {
-        return
+        return;
     }
     row_per_batch = N * L;
     this->rowsum_gm = gm_rowsum;
