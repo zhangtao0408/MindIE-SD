@@ -166,7 +166,7 @@ class TikOpsUtils:
             self.tik_instance.broadcast_ub_to_l0c(broadcast_l0c, vec_ub, 1, M // 16, 1, 1)
             broadcast_ub = self.tik_instance.Tensor(FP16, (16, M), name="broadcast_ub", scope=UB)
             self.cont_data_mv_1_bust(dst=broadcast_ub, src=broadcast_l0c, burst=M * 16 * 2 // 512)
-            # (M // N0, 16, N0) -> (M, 16), N0 = 16
+            # 将(M // N0, 16, N0)转换为(M, 16), 其中N0为16
             self.tik_instance.vec_trans(dst_ub, broadcast_ub, M // 16, 1, 1)
         return dst_ub
 

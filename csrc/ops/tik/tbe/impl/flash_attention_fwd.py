@@ -335,7 +335,7 @@ class FlashAttentionFwd:
         with self.tik_instance.new_stmt_scope(disable_sync=False):
             mn0_block_max = self.tik_instance.Tensor(FP16, (m_aligned, n0), name="mn0_block_max", scope=UB)
             self.cont_data_mv_1_bust(dst=mn0_block_max, src=Sij_ub, burst=m_aligned) # 用第一个(m, n0)始化，少一次duplicate和max
-            # with self.tik_instance.for_range(1, loop_times) as idx:
+
             for idx in range(1, loop_times):
                 offset = idx * m_aligned * n0
                 self.tik_ops_utils.vec_and_vec_ele_wise(self.tik_instance.vec_max,
@@ -360,7 +360,7 @@ class FlashAttentionFwd:
                 else:
                     self.tik_instance.vec_max(mask, mn0_block_max, mn0_block_max, Sij_ub[offset1], m_aligned, 1, 1, 1)
             self.tik_ops_utils.vec_reduce(self.tik_instance.vcgmax, mij_ub, mn0_block_max, m_aligned * n0)
-        # Sij - mij
+
         with self.tik_instance.new_stmt_scope(disable_sync=False):
             broadcast_mij_ub = self.tik_ops_utils.broadcast_vec_from_M_to_MN0(mij_ub)
             for idx in range(n1):
@@ -370,9 +370,6 @@ class FlashAttentionFwd:
                                                         Sij_ub[offset],
                                                         broadcast_mij_ub,
                                                         m_aligned * n0)
-        # exp
-        # self.tik_ops_utils.vec_ele_wise(self.tik_instance.vec_exp,
-        #                                 Sij_ub, Sij_ub, m_aligned * n_aligned)
         # fast exp
         self.tik_ops_utils.vec_and_scalar_ele_wise(self.tik_instance.vec_muls,
                                                    Sij_ub, Sij_ub, 1 / 256.0, m_aligned * n_aligned)
@@ -403,15 +400,12 @@ class FlashAttentionFwd:
         vec_len_aligned = self.tik_ops_utils.up_align_to_K0(vec_len)
         mi_new_ub = self.tik_instance.Tensor(FP16, (vec_len_aligned,), name="mi_new_ub", scope=UB)
         li_new_ub = self.tik_instance.Tensor(FP16, (vec_len_aligned,), name="li_new_ub", scope=UB)
-        # 1 calculate mi_new = max(mi, mij)
+
         self.tik_ops_utils.vec_and_vec_ele_wise(self.tik_instance.vec_max,
                                                 mi_new_ub,
                                                 mi_old_ub,
                                                 mij_ub,
                                                 vec_len_aligned)
-
-        # 2 calculate li_new = exp(mi-mi_new)*li + exp(mij-mi_new)*lij
-        # 2.1 相减，求指数
         self.tik_ops_utils.vec_and_vec_ele_wise(self.tik_instance.vec_sub,
                                                 mi_old_ub,
                                                 mi_old_ub,
@@ -421,8 +415,6 @@ class FlashAttentionFwd:
                                         mi_old_ub,
                                         mi_old_ub,
                                         vec_len_aligned)  # exp(mi-mi_new)
-
-        # 2.2 相减，求指数
         self.tik_ops_utils.vec_and_vec_ele_wise(self.tik_instance.vec_sub,
                                                 mij_ub,
                                                 mij_ub,
@@ -433,7 +425,6 @@ class FlashAttentionFwd:
                                         mij_ub,
                                         vec_len_aligned) # exp(mij-mi_new)
 
-        # 2.3 相乘，相加 exp(m_ij_ub-mi_new)*li + exp(m_ij_ub-mi_new) * lij
         with self.tik_instance.new_stmt_scope(disable_sync=False):
             mul_li_ub = self.tik_instance.Tensor(FP16, (vec_len_aligned,), scope=UB, name="mul_li_ub")
             mul_lij_ub = self.tik_instance.Tensor(FP16, (vec_len_aligned,), scope=UB, name="mul_lij_ub")
@@ -488,13 +479,12 @@ class FlashAttentionFwd:
                                                                  N1MN0_to_MN=False)  # Pij*Vj
         n1, m, n0 = Pij_Vj_matmul_res_ub.shape
         # 第一次外循环时，不用走更新逻辑， 减少的无用计算
-        # calculate mi_new = mij, li_new=lij. Oi <- Pij*Vj/Li_new
         with self.tik_instance.if_scope(kv_blk_idx == 0):
             self.tik_ops_utils.move_vector_from_ub_to_gm(self.l_gm, lij_ub, vec_gm_offset, q_blk_h_aligned)
             self.tik_ops_utils.move_vector_from_ub_to_gm(self.m_gm, mij_ub, vec_gm_offset, q_blk_h_aligned)
             li_new_rec_ub = self.tik_ops_utils.calc_vec_rec(lij_ub, q_blk_h_aligned)
             broadcast_li_new_rec_ub = self.tik_ops_utils.broadcast_vec_from_M_to_MN0(li_new_rec_ub)
-            # with self.tik_instance.for_range(0, n1) as idx:
+
             for idx in range(0, n1):
                 offset = idx * m * n0
                 self.tik_ops_utils.vec_and_vec_ele_wise(self.tik_instance.vec_mul,

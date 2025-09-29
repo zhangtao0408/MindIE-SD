@@ -88,14 +88,14 @@ def check_input_params(input_params):
     if not isinstance(value, torch.Tensor):
         raise ParametersInvalid(f"The data type of input value must be torch.Tensor, but got {type(value)}.")
     if query.dim() != 4:
-        raise ParametersInvalid(f"The dimensional of input query must be a 4, but got {query.dim()}.")
+        raise ParametersInvalid(f"The dimensional of input query must be 4, but got {query.dim()}.")
     if key.dim() != 4:
-        raise ParametersInvalid(f"The dimensional of input key must be a 4, but got {key.dim()}.")
+        raise ParametersInvalid(f"The dimensional of input key must be 4, but got {key.dim()}.")
     if value.dim() != 4:
-        raise ParametersInvalid(f"The dimensional of input value must be a 4, but got {value.dim()}.")
+        raise ParametersInvalid(f"The dimensional of input value must be 4, but got {value.dim()}.")
     if not isinstance(fused, bool):
         raise ParametersInvalid(f"The data type of input fused must be bool, but got {type(fused)}.")
     if attn_mask is not None and not isinstance(attn_mask, torch.Tensor):
         raise ParametersInvalid(f"The data type of input attn_mask must be torch.Tensor, but got {type(attn_mask)}.")
     if scale is not None and not isinstance(scale, float):
-        raise ParametersInvalid(f"The data type of input scale must be bool, but got {type(scale)}.")
+        raise ParametersInvalid(f"The data type of input scale must be float, but got {type(scale)}.")

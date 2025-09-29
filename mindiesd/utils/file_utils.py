@@ -100,7 +100,7 @@ def check_path_is_none(path: str):
 
 def check_path_is_link(path: str):
     if os.path.islink(os.path.normpath(path)):
-        logger.warning(f"The path:{os.path.relpath(path)} is a symbolic link file.")
+        raise ParametersInvalid(f"The path:{os.path.relpath(path)} is a symbolic link file.")
 
 
 def check_path_length_lt(path: str, max_path_length=MAX_PATH_LENGTH):
@@ -117,10 +117,14 @@ def check_file_size_lt(path: str, max_file_size=MAX_FILE_SIZE):
 def check_owner(path: str):
     path_stat = os.stat(path)
     path_owner, path_gid = path_stat.st_uid, path_stat.st_gid
-    user_check = path_owner == os.getuid() and path_owner == os.geteuid()
-    if not (os.geteuid() == 0 or path_gid in os.getgroups() or user_check):
-        logger.warning(f"The path:{os.path.relpath(path)} is not owned by current user or root.")
-    
+    cur_uid = os.geteuid()
+    cur_gid = os.getgid()
+    if not (cur_uid == 0 or cur_uid == path_owner or path_gid == cur_gid):
+        raise ParametersInvalid(f"The current user does not have permission to access the path:{path}. "
+                                "Because he is not root or the path owner, "
+                                "and not in the same user group with the path owner. "
+                                "Please check and make sure to satisfy at least one of the conditions above.")
+
 
 def check_max_permission(file_path: str, permission_mode=0o640):
     # check permission

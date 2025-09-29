@@ -21,7 +21,6 @@ import os
 from pathlib import Path
 
 import torch
-from ...utils.get_platform import get_npu_device, NPUDevice
 from ...utils.exception import ParametersInvalid
 from ...utils import logger, file_utils
 
@@ -55,11 +54,11 @@ def matmul_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=False, of
     if op_type != "matmulv2":
         logger.warning(f"Unsupported op_type: {op_type}. Currently only use 'matmulv2', 'matmulv3' needs to be fixed.")
     
-    return _matmulv2_forward(x1, x2, bias, transpose_x1, transpose_x2, offset_x, offset_w, enable_hf32)
+    return _matmulv2_forward(x1, x2, bias, transpose_x1, transpose_x2, offset_x, offset_w)
 
 
 def _matmulv2_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=False,
-                      offset_x=0, offset_w=None, enable_hf32=False):
+                      offset_x=0, offset_w=None):
     return torch.ops.mindie.matmulv2_mindie_sd(
         input_x1=x1,
         input_x2=x2,

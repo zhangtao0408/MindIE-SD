@@ -33,8 +33,8 @@ at::Tensor matmulv2_mindie_sd_impl_npu(
         throw std::invalid_argument("The first input dimension of Matmul must be 2 but got " + str(x1_dim));
     }
     size_t x2_dim = input_x2.sizes().size();
-    if (x2_dim != 2 and x2_dim != 1) {
-        throw std::invalid_argument("The second input dimension of Matmul must be 1 or 2 but got " + str(x2_dim));
+    if (x2_dim != 2) {
+        throw std::invalid_argument("The second input dimension of Matmul must be 2 but got " + str(x2_dim));
     }
     bool transpose_x1 = transpose_x1_opt.value_or(false);
     bool transpose_x2 = transpose_x2_opt.value_or(false);
