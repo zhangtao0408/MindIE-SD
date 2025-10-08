@@ -282,19 +282,29 @@ static ge::graphStatus AscendLaserAttentionTilingFunc(gert::TilingContext* conte
         context->SetBlockDim(aicNum);
     }
     auto workspaces = context->GetWorkspaceSizes(1);
-    auto rowSumSize = tiling.tilingData.get_batchSize() *
-        tiling.tilingData.get_headNum() * tiling.tilingData.get_seqSize() * sizeof(float);
-    workspaces[0] = tiling.tilingData.get_coreGroupNum() *
-        tiling.tilingData.get_coreNumPerGroup() * 128 * 128 * 32 * 2 * 4 +    // 128、32、2、4 is offset
-        tiling.tilingData.get_coreGroupNum() *
-        tiling.tilingData.get_coreNumPerGroup() * 256 * 128 * 8 * 2 * 4 * 2 +    // 256、128、8、2、4 is offset
-        rowSumSize + ascendcPlatform.GetLibApiWorkSpaceSize();
+
+    size_t coreGrouNum = static_cast<size_t>(tiling.tilingData.get_coreGroupNum());
+    size_t coreNumPerGroup = static_cast<size_t>(tiling.tilingData.get_coreNumPerGroup());
+    size_t batchSize = static_cast<size_t>(tiling.tilingData.get_batchSize());
+    size_t headNum = static_cast<size_t>(tiling.tilingData.get_headNum());
+    size_t seqSize = static_cast<size_t>(tiling.tilingData.get_seqSize());
+    size_t workspaceSize = static_cast<size_t>(ascendcPlatform.GetLibApiWorkSpaceSize());
+
+    auto groupNum = coreGrouNum * coreNumPerGroup;
+    auto rowSumSize = batchSize * headNum * seqSize * sizeof(float);
+    workspaces[0] = groupNum * 128 * 128 * 32 * 2 * 4 +    // 128、32、2、4 is offset
+                    groupNum * 256 * 128 * 8 * 2 * 4 * 2 +    // 256、128、8、2、4 is offset
+                    rowSumSize + workspaceSize;
 
     tiling.tilingData.SaveToBuffer(context->GetRawTilingData()->GetData(),
         context->GetRawTilingData()->GetCapacity());
     context->GetRawTilingData()->SetDataSize(tiling.tilingData.GetDataSize());
 
-    auto dtype = context->GetInputTensor(0)->GetDataType();
+    const auto inputData = context->GetInputTensor(0);
+    if (inputData == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
+    auto dtype = inputData->GetDataType();
     if (dtype == ge::DT_BF16) {
         context->SetTilingKey(1);
     } else {

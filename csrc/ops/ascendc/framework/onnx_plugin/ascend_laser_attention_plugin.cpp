@@ -20,6 +20,8 @@ namespace domi {
     // Onnx ParseParams
     Status ParseParamAscendLaserAttention(const ge::Operator& opSrc, ge::Operator& opDest)
     {
+        (void) opSrc;
+        (void) opDest;
         return SUCCESS;
     }
 
