@@ -75,7 +75,7 @@ class EnvVar:
     
     mindie_log_verbose: str = os.getenv("MINDIE_LOG_VERBOSE", "true")
 
-    mindie_log_rotate: str = os.getenv("MINDIE_LOG_ROTATE", "")
+    mindie_log_rotate: str = os.getenv("MINDIE_LOG_ROTATE", "-s 30 -fs 20 -r 10")
 
     disable_log: bool = False
 
@@ -87,7 +87,7 @@ class EnvVar:
 
     component_log_path: str = "~/mindie/log/"
 
-    component_log_verbose: str = "false"
+    component_log_verbose: str = "true"
 
     rotate_cycle: str = "daily"
 
