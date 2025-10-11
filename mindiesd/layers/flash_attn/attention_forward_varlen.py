@@ -1,4 +1,4 @@
-# Copyright (c) Huawei Technologies Co., Ltd. 2023. All rights reserved.
+# Copyright (c) Huawei Technologies Co., Ltd. 2025. All rights reserved.
 # You can use this software according to the terms and conditions of the Mulan PSL v2.
 # You may obtain a copy of Mulan PSL v2 at:
 #          http://license.coscl.org.cn/MulanPSL2
@@ -55,8 +55,8 @@ def attention_forward_varlen(
         q: torch.Tensor,
         k: torch.Tensor,
         v: torch.Tensor,
-        cu_seqlens_q: torch.Tensor,
-        cu_seqlens_k: torch.Tensor,
+        cu_seqlens_q: list[torch.Tensor],
+        cu_seqlens_k: list[torch.Tensor],
         max_seqlen_q: Optional[int] = None,
         max_seqlen_k: Optional[int] = None,
         dropout_p: float = 0.0,
@@ -69,6 +69,44 @@ def attention_forward_varlen(
         return_attn_probs: Optional[bool] = None,
         block_table: Optional[torch.Tensor] = None,
 ):
+    """
+    Attention forward function for npu. Input layout must be 'BSND'.
+    Args:
+        q ('torch.Tensor'):
+            The input query of attention calculation formula.
+        k ('torch.Tensor'):
+            The input key of attention calculation formula.
+        v ('torch.Tensor'):
+            The input value of attention calculation formula.
+        cu_seqlens_q ('list[torch.Tensor]'):
+            (batch_size + 1,), dtype torch.int32. The cumulative sequence length for q.
+        cu_seqlens_k ('list[torch.Tensor]'):
+            (batch_size + 1,), dtype torch.int32. The cumulative sequence length for k.
+        max_seqlen_q ('int', *optional*, defaults to `None`):
+            Reserved for future use (planned for regularization).
+        max_seqlen_k ('int', *optional*, defaults to `None`):
+            Reserved for future use (planned for regularization).
+        dropout_p ('float'):
+            Dropout probability.
+        softmax_scale ('float', *optional*, defaults to `None`):
+            The input scale of attention calculation formula.
+        causal ('bool', defaults to False):
+            Reserved for future use (planned for regularization).
+        window_size ('int', *optional*, defaults to `None`):
+            Reserved for future use (planned for regularization).
+        softcap: ('float', *optional*, defaults to `None`). 
+            Reserved for future use (planned for regularization).
+        alibi_slopes ('torch.Tensor', *optional*, defaults to `None`):
+            Reserved for future use (planned for regularization).
+        deterministic ('bool', *optional*, defaults to `None`):
+            Reserved for future use (planned for regularization).
+        return_attn_probs ('bool', *optional*, defaults to `None`): 
+            Reserved for future use (planned for regularization).
+        block_table ('torch.Tensor', *optional*, defaults to `None`):
+            Reserved for future use (planned for regularization).
+    Return:
+        (total, nheads, headdim).
+    """
     validate_varlen_attention_inputs(q, k, v,
                                      max_seqlen_q, max_seqlen_k, dropout_p, window_size,
                                      softcap, alibi_slopes, deterministic,
