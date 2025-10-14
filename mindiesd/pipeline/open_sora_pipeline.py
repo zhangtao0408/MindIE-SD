@@ -40,15 +40,15 @@ MAX_PROMPT_LENGTH = 1024 # the limits of open-sora1.2
 def check_init_input(input_models, input_params):
     text_encoder, tokenizer, transformer, vae, scheduler = input_models
     num_frames, image_size, fps, dtype = input_params
-    if not isinstance(text_encoder, T5EncoderModel):
+    if text_encoder.__class__.__name__ != "T5EncoderModel":
         raise ParametersInvalid(f"The data type of input text_encoder must be T5EncoderModel, but got {type(text_encoder)}.")
-    if not isinstance(tokenizer, T5TokenizerFast):
+    if tokenizer.__class__.__name__ != "T5TokenizerFast":
         raise ParametersInvalid(f"The data type of input tokenizer must be T5TokenizerFast, but got {type(tokenizer)}.")
-    if not isinstance(transformer, STDiT3):
+    if transformer.__class__.__name__ != "STDiT3":
         raise ParametersInvalid(f"The data type of input transformer must be STDiT3, but got {type(transformer)}.")
-    if not isinstance(vae, VideoAutoencoder):
+    if vae.__class__.__name__ != "VideoAutoencoder":
         raise ParametersInvalid(f"The data type of input vae must be VideoAutoencoder, but got {type(vae)}.")
-    if not isinstance(scheduler, RFlowScheduler):
+    if scheduler.__class__.__name__ != "RFlowScheduler":
         raise ParametersInvalid(f"The data type of input scheduler must be RFlowScheduler, but got {type(scheduler)}.")
     if not isinstance(num_frames, int):
         raise ParametersInvalid(f"The data type of input num_frames must be int, but got {type(num_frames)}.")
