@@ -10,7 +10,7 @@
 import os
 import sys
 from functools import partial
-from collections import defaultdict
+from collections import defaultdict, namedtuple
 from tbe import tik
 import te.platform as tbe_platform
 from tbe.common.platform import get_soc_spec
@@ -22,6 +22,21 @@ from constants import GM
 from constants import L1
 from constants import UB
 from tik_ops_utils import TikOpsUtils
+
+MLParams = namedtuple("MLParams", [
+    "Pij_l1_K1MK0_ed", "Vj_l1_K1NK0_ed", 
+    "mij_ub", "lij_ub", "batch_start",
+    "batch_idx", "kv_blk_idx", "kv_blk_h",
+    "q_blk_idx", "q_blk_h", "o_gm_offset"
+])
+
+BlockParams = namedtuple("BlockParams", [
+    "KjT_l1_K1MK0_ed", "Vj_l1_K1NK0_ed", 
+    "batch_idx", "batch_start", "kv_blk_h",
+    "q_blk_h", "q_blk_idx", "kv_blk_idx",
+    "Sij_ub_ws", "Qi_l1_ws", "lij_ub_ws",
+    "mij_ub_ws", "tr_end"
+])
 
 
 class FlashAttentionFwd:
@@ -445,44 +460,28 @@ class FlashAttentionFwd:
                                                     vec_len_aligned)
         return mi_new_ub, li_new_ub
 
-    def update_o_m_l(self,
-                     Pij_l1_K1MK0_ed,
-                     Vj_l1_K1NK0_ed,
-                     mij_ub,
-                     lij_ub,
-                     batch_start,
-                     batch_idx,
-                     kv_blk_idx,
-                     kv_blk_h,
-                     q_blk_idx,
-                     q_blk_h,
-                     o_gm_offset):
+    def update_o_m_l(self, 
+                     inputs: MLParams):
         """Refer to Algorithm 2 line13 and line15 in FlashAttention
         load o m l from gm and update them in ub, then write them back to gm
-        :param Pij_l1_K1MK0_ed: input tensor with shape of (Bc // 16, Br, 16)
-        :param Vj_l1_K1NK0_ed: input tensor with shape of (d // 16, Bc, 16)
-        :param mij_ub: input tensor with shape of (Br)
-        :param lij_ub: input tensor with shape of (Br)
-        :param batch_start:
-        :param batch_idx:
-        :param kv_blk_idx:
-        :param kv_blk_h:
-        :param q_blk_idx:
-        :param q_blk_h:
-        :param o_gm_offset:
+        :param 
+            inputs.Pij_l1_K1MK0_ed: input tensor with shape of (Bc // 16, Br, 16)
+            inputs.Vj_l1_K1NK0_ed: input tensor with shape of (d // 16, Bc, 16)
+            inputs.mij_ub: input tensor with shape of (Br)
+            inputs.lij_ub: input tensor with shape of (Br)
         :return: None
         """
-        vec_gm_offset = (batch_start + batch_idx) * self.Nq + q_blk_idx * self.Br
-        q_blk_h_aligned = self.tik_ops_utils.up_align_to_K0(q_blk_h)
-        Pij_Vj_matmul_res_ub = self.tik_ops_utils.matmul_compute(Pij_l1_K1MK0_ed, Vj_l1_K1NK0_ed, q_blk_h,
-                                                                 kv_blk_h, self.actual_d,
+        vec_gm_offset = (inputs.batch_start + inputs.batch_idx) * self.Nq + inputs.q_blk_idx * self.Br
+        q_blk_h_aligned = self.tik_ops_utils.up_align_to_K0(inputs.q_blk_h)
+        Pij_Vj_matmul_res_ub = self.tik_ops_utils.matmul_compute(inputs.Pij_l1_K1MK0_ed, inputs.Vj_l1_K1NK0_ed, inputs.q_blk_h,
+                                                                 inputs.kv_blk_h, self.actual_d,
                                                                  N1MN0_to_MN=False)  # Pij*Vj
         n1, m, n0 = Pij_Vj_matmul_res_ub.shape
         # 第一次外循环时，不用走更新逻辑， 减少的无用计算
-        with self.tik_instance.if_scope(kv_blk_idx == 0):
-            self.tik_ops_utils.move_vector_from_ub_to_gm(self.l_gm, lij_ub, vec_gm_offset, q_blk_h_aligned)
-            self.tik_ops_utils.move_vector_from_ub_to_gm(self.m_gm, mij_ub, vec_gm_offset, q_blk_h_aligned)
-            li_new_rec_ub = self.tik_ops_utils.calc_vec_rec(lij_ub, q_blk_h_aligned)
+        with self.tik_instance.if_scope(inputs.kv_blk_idx == 0):
+            self.tik_ops_utils.move_vector_from_ub_to_gm(self.l_gm, inputs.lij_ub, vec_gm_offset, q_blk_h_aligned)
+            self.tik_ops_utils.move_vector_from_ub_to_gm(self.m_gm, inputs.mij_ub, vec_gm_offset, q_blk_h_aligned)
+            li_new_rec_ub = self.tik_ops_utils.calc_vec_rec(inputs.lij_ub, q_blk_h_aligned)
             broadcast_li_new_rec_ub = self.tik_ops_utils.broadcast_vec_from_M_to_MN0(li_new_rec_ub)
 
             for idx in range(0, n1):
@@ -492,7 +491,7 @@ class FlashAttentionFwd:
                                                         Pij_Vj_matmul_res_ub[offset],
                                                         broadcast_li_new_rec_ub,
                                                         m * n0)
-            self.tik_instance.data_move(dst=self.O_gm[o_gm_offset], src=Pij_Vj_matmul_res_ub, sid=0,
+            self.tik_instance.data_move(dst=self.O_gm[inputs.o_gm_offset], src=Pij_Vj_matmul_res_ub, sid=0,
                                         nburst=self.N1, burst=q_blk_h_aligned * self.N0 // 16,
                                         src_stride=0, dst_stride=(self.Nq - q_blk_h_aligned) * self.N0 // 16)
 
@@ -504,12 +503,12 @@ class FlashAttentionFwd:
             self.tik_ops_utils.move_vector_from_gm_to_ub(li_ub, self.l_gm, vec_gm_offset, q_blk_h_aligned)
 
             # 更新 l, m
-            mi_new_ub, li_new_ub = self.update_m_l(mi_ub, mij_ub, li_ub, lij_ub, q_blk_h_aligned)
+            mi_new_ub, li_new_ub = self.update_m_l(mi_ub, inputs.mij_ub, li_ub, inputs.lij_ub, q_blk_h_aligned)
             self.tik_ops_utils.move_vector_from_ub_to_gm(self.l_gm, li_new_ub, vec_gm_offset, q_blk_h_aligned)
             self.tik_ops_utils.move_vector_from_ub_to_gm(self.m_gm, mi_new_ub, vec_gm_offset, q_blk_h_aligned)
 
             exp_mi_sub_mi_new = mi_ub
-            exp_mij_sub_mi_new = mij_ub
+            exp_mij_sub_mi_new = inputs.mij_ub
             li_new_rec_ub = self.tik_ops_utils.calc_vec_rec(li_new_ub, q_blk_h_aligned)
             self.tik_ops_utils.vec_and_vec_ele_wise(self.tik_instance.vec_mul,
                                                     li_ub,
@@ -529,7 +528,7 @@ class FlashAttentionFwd:
                                                     q_blk_h_aligned)
             scale2 = exp_mij_sub_mi_new
             Oi_ub = self.tik_instance.Tensor(FP16, (n1, m, n0), name="Oi_ub", scope=UB)
-            self.tik_instance.data_move(dst=Oi_ub, src=self.O_gm[o_gm_offset],
+            self.tik_instance.data_move(dst=Oi_ub, src=self.O_gm[inputs.o_gm_offset],
                                         sid=0, nburst=self.N1, burst=m * self.N0 // 16,
                                         src_stride=(self.Nq - m) * self.N0 // 16, dst_stride=0)
             broadcast_scale1 = self.tik_ops_utils.broadcast_vec_from_M_to_MN0(scale1)
@@ -554,7 +553,7 @@ class FlashAttentionFwd:
                                                     Oi_ub,
                                                     Pij_Vj_matmul_res_ub,
                                                     m * n1 * n0)
-            self.tik_instance.data_move(dst=self.O_gm[o_gm_offset], src=Oi_ub, sid=0,
+            self.tik_instance.data_move(dst=self.O_gm[inputs.o_gm_offset], src=Oi_ub, sid=0,
                                         nburst=self.N1, burst=q_blk_h_aligned * self.N0 // 16,
                                         src_stride=0, dst_stride=(self.Nq - q_blk_h_aligned) * self.N0 // 16)
 
@@ -609,27 +608,63 @@ class FlashAttentionFwd:
                                                              N1MN0_to_MN=False, workspace=Sij_ub_N1MN0)  # Qi*KjT
 
             with self.tik_instance.for_range(tr_start_s, tr_end_s - 1, name="q_blk_idx") as q_blk_idx:
-                self.compute_in_each_q_block(KjT_l1_K1MK0_ed, Vj_l1_K1NK0_ed, batch_idx,
-                                             batch_start,
-                                             kv_blk_h, self.Br, q_blk_idx, kv_blk_idx,
-                                             Sij_ub_ws=Sij_ub_N1MN0, Qi_l1_ws=Qi_l1_K1MK0_ed,
-                                             lij_ub_ws=lij_ub, mij_ub_ws=mij_ub, tr_end=tr_end_s-2)
+                inputs = BlockParams(
+                    KjT_l1_K1MK0_ed=KjT_l1_K1MK0_ed,
+                    Vj_l1_K1NK0_ed=Vj_l1_K1NK0_ed,
+                    batch_idx=batch_idx,
+                    batch_start=batch_start,
+                    kv_blk_h=kv_blk_h,
+                    q_blk_h=self.Br,
+                    q_blk_idx=q_blk_idx,
+                    kv_blk_idx=kv_blk_idx,
+                    Sij_ub_ws=Sij_ub_N1MN0,
+                    Qi_l1_ws=Qi_l1_K1MK0_ed,
+                    lij_ub_ws=lij_ub,
+                    mij_ub_ws=mij_ub,
+                    tr_end=tr_end_s-2
+                )
+                self.compute_in_each_q_block(inputs)
         with self.tik_instance.if_scope(tr_end_s - 1 == self.Tr - 1):
-            self.compute_in_each_q_block(KjT_l1_K1MK0_ed, Vj_l1_K1NK0_ed, batch_idx,
-                                         batch_start,
-                                         kv_blk_h, self.last_Br, tr_end_s - 1, kv_blk_idx)
+            inputs = BlockParams(
+                KjT_l1_K1MK0_ed=KjT_l1_K1MK0_ed,
+                Vj_l1_K1NK0_ed=Vj_l1_K1NK0_ed,
+                batch_idx=batch_idx,
+                batch_start=batch_start,
+                kv_blk_h=kv_blk_h,
+                q_blk_h=self.last_Br,
+                q_blk_idx=tr_end_s - 1,
+                kv_blk_idx=kv_blk_idx,
+                Sij_ub_ws=None,
+                Qi_l1_ws=None,
+                lij_ub_ws=None,
+                mij_ub_ws=None,
+                tr_end=None
+            )
+            self.compute_in_each_q_block(inputs)
         with self.tik_instance.else_scope():
-            self.compute_in_each_q_block(KjT_l1_K1MK0_ed, Vj_l1_K1NK0_ed, batch_idx,
-                                         batch_start,
-                                         kv_blk_h, self.Br, tr_end_s - 1, kv_blk_idx)
+            inputs = BlockParams(
+                KjT_l1_K1MK0_ed=KjT_l1_K1MK0_ed,
+                Vj_l1_K1NK0_ed=Vj_l1_K1NK0_ed,
+                batch_idx=batch_idx,
+                batch_start=batch_start,
+                kv_blk_h=kv_blk_h,
+                q_blk_h=self.Br,
+                q_blk_idx=tr_end_s - 1,
+                kv_blk_idx=kv_blk_idx,
+                Sij_ub_ws=None,
+                Qi_l1_ws=None,
+                lij_ub_ws=None,
+                mij_ub_ws=None,
+                tr_end=None
+            )
+            self.compute_in_each_q_block(inputs)
 
-    def compute_in_each_q_block(self, KjT_l1_K1MK0_ed, Vj_l1_K1NK0_ed, batch_idx, batch_start,
-                                kv_blk_h, q_blk_h, q_blk_idx, kv_blk_idx, Sij_ub_ws=None, Qi_l1_ws=None,
-                                lij_ub_ws=None, mij_ub_ws=None, tr_end=None):
+    def compute_in_each_q_block(self, 
+                                inputs: BlockParams):
         """The forward computation in each inner loop"""
-        q_blk_h_aligned = self.tik_ops_utils.up_align_to_K0(q_blk_h)
-        qo_gm_offset = self.get_gm_offset(batch_start, batch_idx, self.Nq, self.d, self.Br, q_blk_idx)
-        if Sij_ub_ws is None:
+        q_blk_h_aligned = self.tik_ops_utils.up_align_to_K0(inputs.q_blk_h)
+        qo_gm_offset = self.get_gm_offset(inputs.batch_start, inputs.batch_idx, self.Nq, self.d, self.Br, inputs.q_blk_idx)
+        if inputs.Sij_ub_ws is None:
             # load Qi (q_blk_idx_th block of Q_gm)
             Qi_l1_K1MK0_ed = self.tik_instance.Tensor(FP16, (self.N1, q_blk_h_aligned, self.N0),
                                                       scope=L1, name="Qi_l1_K1MK0_ed")
@@ -641,39 +676,39 @@ class FlashAttentionFwd:
             mij_ub = self.tik_instance.Tensor(FP16, (q_blk_h_aligned,), scope=UB, name="mij_ub")
 
             # QK^T Q shape: (q_blk_h_aligned, self.d), K^T shape: (self.d, kv_blk_h_aligned)
-            Sij_ub_N1MN0 = self.tik_ops_utils.matmul_compute(Qi_l1_K1MK0_ed, KjT_l1_K1MK0_ed, m=q_blk_h,
-                                                             k=self.actual_d, n=kv_blk_h,
+            Sij_ub_N1MN0 = self.tik_ops_utils.matmul_compute(Qi_l1_K1MK0_ed, inputs.KjT_l1_K1MK0_ed, m=inputs.q_blk_h,
+                                                             k=self.actual_d, n=inputs.kv_blk_h,
                                                              N1MN0_to_MN=False)  # Qi*KjT
         else:
-            Sij_ub_N1MN0 = Sij_ub_ws
-            Qi_l1_K1MK0_ed = Qi_l1_ws
-            lij_ub = lij_ub_ws
-            mij_ub = mij_ub_ws
+            Sij_ub_N1MN0 = inputs.Sij_ub_ws
+            Qi_l1_K1MK0_ed = inputs.Qi_l1_ws
+            lij_ub = inputs.lij_ub_ws
+            mij_ub = inputs.mij_ub_ws
 
-        Sij_l1_K1MK0_ed, mij_ub, lij_ub = self.softmax_compute(Sij_ub_N1MN0, mij_ub, lij_ub, q_blk_h, kv_blk_h)
-        if tr_end is not None:
-            with self.tik_instance.if_scope(q_blk_idx + 1 <= tr_end):
-                nxt_qo_gm_offset = self.get_gm_offset(batch_start, batch_idx, self.Nq, self.d, self.Br, q_blk_idx + 1)
+        Sij_l1_K1MK0_ed, mij_ub, lij_ub = self.softmax_compute(Sij_ub_N1MN0, mij_ub, lij_ub, inputs.q_blk_h, inputs.kv_blk_h)
+        if inputs.tr_end is not None:
+            with self.tik_instance.if_scope(inputs.q_blk_idx + 1 <= inputs.tr_end):
+                nxt_qo_gm_offset = self.get_gm_offset(inputs.batch_start, inputs.batch_idx, self.Nq, self.d, self.Br, inputs.q_blk_idx + 1)
                 self.tik_instance.data_move(dst=Qi_l1_K1MK0_ed, src=self.Q_gm[nxt_qo_gm_offset],
                                             sid=0, nburst=self.N1, burst=q_blk_h_aligned * self.N0 // 16,
                                             src_stride=(self.Nq - q_blk_h_aligned) * self.N0 // 16, dst_stride=0)
-                Sij_ub_N1MN0 = self.tik_ops_utils.matmul_compute(Qi_l1_K1MK0_ed, KjT_l1_K1MK0_ed, m=q_blk_h,
-                                                                 k=self.actual_d, n=kv_blk_h,
+                Sij_ub_N1MN0 = self.tik_ops_utils.matmul_compute(Qi_l1_K1MK0_ed, inputs.KjT_l1_K1MK0_ed, m=inputs.q_blk_h,
+                                                                 k=self.actual_d, n=inputs.kv_blk_h,
                                                                  N1MN0_to_MN=False, workspace=Sij_ub_N1MN0)  # Qi*KjT
-
-        self.update_o_m_l(
-            Sij_l1_K1MK0_ed,
-            Vj_l1_K1NK0_ed,
-            mij_ub,
-            lij_ub,
-            batch_start,
-            batch_idx,
-            kv_blk_idx,
-            kv_blk_h,
-            q_blk_idx,
-            q_blk_h,
-            qo_gm_offset
+        ml_inputs = MLParams(
+            Pij_l1_K1MK0_ed=Sij_l1_K1MK0_ed,
+            Vj_l1_K1NK0_ed=inputs.Vj_l1_K1NK0_ed,
+            mij_ub=mij_ub,
+            lij_ub=lij_ub,
+            batch_start=inputs.batch_start,
+            batch_idx=inputs.batch_idx,
+            kv_blk_idx=inputs.kv_blk_idx,
+            kv_blk_h=inputs.kv_blk_h,
+            q_blk_idx=inputs.q_blk_idx,
+            q_blk_h=inputs.q_blk_h,
+            o_gm_offset=qo_gm_offset
         )
+        self.update_o_m_l(ml_inputs)
 
     def compute_one_core(self, batch_start_sc, batch_num_sc, core_idx_to_tr_info, core_idx):
         """The computation of FlashAttention forward on each core"""

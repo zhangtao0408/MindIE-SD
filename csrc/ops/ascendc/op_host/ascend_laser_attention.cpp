@@ -74,7 +74,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext *context)
     if (softmaxOut == nullptr) {
         return ge::GRAPH_FAILED;
     }
-    int32_t queryDimNum = queryShape->GetDimNum();
+    int32_t queryDimNum = static_cast<int32_t>(queryShape->GetDimNum());
     if (queryDimNum < 4) {
         return ge::GRAPH_FAILED;
     }
@@ -190,7 +190,7 @@ ge::graphStatus AscendLaserAttentionTiling::Tiling4LaserAttention(gert::TilingCo
     if (context == nullptr) {
         return ge::GRAPH_FAILED;
     }
-    int32_t inputNum = context->GetComputeNodeInputNum();
+    int32_t inputNum = static_cast<int32_t>(context->GetComputeNodeInputNum());
     if (inputNum < 3) {
         return ge::GRAPH_FAILED;
     }
@@ -282,6 +282,9 @@ static ge::graphStatus AscendLaserAttentionTilingFunc(gert::TilingContext* conte
         context->SetBlockDim(aicNum);
     }
     auto workspaces = context->GetWorkspaceSizes(1);
+    if (workspaces == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
 
     size_t coreGrouNum = static_cast<size_t>(tiling.tilingData.get_coreGroupNum());
     size_t coreNumPerGroup = static_cast<size_t>(tiling.tilingData.get_coreNumPerGroup());

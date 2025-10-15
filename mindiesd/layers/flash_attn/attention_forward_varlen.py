@@ -8,45 +8,49 @@
 # See the Mulan PSL v2 for more details.
 
 import math
+from dataclasses import dataclass
 import torch
 import torch_npu
 from typing import Optional
 from ...utils.exception import ParametersInvalid
 
 
-def validate_varlen_attention_inputs(
-        q: torch.Tensor,
-        k: torch.Tensor,
-        v: torch.Tensor,
-        max_seqlen_q: Optional[int] = None,
-        max_seqlen_k: Optional[int] = None,
-        dropout_p: float = 0.0,
-        window_size: Optional[int] = None,
-        softcap: Optional[float] = None,
-        alibi_slopes: Optional[torch.Tensor] = None,
-        deterministic: Optional[bool] = None,
-        return_attn_probs: Optional[bool] = None,
-        block_table: Optional[torch.Tensor] = None,
-):
+@dataclass
+class AttentionInputs:
+    q: torch.Tensor
+    k: torch.Tensor
+    v: torch.Tensor
+    max_seqlen_q: int = None
+    max_seqlen_k: int = None
+    dropout_p: float = 0.0
+    window_size: int = None
+    softcap: float = None
+    alibi_slopes: torch.Tensor = None
+    deterministic: bool = None
+    return_attn_probs: bool = None
+    block_table: torch.Tensor = None
+
+
+def validate_varlen_attention_inputs(inputs: AttentionInputs):
     unsupported = {
-        'max_seqlen_q': max_seqlen_q,
-        'max_seqlen_k': max_seqlen_k,
-        'window_size': window_size,
-        'softcap': softcap,
-        'alibi_slopes': alibi_slopes,
-        'deterministic': deterministic,
-        'return_attn_probs': return_attn_probs,
-        'block_table': block_table,
+        'max_seqlen_q': inputs.max_seqlen_q,
+        'max_seqlen_k': inputs.max_seqlen_k,
+        'window_size': inputs.window_size,
+        'softcap': inputs.softcap,
+        'alibi_slopes': inputs.alibi_slopes,
+        'deterministic': inputs.deterministic,
+        'return_attn_probs': inputs.return_attn_probs,
+        'block_table': inputs.block_table,
     }
     provided = [name for name, val in unsupported.items() if val is not None]
     if provided:
         msg = ", ".join(f"{k}={v}" for k, v in unsupported.items() if v is not None)
         raise ParametersInvalid(f"Unsupported parameters in varlen attention: {msg}")
 
-    if not math.isclose(dropout_p, 0.0, abs_tol=1e-6):
-        raise ParametersInvalid(f"dropout_p should be set to 0.0 during evaluation, but got {dropout_p}")
+    if not math.isclose(inputs.dropout_p, 0.0, abs_tol=1e-6):
+        raise ParametersInvalid(f"dropout_p should be set to 0.0 during evaluation, but got {inputs.dropout_p}")
 
-    for name, tensor in [('q', q), ('k', k), ('v', v)]:
+    for name, tensor in [('q', inputs.q), ('k', inputs.k), ('v', inputs.v)]:
         if tensor.dim() != 3:
             raise ParametersInvalid(f"Expected {name} to be 3D (T, N, D), but got {tensor.dim()}D tensor.")
 
@@ -107,10 +111,21 @@ def attention_forward_varlen(
     Return:
         (total, nheads, headdim).
     """
-    validate_varlen_attention_inputs(q, k, v,
-                                     max_seqlen_q, max_seqlen_k, dropout_p, window_size,
-                                     softcap, alibi_slopes, deterministic,
-                                     return_attn_probs, block_table, )
+    inputs = AttentionInputs(
+        q=q,
+        k=k,
+        v=v,
+        max_seqlen_q=max_seqlen_q,
+        max_seqlen_k=max_seqlen_k,
+        dropout_p=dropout_p,
+        window_size=window_size,
+        softcap=softcap,
+        alibi_slopes=alibi_slopes,
+        deterministic=deterministic,
+        return_attn_probs=return_attn_probs,
+        block_table=block_table
+    )
+    validate_varlen_attention_inputs(inputs)
 
     _, num_heads, head_dim = q.shape
 
