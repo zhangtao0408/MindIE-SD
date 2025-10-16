@@ -126,7 +126,7 @@ class EnvVar:
         log_rotate = parser_env_to_dict(self.mindie_log_rotate)
         component_log_rotate = log_rotate.get(COMPONENT_NAME,
             log_rotate.get(ALL_COMPONENT_NAME, None))
-        self._get_roate_parameter(component_log_rotate)
+        self._get_rotate_parameter(component_log_rotate)
 
     def _check(self):
         if len(self.mindie_log_level) > MAX_STRING_LENGTH:
@@ -165,7 +165,7 @@ class EnvVar:
         if not check_string_valid(self.mindie_log_rotate):
             raise ValueError(f"The environment variable MINDIE_LOG_ROTATE is invalid!")
 
-    def _get_roate_parameter(self, component_log_rotate):
+    def _get_rotate_parameter(self, component_log_rotate):
         s_match = re.search(r'-s (\d+)', component_log_rotate) # match '-s 10'
         if s_match is not None:
             self.rotate_cycle_num = int(s_match.group(1)) # num defaults to daily

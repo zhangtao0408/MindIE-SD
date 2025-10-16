@@ -16,6 +16,8 @@ MAX_WEIGHT_SIZE = 100 * 1024 * 1024 * 1024 # 工具对SD量化还不能分片保
 def extract_constructor_args(instance, base_class=None):
     cls = instance.__class__
     init_params = signature(cls.__init__).parameters
+    if not init_params:
+        raise ParametersInvalid(f"init_params is none!")
     param_names = [k for k, v in init_params.items() if v.kind == Parameter.POSITIONAL_OR_KEYWORD and k != 'self']
 
     if base_class:

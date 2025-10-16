@@ -186,6 +186,8 @@ def get_cfg_and_weights(quant_des_path):
     quant_des_dict = json.loads(data, strict=False)
     logger.info(f"Quant Description Filename:{filename}")
 
+    if not quant_des_dict:
+        raise ParametersInvalid(f"quant_des_dict is none!")
     exclude_layers = [k for k, v in quant_des_dict.items() if v == "FLOAT"]
     valid_values = {item.value for item in QuantAlgorithm}  # 预计算有效值集合
     quantized_layers = {

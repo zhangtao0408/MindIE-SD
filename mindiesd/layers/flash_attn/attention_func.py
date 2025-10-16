@@ -133,6 +133,8 @@ def get_attention_function_runtime(attn_param, query, key, value, attn_mask=None
 
 def get_test_func_lists(attn_param: AttentionParam, all_op):
     func_lists = []
+    if not all_op:
+        raise ParametersInvalid(f"all_op is none!")
     for name, op in all_op.items():
         if not op.is_supported_dtype(attn_param.dtype):
             logger.debug(
