@@ -17,8 +17,6 @@
 #ifndef LA_MINDIE_SD_IMPL_H
 #define LA_MINDIE_SD_IMPL_H
 
-using namespace at;
-
 std::tuple<at::Tensor, at::Tensor> la_mindie_sd_impl_npu(
     const at::Tensor &query, const at::Tensor &key, const at::Tensor &value,
     const c10::optional<at::Tensor> &atten_mask_opt,

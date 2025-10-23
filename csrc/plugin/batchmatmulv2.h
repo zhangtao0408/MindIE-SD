@@ -17,8 +17,6 @@
 #ifndef BATCHMATMULV2_MINDIE_SD_IMPL_H
 #define BATCHMATMULV2_MINDIE_SD_IMPL_H
 
-using namespace at;
-
 at::Tensor batchmatmulv2_mindie_sd_impl_npu(
     const at::Tensor &input_x1, const at::Tensor &input_x2,
     const c10::optional<at::Tensor> &bias_opt,

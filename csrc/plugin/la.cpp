@@ -20,6 +20,8 @@
 #include "torch_npu/csrc/core/npu/NPUFormat.h"
 #include "la.h"
 
+using namespace at;
+
 std::tuple<at::Tensor, at::Tensor> la_mindie_sd_impl_npu(
     const at::Tensor &query, const at::Tensor &key, const at::Tensor &value,
     const c10::optional<at::Tensor> &atten_mask_opt,

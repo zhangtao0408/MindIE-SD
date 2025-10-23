@@ -21,6 +21,8 @@
 #include "torch_npu/csrc/core/npu/NPUFormat.h"
 #include "rope.h"
 
+using namespace at;
+
 at::Tensor rope_mindie_sd_impl_npu(const at::Tensor &x, const at::Tensor &cos, const at::Tensor &sin, int64_t mode = 1)
 {
     at::Tensor result = at_npu::native::empty_with_format(x.sizes(), x.options(), at_npu::native::get_npu_format(x));

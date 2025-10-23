@@ -20,6 +20,8 @@
 #include "torch_npu/csrc/core/npu/NPUFormat.h"
 #include "batchmatmulv3duo.h"
 
+using namespace at;
+
 at::Tensor batchmatmulv3duo_mindie_sd_impl_npu(
     const at::Tensor &x1, const at::Tensor &x2,
     const c10::optional<at::Tensor> &bias_opt,

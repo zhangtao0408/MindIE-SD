@@ -20,6 +20,8 @@
 #include "torch_npu/csrc/core/npu/NPUFormat.h"
 #include "batchmatmulv2.h"
 
+using namespace at;
+
 at::Tensor batchmatmulv2_mindie_sd_impl_npu(
     const at::Tensor &input_x1, const at::Tensor &input_x2,
     const c10::optional<at::Tensor> &bias_opt,
@@ -74,7 +76,7 @@ at::Tensor batchmatmulv2_mindie_sd_impl_npu(
         cmd.Attr("adj_x2", adj_x2);
     }
 
-    if (offset_x) {
+    if (offset_x != 0) {
         cmd.Attr("offset_x", offset_x);
     }
 
