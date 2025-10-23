@@ -37,7 +37,6 @@ SEQLEN_BASE = 256
 DIM_BASE = 128
 SEQLEN_INDEX = -2
 DIM_INDEX = -1
-MAX_FP16 = 65504
 
 current_path = Path(__file__).resolve()
 if len(current_path.parents) < 3:
@@ -115,11 +114,7 @@ class AscendLaserAttention(AttentionOperateBase):
                                     f"head_num:{attn_param.head_num}, q_seqlen:{attn_param.q_seqlen}, "
                                     f"kv_seqlen:{attn_param.kv_seqlen}, head_dim:{attn_param.head_dim} is invalid.")
 
-        max_input = query.abs().max() * key.abs().max() * attn_param.head_dim
-        if max_input >= MAX_FP16:
-            raise ParametersInvalid("The laser_attention input is too large.")
-
-        # input layout is bsnd
+        # input layout is bsnds
         query = query.transpose(1, 2)
         key = key.transpose(1, 2)
         value = value.transpose(1, 2)
