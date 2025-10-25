@@ -17,6 +17,8 @@
 #ifndef ROPE_MINDIE_SD_IMPL_H
 #define ROPE_MINDIE_SD_IMPL_H
 
+#include <ATen/Tensor.h>
+
 at::Tensor rope_mindie_sd_impl_npu(const at::Tensor &x, const at::Tensor &cos, const at::Tensor &sin, int64_t mode);
 
 #endif // ROPE_MINDIE_SD_IMPL_H
