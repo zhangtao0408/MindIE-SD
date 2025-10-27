@@ -277,9 +277,7 @@ namespace Address {
                            FORWARD_SECTION_INFO &section)
         {
             int64_t diag_out_offset = this->coreIndex_ * this->ky_ * ATTENTION_SCORE_BLOCK_SIZE * MAX_SWITCH_TIME *2;
-            if (this->vectorIndex_ == 0) {
-                return;
-            }
+
             for (int64_t i = 0; i < src_len; ++i) {
                 int64_t b = addr[i].b;
                 int64_t n = addr[i].n;

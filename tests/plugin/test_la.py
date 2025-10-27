@@ -24,6 +24,7 @@ import torch_npu
 torch.ops.load_library("../mindiesd/plugin/libPTAExtensionOPS.so")
 
 
+
 class TestLaMindieSd(unittest.TestCase):
     def setUp(self):
         self.device = torch.device("npu:0")
