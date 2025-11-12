@@ -8,7 +8,7 @@ function create_empty_custom_project(){
     cd ${current_script_dir}
     rm -rf ${dst}
     ${msopgen} gen -i ir_demo.json -f onnx \
-        -c ai_core-ascend910,ai_core-ascend910b -lan cpp -out ${dst}
+        -c ai_core-ascend910,ai_core-ascend910b,ai_core-ascend910_93 -lan cpp -out ${dst}
     rm ${dst}/framework/onnx_plugin/*.cc
     rm ${dst}/op_host/*.h
     rm ${dst}/op_host/*.cpp

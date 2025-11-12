@@ -384,6 +384,7 @@ namespace ops {
             this->AICore().SetTiling(optiling::AscendLaserAttentionTilingFunc);
             this->AICore().AddConfig("ascend910");
             this->AICore().AddConfig("ascend910b");
+            this->AICore().AddConfig("ascend910_93");
         }
     };
 
