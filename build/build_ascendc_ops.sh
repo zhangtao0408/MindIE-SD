@@ -39,6 +39,8 @@ function release_op_host(){
     local files=(
         ascend_laser_attention.cpp
         ascend_laser_attention_tiling.h
+        ascend_la_preprocess.cpp
+        la_preprocess_tiling.h
     )
     cp ${files[@]} ${dst}/op_host
 }
@@ -53,6 +55,8 @@ function release_op_kernel(){
         CubeForward.h
         ppmatmul_const.h
         VectorForward.h
+        la_preprocess.cpp
+        la_preprocess.h
     )
     cp ${files[@]} ${dst}/op_kernel
 }

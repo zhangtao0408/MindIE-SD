@@ -38,7 +38,8 @@ add_library(PTAExtensionOPS SHARED
     ./plugin/matmulv2.cpp
     ./plugin/batchmatmulv3.cpp
     ./plugin/batchmatmulv2.cpp
-    ./plugin/batchmatmulv3duo.cpp)
+    ./plugin/batchmatmulv3duo.cpp
+    ./plugin/la_preprocess.cpp)
 
 target_compile_features(PTAExtensionOPS PRIVATE cxx_std_17)
 if(DEFINED ENV{USER_ABI_VERSION})
