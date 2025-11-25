@@ -18,6 +18,10 @@
 
 using namespace at;
 
+namespace {
+constexpr size_t BATCH_MM_INPUT_DIM = 2;
+}
+
 at::Tensor batchmatmulv2_mindie_sd_impl_npu(
     const at::Tensor &input_x1, const at::Tensor &input_x2,
     const c10::optional<at::Tensor> &bias_opt,
@@ -31,7 +35,7 @@ at::Tensor batchmatmulv2_mindie_sd_impl_npu(
         throw std::invalid_argument("The first input dimension of BatchMatmul must be 3 but got " + str(x1_dim));
     }
     size_t x2_dim = input_x2.sizes().size();
-    if (x2_dim != 3 and x2_dim != 2) {  // 3: batchmm input dim
+    if (x2_dim != 3 and x2_dim != BATCH_MM_INPUT_DIM) {  // 3: batchmm input dim
         throw std::invalid_argument("The second input dimension of BatchMatmul must be 2 or 3 but got " + str(x2_dim));
     }
     bool adj_x1 = adj_x1_opt.value_or(false);
