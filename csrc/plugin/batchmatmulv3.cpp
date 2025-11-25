@@ -18,6 +18,10 @@
 
 using namespace at;
 
+namespace {
+constexpr size_t BATCHMATMULV3_INPUT_DM = 2;
+}
+
 at::Tensor batchmatmulv3_mindie_sd_impl_npu(
     const at::Tensor &x1, const at::Tensor &x2,
     const c10::optional<at::Tensor> &bias_opt,
@@ -33,7 +37,7 @@ at::Tensor batchmatmulv3_mindie_sd_impl_npu(
     }
 
     size_t x2_dim = x2.sizes().size();
-    if (x2_dim != 3 and x2_dim != 2) {  // batchmatmulv3 input dim
+    if (x2_dim != 3 and x2_dim != BATCHMATMULV3_INPUT_DM) {  // batchmatmulv3 input dim
         throw std::invalid_argument("The second input dimension of BatchMatmulv3 must be 2 or 3 but got " + str(x2_dim));
     }
 
