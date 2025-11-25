@@ -161,7 +161,8 @@ def check_file_num_lt(path: str, max_file_num=MAX_FILENUM_PER_DIR):
     filenames = os.listdir(path)
     if len(filenames) > max_file_num:
         raise ParametersInvalid(
-            f"The number of files in dir:{os.path.relpath(path)} is {len(filenames)}, which exceeds the limit {max_file_num}."
+            f"The number of files in dir:{os.path.relpath(path)} is {len(filenames)},
+            which exceeds the limit {max_file_num}."
         )
 
 
@@ -169,7 +170,8 @@ def safe_listdir(file_path: str, max_file_num=MAX_FILENUM_PER_DIR):
     filenames = os.listdir(file_path)
     if len(filenames) > max_file_num:
         raise ParametersInvalid(
-            f"The number of files in dir:{os.path.relpath(file_path)} is {len(filenames)}, which exceeds the limit {max_file_num}."
+            f"The number of files in dir:{os.path.relpath(file_path)} is {len(filenames)},
+            which exceeds the limit {max_file_num}."
         )
     return filenames
 
