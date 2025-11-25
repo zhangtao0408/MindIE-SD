@@ -107,7 +107,8 @@ def check_path_length_lt(path: str, max_path_length=MAX_PATH_LENGTH):
 def check_file_size_lt(path: str, max_file_size=MAX_FILE_SIZE):
     if os.path.getsize(path) > max_file_size:
         raise ParametersInvalid(
-            f"The size of file:{os.path.relpath(path)} is {os.path.getsize(path)}, which exceeds the limit {max_file_size}.")
+            f"The size of file:{os.path.relpath(path)} is {os.path.getsize(path)},
+            which exceeds the limit {max_file_size}.")
 
 
 def check_owner(path: str):
