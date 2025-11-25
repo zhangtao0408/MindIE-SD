@@ -18,6 +18,10 @@
 
 using namespace at;
 
+namespace {
+constexpr size_t QUERY_DIM = 4;
+}
+
 std::tuple<at::Tensor, at::Tensor> la_mindie_sd_impl_npu(
     const at::Tensor &query, const at::Tensor &key, const at::Tensor &value,
     const c10::optional<at::Tensor> &atten_mask_opt,
@@ -27,7 +31,7 @@ std::tuple<at::Tensor, at::Tensor> la_mindie_sd_impl_npu(
     double keep_prob, int64_t pre_tokens, int64_t next_tokens, bool is_highPrecision)
 {
     size_t query_dim = query.sizes().size();
-    if (query_dim != 4) {
+    if (query_dim != QUERY_DIM) {
         throw std::invalid_argument("The first input dimension of la must be 4 but got " + str(query_dim));
     }
     const at::Tensor& atten_mask = c10::value_or_else(atten_mask_opt, [] {return at::Tensor();});
