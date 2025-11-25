@@ -37,7 +37,8 @@ def check_init_input(input_models, input_params):
     text_encoder, tokenizer, transformer, vae, scheduler = input_models
     num_frames, image_size, fps, dtype = input_params
     if text_encoder.__class__.__name__ != "T5EncoderModel":
-        raise ParametersInvalid(f"The data type of input text_encoder must be T5EncoderModel, but got {type(text_encoder)}.")
+        raise ParametersInvalid(
+            f"The data type of input text_encoder must be T5EncoderModel, but got {type(text_encoder)}.")
     if tokenizer.__class__.__name__ != "T5TokenizerFast":
         raise ParametersInvalid(f"The data type of input tokenizer must be T5TokenizerFast, but got {type(tokenizer)}.")
     if transformer.__class__.__name__ != "STDiT3":
