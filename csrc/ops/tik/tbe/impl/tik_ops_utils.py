@@ -401,10 +401,12 @@ class TikOpsUtils:
                 max_repeat_times_loops, remain_repeat_times = divmod(repeat_times, self.max_repeat_times)
                 for idx in range(max_repeat_times_loops):
                     offset = idx * self.max_repeat_times * self.repeat_once_size
-                    op_func(self.repeat_once_size, dst[offset], src0[offset], src1[offset], self.max_repeat_times, 8, 8, 8)
+                    op_func(
+                        self.repeat_once_size, dst[offset], src0[offset], src1[offset], self.max_repeat_times, 8, 8, 8)
                 if remain_repeat_times > 0:
                     offset = max_repeat_times_loops * self.max_repeat_times * self.repeat_once_size
-                    op_func(self.repeat_once_size, dst[offset], src0[offset], src1[offset], remain_repeat_times, 8, 8, 8)
+                    op_func(
+                        self.repeat_once_size, dst[offset], src0[offset], src1[offset], remain_repeat_times, 8, 8, 8)
             else:
                 op_func(self.repeat_once_size, dst, src0, src1, repeat_times, 8, 8, 8)
         if remain_size > 0:
