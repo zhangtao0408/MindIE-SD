@@ -623,7 +623,7 @@ class FlashAttentionFwd:
                     Qi_l1_ws=Qi_l1_K1MK0_ed,
                     lij_ub_ws=lij_ub,
                     mij_ub_ws=mij_ub,
-                    tr_end = tr_end_s - 2
+                    tr_end=tr_end_s - 2
                 )
                 self.compute_in_each_q_block(inputs)
         with self.tik_instance.if_scope(tr_end_s - 1 == self.Tr - 1):
