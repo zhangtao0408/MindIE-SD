@@ -25,6 +25,8 @@ namespace {
 constexpr size_t CONST_ONES_SIZE = 16384 * 2;  // half
 constexpr size_t CONST_ZERO_SIZE = 32 * 128 * 4; // float
 constexpr size_t MAX_TOKEN = 2147483647;
+constexpr int32_t MIN_QUERY_DIM_NUM = 4;
+constexpr int32_t MIN_INPUT_NUM = 3;
 const int ALIGNNUM = 16;
 inline __attribute__((always_inline)) int32_t CeilDiv(int32_t num, int32_t div)
 {
@@ -71,7 +73,7 @@ static ge::graphStatus InferShape(gert::InferShapeContext *context)
         return ge::GRAPH_FAILED;
     }
     int32_t queryDimNum = static_cast<int32_t>(queryShape->GetDimNum());
-    if (queryDimNum < 4) {
+    if (queryDimNum < MIN_QUERY_DIM_NUM) {
         return ge::GRAPH_FAILED;
     }
     softmaxOut->SetDimNum(queryDimNum - 1);
@@ -187,7 +189,7 @@ ge::graphStatus AscendLaserAttentionTiling::Tiling4LaserAttention(gert::TilingCo
         return ge::GRAPH_FAILED;
     }
     int32_t inputNum = static_cast<int32_t>(context->GetComputeNodeInputNum());
-    if (inputNum < 3) {
+    if (inputNum < MIN_INPUT_NUM) {
         return ge::GRAPH_FAILED;
     }
     const auto queryShape = context->GetInputShape(0);
