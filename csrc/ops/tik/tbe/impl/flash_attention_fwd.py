@@ -368,7 +368,7 @@ class FlashAttentionFwd:
                     for idx in range(max_repeat_times_loops):
                         offset2 = idx * self.max_repeat_times * n0
                         self.tik_instance.vec_max(mask, mn0_block_max[offset2], mn0_block_max[offset2],
-                                                  Sij_ub[offset1+offset2], self.max_repeat_times, 1, 1, 1)
+                                                  Sij_ub[offset1 + offset2], self.max_repeat_times, 1, 1, 1)
                     if remain_repeat_times > 0:
                         offset2 = max_repeat_times_loops * self.max_repeat_times * n0
                         self.tik_instance.vec_max(mask, mn0_block_max[offset2], mn0_block_max[offset2],
@@ -623,7 +623,7 @@ class FlashAttentionFwd:
                     Qi_l1_ws=Qi_l1_K1MK0_ed,
                     lij_ub_ws=lij_ub,
                     mij_ub_ws=mij_ub,
-                    tr_end=tr_end_s-2
+                    tr_end = tr_end_s - 2
                 )
                 self.compute_in_each_q_block(inputs)
         with self.tik_instance.if_scope(tr_end_s - 1 == self.Tr - 1):
