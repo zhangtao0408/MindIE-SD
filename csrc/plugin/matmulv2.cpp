@@ -18,6 +18,10 @@
 
 using namespace at;
 
+namespace {
+constexpr size_t X1_X2_DIM = 2;
+}
+
 at::Tensor matmulv2_mindie_sd_impl_npu(
     const at::Tensor &input_x1, const at::Tensor &input_x2,
     const c10::optional<at::Tensor> &bias_opt,
@@ -27,11 +31,11 @@ at::Tensor matmulv2_mindie_sd_impl_npu(
     const c10::optional<int64_t> &offset_x_opt)
 {
     size_t x1_dim = input_x1.sizes().size();
-    if (x1_dim != 2) {
+    if (x1_dim != X1_X2_DIM) {
         throw std::invalid_argument("The first input dimension of Matmul must be 2 but got " + str(x1_dim));
     }
     size_t x2_dim = input_x2.sizes().size();
-    if (x2_dim != 2) {
+    if (x2_dim != X1_X2_DIM) {
         throw std::invalid_argument("The second input dimension of Matmul must be 2 but got " + str(x2_dim));
     }
     bool transpose_x1 = transpose_x1_opt.value_or(false);
