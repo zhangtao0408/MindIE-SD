@@ -1,0 +1,15 @@
+# ignore path
+dist/
+
+# python build temp
+build/lib/
+build/bdist.linux-x86_64/
+build/bdist.linux-aarch_64/
+mindiesd/__pycache__/
+mindiesd.egg-info/
+*.pyc
+kernel_meta/
+
+# test files
+tests/test_file/
+*.pth
