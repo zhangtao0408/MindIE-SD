@@ -38,7 +38,7 @@ at::Tensor batchmatmulv3_mindie_sd_impl_npu(
 
     size_t x2_dim = x2.sizes().size();
     if (x2_dim != 3 and x2_dim != BATCHMATMULV3_INPUT_DM) {  // batchmatmulv3 input dim
-        throw std::invalid_argument("The second input dimension of BatchMatmulv3 must be 2 or 3 but got " + \\
+        throw std::invalid_argument("The second input dimension of BatchMatmulv3 must be 2 or 3 but got " +
         str(x2_dim));
     }
 
