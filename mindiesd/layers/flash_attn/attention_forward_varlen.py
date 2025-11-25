@@ -10,9 +10,9 @@
 
 import math
 from dataclasses import dataclass
+from typing import Optional
 import torch
 import torch_npu
-from typing import Optional
 from ...utils.exception import ParametersInvalid
 
 
