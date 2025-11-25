@@ -474,7 +474,8 @@ class FlashAttentionFwd:
         """
         vec_gm_offset = (inputs.batch_start + inputs.batch_idx) * self.Nq + inputs.q_blk_idx * self.Br
         q_blk_h_aligned = self.tik_ops_utils.up_align_to_K0(inputs.q_blk_h)
-        Pij_Vj_matmul_res_ub = self.tik_ops_utils.matmul_compute(inputs.Pij_l1_K1MK0_ed, inputs.Vj_l1_K1NK0_ed, inputs.q_blk_h,
+        Pij_Vj_matmul_res_ub = self.tik_ops_utils.matmul_compute(inputs.Pij_l1_K1MK0_ed, inputs.Vj_l1_K1NK0_ed,
+                                                                 inputs.q_blk_h,
                                                                  inputs.kv_blk_h, self.actual_d,
                                                                  N1MN0_to_MN=False)  # Pij*Vj
         n1, m, n0 = Pij_Vj_matmul_res_ub.shape
@@ -664,7 +665,8 @@ class FlashAttentionFwd:
                                 inputs: BlockParams):
         """The forward computation in each inner loop"""
         q_blk_h_aligned = self.tik_ops_utils.up_align_to_K0(inputs.q_blk_h)
-        qo_gm_offset = self.get_gm_offset(inputs.batch_start, inputs.batch_idx, self.Nq, self.d, self.Br, inputs.q_blk_idx)
+        qo_gm_offset = self.get_gm_offset(
+            inputs.batch_start, inputs.batch_idx, self.Nq, self.d, self.Br, inputs.q_blk_idx)
         if inputs.Sij_ub_ws is None:
             # load Qi (q_blk_idx_th block of Q_gm)
             Qi_l1_K1MK0_ed = self.tik_instance.Tensor(FP16, (self.N1, q_blk_h_aligned, self.N0),
@@ -686,14 +688,17 @@ class FlashAttentionFwd:
             lij_ub = inputs.lij_ub_ws
             mij_ub = inputs.mij_ub_ws
 
-        Sij_l1_K1MK0_ed, mij_ub, lij_ub = self.softmax_compute(Sij_ub_N1MN0, mij_ub, lij_ub, inputs.q_blk_h, inputs.kv_blk_h)
+        Sij_l1_K1MK0_ed, mij_ub, lij_ub = self.softmax_compute(
+            Sij_ub_N1MN0, mij_ub, lij_ub, inputs.q_blk_h, inputs.kv_blk_h)
         if inputs.tr_end is not None:
             with self.tik_instance.if_scope(inputs.q_blk_idx + 1 <= inputs.tr_end):
-                nxt_qo_gm_offset = self.get_gm_offset(inputs.batch_start, inputs.batch_idx, self.Nq, self.d, self.Br, inputs.q_blk_idx + 1)
+                nxt_qo_gm_offset = self.get_gm_offset(
+                    inputs.batch_start, inputs.batch_idx, self.Nq, self.d, self.Br, inputs.q_blk_idx + 1)
                 self.tik_instance.data_move(dst=Qi_l1_K1MK0_ed, src=self.Q_gm[nxt_qo_gm_offset],
                                             sid=0, nburst=self.N1, burst=q_blk_h_aligned * self.N0 // 16,
                                             src_stride=(self.Nq - q_blk_h_aligned) * self.N0 // 16, dst_stride=0)
-                Sij_ub_N1MN0 = self.tik_ops_utils.matmul_compute(Qi_l1_K1MK0_ed, inputs.KjT_l1_K1MK0_ed, m=inputs.q_blk_h,
+                Sij_ub_N1MN0 = self.tik_ops_utils.matmul_compute(Qi_l1_K1MK0_ed, inputs.KjT_l1_K1MK0_ed,
+                                                                 m=inputs.q_blk_h,
                                                                  k=self.actual_d, n=inputs.kv_blk_h,
                                                                  N1MN0_to_MN=False, workspace=Sij_ub_N1MN0)  # Qi*KjT
         ml_inputs = MLParams(
