@@ -12,6 +12,7 @@
 
 
 __all__ = [
+    '__version__',
     'ConfigMixin',
     'DiffusionModel',
     'OpenSoraPipeline',
@@ -34,6 +35,10 @@ __all__ = [
     'TimestepPolicyConfig',
     'QuantFA'
 ]
+
+from .version import __version__
+from .env import set_environment_variables
+set_environment_variables()
 
 from .config_utils import ConfigMixin
 from .models.model_utils import DiffusionModel
