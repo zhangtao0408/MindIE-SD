@@ -26,7 +26,7 @@ from typing import Optional
 from setuptools import setup, find_packages, Extension
 
 os.environ["SOURCE_DATE_EPOCH"] = "0"
-MINDIE_SD_VERSION_DEFAULT = "0.0.1.dev20251124"
+MINDIE_SD_VERSION_DEFAULT = "2.3.0"
 VERSION_ENV = "MINDIE_SD_VERSION_OVERRIDE"
 BDIST_WHEEL_DIR = "output"
 DEFAULT_BUILD_BASE = os.path.join(BDIST_WHEEL_DIR, "build")
@@ -47,14 +47,34 @@ def set_default_build_dirs():
     sys.argv.insert(4, f"--dist-dir={DEFAULT_DIST_DIR}")
 
 def get_mindiesd_version():
+    mindiesd_version = ""
     version = os.environ.get(VERSION_ENV, None)
     if version:
-        print(f"The current version of mindiesd is: {version}")
-        return version
-
+        print(f"MINDIE_SD_VERSION_OVERRIDE is: {version}")
+        mindiesd_version = mindie_sd_version + version
     else:
-        print(f"The current version of mindiesd is: {MINDIE_SD_VERSION_DEFAULT}")
-        return MINDIE_SD_VERSION_DEFAULT
+        print(f"MINDIE_SD_VERSION_DEFAULT is: {MINDIE_SD_VERSION_DEFAULT}")
+        mindiesd_version = mindie_sd_version + MINDIE_SD_VERSION_DEFAULT
+
+    torch_npu_tag, torch_npu_version = get_torch_npu_version()
+    print(f"torch_npu version: {torch_npu_version}")
+    print(f"torch_npu tag: {torch_npu_tag}")
+    mindiesd_version = mindiesd_version + f"+torch_npu{torch_npu_tag}"
+
+    cxx11_abi = get_pytorch_abi_version()
+    enable_abi_tag = int(os.environ.get("NAME_WITH_CXX11_ABI", 0))
+    if enable_abi_tag == 1 and cxx11_abi:
+        mindiesd_version = mindiesd_version + ".cxx11.abi"
+
+    python_tag = get_python_tag()
+    print(f"Python: {python_tag}")
+    mindiesd_version = mindiesd_version + f"-{python_tag}-{python_tag}"
+
+    platform_tag = get_platform_tag()
+    print(f"Platform: {platform_tag}")
+    mindiesd_version = mindiesd_version + f"-{platform_tag}"
+    print(f"mindiesd version: {mindiesd_version}")
+    return mindiesd_version
 
 def get_python_tag():
     python_version = f"cp{sys.version_info.major}{sys.version_info.minor}"
@@ -136,42 +156,6 @@ def get_requirements():
             requirements.append(f"{dist.project_name}=={dist.version}")
     return requirements
 
-def post_build_wheel_rename():
-    torch_npu_tag, torch_npu_version = get_torch_npu_version()
-    cxx11_abi = get_pytorch_abi_version()
-
-    enable_abi_tag = int(os.environ.get("NAME_WITH_CXX11_ABI", 0))
-    if enable_abi_tag == 1 and cxx11_abi:
-        torch_npu_tag = torch_npu_tag + ".cxx11.abi"
-    
-    platform_tag = get_platform_tag()
-    python_tag = get_python_tag()
-    
-    print(f"torch_npu version: {torch_npu_version}")
-    print(f"torch_npu tag: {torch_npu_tag}")
-    print(f"Platform: {platform_tag}")
-    print(f"Python: {python_tag}")
-    
-    wheel_files = [f for f in os.listdir(DEFAULT_DIST_DIR) if f.endswith('.whl')]
-    if len(wheel_files) == 0:
-        print(f"No wheel files found in {DEFAULT_DIST_DIR}")
-        return
-
-    original_wheel = wheel_files[0]
-    original_path = os.path.join(DEFAULT_DIST_DIR, original_wheel)
-    
-    name_version = original_wheel.split('-')
-    package_name = name_version[0]
-    version = name_version[1]
-
-    new_wheel_name = f"{package_name}-{version}+torch_npu{torch_npu_tag}-{python_tag}-{python_tag}-{platform_tag}.whl"
-    new_path = os.path.join("output", new_wheel_name)
-    cmd = f'/bin/cp  "{original_path}" "{new_path}"'
-    try:
-        subprocess.check_call(cmd, shell=True)
-    except subprocess.CalledProcessError as e:
-        logging.error(f"Failed to copy whl: {e}")
-        raise  
 
 def clean_bdist_wheel_artifacts(root_dir: Optional[str] = None) -> None:
     root = root_dir if root_dir else os.getcwd()
@@ -184,7 +168,6 @@ def clean_bdist_wheel_artifacts(root_dir: Optional[str] = None) -> None:
         "*.egg-info",
         "__pycache__",
         "output/build",
-        "output/dist"
     ]
 
     to_delete = []
@@ -232,7 +215,7 @@ if __name__ == "__main__":
     mindie_sd_version = get_mindiesd_version()
 
     setup(
-        name="mindiesd",
+        name="mindie_sd",
         version=mindie_sd_version,
         author="ascend",
         description="build wheel for mindie sd",
@@ -245,9 +228,8 @@ if __name__ == "__main__":
         package_data={
             "": [
                 "*.so",  
-                "ops/**/*"
+                "ops/*"
             ]
         },
     )
-    post_build_wheel_rename()
     clean_bdist_wheel_artifacts()
