@@ -28,7 +28,6 @@ from setuptools import setup, find_packages, Extension
 os.environ["SOURCE_DATE_EPOCH"] = "0"
 MINDIE_SD_VERSION_DEFAULT = "0.0.1.dev20251124"
 VERSION_ENV = "MINDIE_SD_VERSION_OVERRIDE"
-VERSION_FILE_PATH = "mindiesd/version.py"
 BDIST_WHEEL_DIR = "output"
 DEFAULT_BUILD_BASE = os.path.join(BDIST_WHEEL_DIR, "build")
 DEFAULT_DIST_DIR = os.path.join(BDIST_WHEEL_DIR, "dist")

@@ -12,7 +12,6 @@
 
 
 __all__ = [
-    '__version__',
     'ConfigMixin',
     'DiffusionModel',
     'OpenSoraPipeline',
@@ -36,7 +35,6 @@ __all__ = [
     'QuantFA'
 ]
 
-from .version import __version__
 from .env import set_environment_variables
 set_environment_variables()
 
