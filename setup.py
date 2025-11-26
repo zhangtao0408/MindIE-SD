@@ -66,14 +66,6 @@ def get_mindiesd_version():
     if enable_abi_tag == 1 and cxx11_abi:
         mindiesd_version = mindiesd_version + ".cxx11.abi"
 
-    python_tag = get_python_tag()
-    print(f"Python: {python_tag}")
-    mindiesd_version = mindiesd_version + f"-{python_tag}-{python_tag}"
-
-    platform_tag = get_platform_tag()
-    print(f"Platform: {platform_tag}")
-    mindiesd_version = mindiesd_version + f"-{platform_tag}"
-    print(f"mindiesd version: {mindiesd_version}")
     return mindiesd_version
 
 def get_python_tag():
