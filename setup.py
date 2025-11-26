@@ -165,7 +165,7 @@ def post_build_wheel_rename():
     package_name = name_version[0]
     version = name_version[1]
 
-    new_wheel_name = f"{package_name}-{version}+{torch_npu_tag}-{python_tag}-none-{platform_tag}.whl"
+    new_wheel_name = f"{package_name}-{version}+torch_npu{torch_npu_tag}-{python_tag}-{python_tag}-{platform_tag}.whl"
     new_path = os.path.join("output", new_wheel_name)
     cmd = f'/bin/cp  "{original_path}" "{new_path}"'
     try:
