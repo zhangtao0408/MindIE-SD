@@ -25,6 +25,7 @@
 #include <torch_npu/csrc/framework/utils/OpAdapter.h>
 
 #include <fstream>
+#include <string>
 
 #include "torch_npu/csrc/aten/NPUNativeFunctions.h"
 #include "torch_npu/csrc/core/npu/NPUStream.h"
@@ -57,19 +58,12 @@ extern thread_local char g_hashBuf[K_HASH_BUF_SIZE];
 extern thread_local int g_hashOffset;
 
 template <std::string_view const& ApiName>
-constexpr auto GetWorkspaceSizeApiName()
+inline std::string GetWorkspaceSizeApiName()
 {
     constexpr std::string_view suffix = "GetWorkspaceSize";
-    std::array<char, ApiName.size() + suffix.size() + 1> buf{};
-    size_t idx = 0;
-    for (; idx < ApiName.size(); ++idx) {
-        buf[idx] = ApiName[idx];
-    }
-    for (size_t j = 0; j < suffix.size(); ++j) {
-        buf[idx + j] = suffix[j];
-    }
-    buf[idx + suffix.size()] = '\0';
-    return buf;
+    std::string result(ApiName);
+    result += suffix;
+    return result;
 }
 
 constexpr aclDataType K_ATEN_SCALAR_TYPE_TO_ACL_DATATYPE_TABLE[static_cast<int64_t>(at::ScalarType::NumOptions) + 1] = {
@@ -617,8 +611,8 @@ inline void UnInitHugeMem(UnInitMemAddrType unInitMemAddr)
 template <std::string_view const& ApiName, typename... Args>
 void EXEC_NPU_CMD(Args&&... args)
 {
-    static constexpr auto workspaceSizeApiStr = GetWorkspaceSizeApiName<ApiName>();
-    static const auto getWorkspaceSizeFuncAddr = GetOpApiFuncAddr(workspaceSizeApiStr.data());
+    auto workspaceSizeApiStr = GetWorkspaceSizeApiName<ApiName>();
+    static const auto getWorkspaceSizeFuncAddr = GetOpApiFuncAddr(workspaceSizeApiStr.c_str());
     static const auto opApiFuncAddr = GetOpApiFuncAddr(ApiName.data());
     static const auto initMemAddr = GetOpApiFuncAddr("InitHugeMemThreadLocal");
     static const auto unInitMemAddr = GetOpApiFuncAddr("UnInitHugeMemThreadLocal");
@@ -628,7 +622,7 @@ void EXEC_NPU_CMD(Args&&... args)
         getWorkspaceSizeFuncAddr,
         opApiFuncAddr,
         ApiName,
-        std::string_view(workspaceSizeApiStr.data(), workspaceSizeApiStr.size())
+        std::string_view(workspaceSizeApiStr.c_str(), workspaceSizeApiStr.length())
     );
 
     InitHugeMemCustom(initMemAddr);
