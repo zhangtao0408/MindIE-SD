@@ -51,10 +51,10 @@ def get_mindiesd_version():
     version = os.environ.get(VERSION_ENV, None)
     if version:
         print(f"MINDIE_SD_VERSION_OVERRIDE is: {version}")
-        mindiesd_version = mindie_sd_version + version
+        mindiesd_version = mindiesd_version + version
     else:
         print(f"MINDIE_SD_VERSION_DEFAULT is: {MINDIE_SD_VERSION_DEFAULT}")
-        mindiesd_version = mindie_sd_version + MINDIE_SD_VERSION_DEFAULT
+        mindiesd_version = mindiesd_version + MINDIE_SD_VERSION_DEFAULT
 
     torch_npu_tag, torch_npu_version = get_torch_npu_version()
     print(f"torch_npu version: {torch_npu_version}")
@@ -128,25 +128,6 @@ def copy_so_files(src_dir, dest_dir):
         subprocess.check_call(['/bin/cp', src_file, dest_file])
         logging.info(f"Copied {src_file} to {dest_file}")
 
-def copy_vendors_to_ops(src_dir, dest_dir):
-    if os.path.exists(dest_dir):
-        logging.info(f"Target directory {dest_dir} exists, deleting...")
-        shutil.rmtree(dest_dir)  
-
-    os.makedirs(dest_dir)
-    logging.info(f"Created new target directory: {dest_dir}")
-
-    if not os.path.exists(src_dir):
-        logging.warning(f"Source vendors directory not found: {src_dir}")
-        return
-
-    cmd = f'/bin/cp -r "{src_dir}"/ "{dest_dir}"/'
-    try:
-        subprocess.check_call(cmd, shell=True)
-        logging.info(f"Successfully copied all content from {src_dir} to {dest_dir}")
-    except subprocess.CalledProcessError as e:
-        logging.error(f"Failed to copy vendors directory: {e}")
-        raise  
 
 def get_requirements():
     requirements = []
