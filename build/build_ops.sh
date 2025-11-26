@@ -59,4 +59,36 @@ function build_ops(){
     cd ${ori_path}
 }
 
+copy_ops() {
+    ori_path=${PWD}
+    SRC_DIR="${ori_path}/vendors"
+    DST_DIR="${ori_path}/mindie/ops"
+
+    echo "Source directory: $SRC_DIR"
+    echo "Destination directory: $DST_DIR"
+
+    # Check source directory
+    if [ ! -d "$SRC_DIR" ]; then
+        echo "Error: source directory $SRC_DIR does not exist!"
+        return 1
+    fi
+
+    # Create destination directory
+    mkdir -p "$DST_DIR"
+
+    # (Optional) Clean the target directory
+    echo "Cleaning destination directory..."
+    rm -rf "${DST_DIR:?}/"*
+
+    echo "Copying all subdirectories under pkg to mindie/ops..."
+    for subdir in "$SRC_DIR"/*; do
+        if [ -d "$subdir" ]; then
+            echo "Copying directory: $subdir → $DST_DIR"
+            cp -a "$subdir" "$DST_DIR/"
+        fi
+    done
+    echo "Copy finished!"
+}
+
 build_ops
+copy_ops

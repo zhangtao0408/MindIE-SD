@@ -31,12 +31,6 @@ fi
 
 if [ -n "$PROJ_ROOT_DIR" ] && [ -d "${PROJ_ROOT_DIR}/csrc/ops" ]; then
     source ${PROJ_ROOT_DIR}/build/build_ops.sh ${PROJ_ROOT_DIR}/build
-    SET_ENV_PATH=${PROJ_ROOT_DIR}/set_env.sh
-    touch ${SET_ENV_PATH}
-    echo "path=\${BASH_SOURCE[0]}" >> ${SET_ENV_PATH}
-    echo "SD_OPS_HOME=\$(cd \$(dirname \$path); pwd )" >> ${SET_ENV_PATH}
-    echo "export ASCEND_CUSTOM_OPP_PATH=\${SD_OPS_HOME}/vendors/customize:\${ASCEND_CUSTOM_OPP_PATH}" >> ${SET_ENV_PATH}
-    echo "export ASCEND_CUSTOM_OPP_PATH=\${SD_OPS_HOME}/vendors/aie_ascendc:\${ASCEND_CUSTOM_OPP_PATH}" >> ${SET_ENV_PATH}
 elif [ -n "$PROJ_ROOT_DIR" ]; then
     echo "Waring: The path of custom op operators $PROJ_ROOT_DIR/csrc/ops does not exist."
 fi

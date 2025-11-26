@@ -207,9 +207,6 @@ if __name__ == "__main__":
     source_dir = os.path.join(build_script_path, 'build')
     destination_dir = os.path.join(os.path.abspath(os.getcwd()), 'mindiesd', 'plugin')
     copy_so_files(source_dir, destination_dir)
-    src_vendors = os.path.join(build_script_path, 'vendors')
-    dest_ops = os.path.join(os.path.abspath(os.getcwd()), 'mindiesd', 'ops')
-    copy_vendors_to_ops(src_vendors, dest_ops)
 
     requirements = get_requirements()
     mindie_sd_version = get_mindiesd_version()
