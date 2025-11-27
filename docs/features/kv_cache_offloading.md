@@ -55,7 +55,7 @@
                          freqs_cis=freqs_cis)
     ```
 
-- 示例参考: [DiTCache加速特性使用样例](../examples/DiTCache加速特性使用样例.md)
+- 示例参考: [DiTCache加速特性使用样例](../examples/DiTCache_usage_example.md)
 
 
 ---
@@ -111,4 +111,4 @@
                                 max_seqlen_kv=max_seqlen_kv)
     ```
 
-- 示例参考: [AttentionCache加速特性使用样例](../examples/AttentionCache加速特性使用样例.md)
+- 示例参考: [AttentionCache加速特性使用样例](../examples/AttentionCache_usage_example.md)
