@@ -59,7 +59,7 @@ def get_mindiesd_version():
     torch_npu_tag, torch_npu_version = get_torch_npu_version()
     print(f"torch_npu version: {torch_npu_version}")
     print(f"torch_npu tag: {torch_npu_tag}")
-    mindiesd_version = mindiesd_version + f"+torch_npu{torch_npu_tag}"
+    mindiesd_version = mindiesd_version + f"+torchnpu{torch_npu_tag}"
 
     cxx11_abi = get_pytorch_abi_version()
     enable_abi_tag = int(os.environ.get("NAME_WITH_CXX11_ABI", 0))
