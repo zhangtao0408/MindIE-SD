@@ -18,7 +18,7 @@ import torch.nn as nn
 
 sys.path.append('../')
 from device import DEVICE_ID
-from mindiesd import ada_layernorm
+from mindiesd import layernorm_scale_shift
 from mindiesd.utils import ParametersInvalid
 
 class TestAdaLayerNorm(unittest.TestCase):
@@ -34,7 +34,7 @@ class TestAdaLayerNorm(unittest.TestCase):
         fused = True
 
         with self.assertRaises(ParametersInvalid):
-            ada_layernorm(layernorm, x, scale, shift, fused)
+            layernorm_scale_shift(layernorm, x, scale, shift, fused)
 
 
     def test_x_type(self):
@@ -46,7 +46,7 @@ class TestAdaLayerNorm(unittest.TestCase):
         fused = True
 
         with self.assertRaises(ParametersInvalid):
-            ada_layernorm(layernorm, x, scale, shift, fused)
+            layernorm_scale_shift(layernorm, x, scale, shift, fused)
 
 
     def test_scale_type(self):
@@ -58,7 +58,7 @@ class TestAdaLayerNorm(unittest.TestCase):
         fused = True
 
         with self.assertRaises(ParametersInvalid):
-            ada_layernorm(layernorm, x, scale, shift, fused)
+            layernorm_scale_shift(layernorm, x, scale, shift, fused)
 
 
     def test_shift_type(self):
@@ -70,7 +70,7 @@ class TestAdaLayerNorm(unittest.TestCase):
         fused = True
 
         with self.assertRaises(ParametersInvalid):
-            ada_layernorm(layernorm, x, scale, shift, fused)
+            layernorm_scale_shift(layernorm, x, scale, shift, fused)
 
 
     def test_fused_type(self):
@@ -82,7 +82,7 @@ class TestAdaLayerNorm(unittest.TestCase):
         fused = "True"
 
         with self.assertRaises(ParametersInvalid):
-            ada_layernorm(layernorm, x, scale, shift, fused)
+            layernorm_scale_shift(layernorm, x, scale, shift, fused)
 
 
     def test_x_dim(self):
@@ -94,7 +94,7 @@ class TestAdaLayerNorm(unittest.TestCase):
         fused = True
 
         with self.assertRaises(ParametersInvalid):
-            ada_layernorm(layernorm, x, scale, shift, fused)
+            layernorm_scale_shift(layernorm, x, scale, shift, fused)
 
     def test_scale_dim(self):
         device = "npu"
@@ -105,7 +105,7 @@ class TestAdaLayerNorm(unittest.TestCase):
         fused = True
 
         with self.assertRaises(ParametersInvalid):
-            ada_layernorm(layernorm, x, scale, shift, fused)
+            layernorm_scale_shift(layernorm, x, scale, shift, fused)
 
     def test_scale_second_dim(self):
         device = "npu"
@@ -116,7 +116,7 @@ class TestAdaLayerNorm(unittest.TestCase):
         fused = True
 
         with self.assertRaises(ParametersInvalid):
-            ada_layernorm(layernorm, x, scale, shift, fused)
+            layernorm_scale_shift(layernorm, x, scale, shift, fused)
 
     def test_shift_dim(self):
         device = "npu"
@@ -127,7 +127,7 @@ class TestAdaLayerNorm(unittest.TestCase):
         fused = True
 
         with self.assertRaises(ParametersInvalid):
-            ada_layernorm(layernorm, x, scale, shift, fused)
+            layernorm_scale_shift(layernorm, x, scale, shift, fused)
 
     def test_shift_second_dim(self):
         device = "npu"
@@ -138,7 +138,7 @@ class TestAdaLayerNorm(unittest.TestCase):
         fused = True
 
         with self.assertRaises(ParametersInvalid):
-            ada_layernorm(layernorm, x, scale, shift, fused)
+            layernorm_scale_shift(layernorm, x, scale, shift, fused)
 
     def test_x_scale_dim_equal(self):
         device = "npu"
@@ -149,7 +149,7 @@ class TestAdaLayerNorm(unittest.TestCase):
         fused = True
 
         with self.assertRaises(ParametersInvalid):
-            ada_layernorm(layernorm, x, scale, shift, fused)
+            layernorm_scale_shift(layernorm, x, scale, shift, fused)
 
     def test_scale_shift_dim_equal(self):
         device = "npu"
@@ -160,11 +160,11 @@ class TestAdaLayerNorm(unittest.TestCase):
         fused = True
 
         with self.assertRaises(ParametersInvalid):
-            ada_layernorm(layernorm, x, scale, shift, fused)
+            layernorm_scale_shift(layernorm, x, scale, shift, fused)
 
 
     @torch.no_grad()
-    def test_ada_layernorm_2d_non_affine(self):
+    def test_layernorm_scale_shift_2d_non_affine(self):
         device = "npu"
         batch_size = 2
         sentence_length = 1024
@@ -175,8 +175,8 @@ class TestAdaLayerNorm(unittest.TestCase):
         scale = torch.randn([batch_size, hidden_size], dtype=torch.float32).to(device)
         shift = torch.randn([batch_size, hidden_size], dtype=torch.float32).to(device)
 
-        out_fused = ada_layernorm(layernorm, x, scale, shift, fused=True)
-        out_non_fused = ada_layernorm(layernorm, x, scale, shift, fused=False)
+        out_fused = layernorm_scale_shift(layernorm, x, scale, shift, fused=True)
+        out_non_fused = layernorm_scale_shift(layernorm, x, scale, shift, fused=False)
 
         self.assertEqual(out_non_fused.shape, out_fused.shape)
 
@@ -186,7 +186,7 @@ class TestAdaLayerNorm(unittest.TestCase):
 
 
     @torch.no_grad()
-    def test_ada_layernorm_2d_use_affine(self):
+    def test_layernorm_scale_shift_2d_use_affine(self):
         device = "npu"
         batch_size = 2
         sentence_length = 1024
@@ -197,8 +197,8 @@ class TestAdaLayerNorm(unittest.TestCase):
         scale = torch.randn([batch_size, hidden_size], dtype=torch.float32).to(device)
         shift = torch.randn([batch_size, hidden_size], dtype=torch.float32).to(device)
 
-        out_fused = ada_layernorm(layernorm, x, scale, shift, fused=True)
-        out_non_fused = ada_layernorm(layernorm, x, scale, shift, fused=False)
+        out_fused = layernorm_scale_shift(layernorm, x, scale, shift, fused=True)
+        out_non_fused = layernorm_scale_shift(layernorm, x, scale, shift, fused=False)
 
         self.assertEqual(out_non_fused.shape, out_fused.shape)
 
@@ -208,7 +208,7 @@ class TestAdaLayerNorm(unittest.TestCase):
 
 
     @torch.no_grad()
-    def test_ada_layernorm_3d_non_affine(self):
+    def test_layernorm_scale_shift_3d_non_affine(self):
         device = "npu"
         batch_size = 2
         sentence_length = 1024
@@ -219,8 +219,8 @@ class TestAdaLayerNorm(unittest.TestCase):
         scale = torch.randn([batch_size, 1, hidden_size], dtype=torch.float32).to(device)
         shift = torch.randn([batch_size, 1, hidden_size], dtype=torch.float32).to(device)
 
-        out_fused = ada_layernorm(layernorm, x, scale, shift, fused=True)
-        out_non_fused = ada_layernorm(layernorm, x, scale, shift, fused=False)
+        out_fused = layernorm_scale_shift(layernorm, x, scale, shift, fused=True)
+        out_non_fused = layernorm_scale_shift(layernorm, x, scale, shift, fused=False)
 
         self.assertEqual(out_non_fused.shape, out_fused.shape)
 
@@ -230,7 +230,7 @@ class TestAdaLayerNorm(unittest.TestCase):
 
 
     @torch.no_grad()
-    def test_ada_layernorm_3d_use_affine(self):
+    def test_layernorm_scale_shift_3d_use_affine(self):
         device = "npu"
         batch_size = 2
         sentence_length = 1024
@@ -241,8 +241,8 @@ class TestAdaLayerNorm(unittest.TestCase):
         scale = torch.randn([batch_size, 1, hidden_size], dtype=torch.float32).to(device)
         shift = torch.randn([batch_size, 1, hidden_size], dtype=torch.float32).to(device)
 
-        out_fused = ada_layernorm(layernorm, x, scale, shift, fused=True)
-        out_non_fused = ada_layernorm(layernorm, x, scale, shift, fused=False)
+        out_fused = layernorm_scale_shift(layernorm, x, scale, shift, fused=True)
+        out_non_fused = layernorm_scale_shift(layernorm, x, scale, shift, fused=False)
 
         self.assertEqual(out_non_fused.shape, out_fused.shape)
 

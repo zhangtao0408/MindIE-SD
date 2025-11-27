@@ -60,7 +60,7 @@ def check_input_params(layernorm, x, scale, shift, fused):
                                 f"but {last_dim_scale} != {last_dim_shift}.")
 
 
-def ada_layernorm(
+def layernorm_scale_shift(
     layernorm: torch.nn.LayerNorm, 
     x: torch.Tensor, 
     scale: torch.Tensor, 

@@ -23,7 +23,7 @@ __all__ = [
     'compile_pipe',
     'CacheConfig',
     'CacheAgent',
-    'ada_layernorm',
+    'layernorm_scale_shift',
     'attention_forward',
     'attention_forward_varlen',
     'rotary_position_embedding',
@@ -49,7 +49,7 @@ from .pipeline.compile_pipe import compile_pipe
 
 from .runtime import CacheConfig, CacheAgent
 from .layers import (
-    ada_layernorm,
+    layernorm_scale_shift,
     attention_forward,
     attention_forward_varlen,
     rotary_position_embedding,
