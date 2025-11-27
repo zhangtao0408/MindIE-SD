@@ -62,7 +62,7 @@ function build_ops(){
 copy_ops() {
     dir_path=$(dirname "$PWD")
     SRC_DIR="${dir_path}/build/vendors"
-    DST_DIR="${dir_path}/mindiesd/ops"
+    DST_DIR="${dir_path}/mindiesd/ops/vendors"
 
     echo "Source directory: $SRC_DIR"
     echo "Destination directory: $DST_DIR"

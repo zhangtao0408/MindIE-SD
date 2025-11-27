@@ -126,7 +126,13 @@ def get_requirements():
     for dist in pkg_resources.working_set:
         name = dist.project_name.lower()
         if name.startswith("torch"):
-            requirements.append(f"{dist.project_name}=={dist.version}")
+            full_version = dist.version
+            try:
+                import re
+                version = re.match(r'(\d+\.\d+\.\d+)', full_version).group(1)
+            except:
+                version = full_version
+            requirements.append(f"{dist.project_name}=={version}")
     return requirements
 
 
@@ -198,7 +204,7 @@ if __name__ == "__main__":
         package_data={
             "": [
                 "*.so",  
-                "ops/*"
+                "ops/**/*"
             ]
         },
     )
