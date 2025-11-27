@@ -4,84 +4,468 @@
 
 MindIE SD（Mind Inference Engine Stable Diffusion）是 MindIE 的视图生成推理模型套件，它的目标是为稳定扩散（Stable Diffusion, SD）系列大模型提供在昇腾硬件及其软件栈上的端到端推理解决方案。该软件系统内部集成了各功能模块，并对外提供统一的编程接口。
 
-## 会议日历<a name="section13231230133818"></a>
+## Latest News<a name="section13231230133818"></a>
 
 -   11/30/2025：MindIE SD正式宣布开源并面向公众开放！
 -   11/30/2025: We are excited to announce that MindIE SD is now open source and available to the public!
 
 ## 架构介绍及关键特性<a name="section09781640191216"></a>
-详见[架构介绍](docs/架构介绍.md)(包含：关键特性，目录设计等)
+详见[架构介绍](docs/architecture_introduction.md)(包含：关键特性，目录设计等)
 
-现支持主流扩散模型，对于部分diffusers模型进行昇腾亲和加速改造，归档在[Modelers](https://modelers.cn/models?name=MindIE&page=1&size=16)/[ModelZoo](https://www.hiascend.com/software/modelzoo)；也支持手动改造，详见example。
+现支持主流扩散模型，对于部分diffusers模型进行昇腾亲和加速改造，归档在[Modelers](https://modelers.cn/models?name=MindIE&page=1&size=16)/[ModelZoo](https://www.hiascend.com/software/modelzoo)；也支持手动改造，详见examples。
+
+-   List of Supported Models
+
+    <a name="table1198934616167"></a>
+    <table><thead align="left"><tr id="row798920462161"><th class="cellrowborder" valign="top" width="20%" id="mcps1.2.3.1.1"><p id="p1098954601614"><a name="p1098954601614"></a><a name="p1098954601614"></a>模型
+    </th>
+    <th class="cellrowborder" valign="top" width="10%" id="mcps1.2.3.1.2"><p id="p39891546131618"><a name="p39891546131618"></a><a name="p39891546131618"></a>功能
+    </th>
+    <th class="cellrowborder" valign="top" width="10%" id="mcps1.2.3.1.2"><p id="p39891546131618"><a name="p39891546131618"></a><a name="p39891546131618"></a>Cache
+    </th>
+    <th class="cellrowborder" valign="top" width="10%" id="mcps1.2.3.1.2"><p id="p39891546131618"><a name="p39891546131618"></a><a name="p39891546131618"></a>CFG/SP/TP
+    </th>
+    <th class="cellrowborder" valign="top" width="10%" id="mcps1.2.3.1.2"><p id="p39891546131618"><a name="p39891546131618"></a><a name="p39891546131618"></a>稀疏FA
+    </th>
+    <th class="cellrowborder" valign="top" width="10%" id="mcps1.2.3.1.2"><p id="p39891546131618"><a name="p39891546131618"></a><a name="p39891546131618"></a>量化
+    </th>
+    <th class="cellrowborder" valign="top" width="10%" id="mcps1.2.3.1.2"><p id="p39891546131618"><a name="p39891546131618"></a><a name="p39891546131618"></a>数据类型
+    </th>
+    <th class="cellrowborder" valign="top" width="20%" id="mcps1.2.3.1.2"><p id="p39891546131618"><a name="p39891546131618"></a><a name="p39891546131618"></a>硬件规格
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [Stable Diffusion 1.5](https://modelers.cn/models/MindIE/stable_diffusion_v1.5)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>文生图
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>FP16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / 300I DUO
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [Stable Diffusion 2.1](https://modelers.cn/models/MindIE/stable_diffusion_v2.1)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>文生图
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>FP16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / 300I DUO
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [Stable Diffusion XL](https://modelers.cn/models/MindIE/stable-diffusion-xl)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>文生图
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>FP16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / Atlas 800I A3 / 300I DUO
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [Stable Diffusion XL_inpainting](https://gitee.com/ascend/ModelZoo-PyTorch/tree/master/MindIE/MindIE-Torch/built-in/foundation/stable_diffusion_xl_inpainting)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>SDXL图像重绘
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>FP16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / Atlas 800I A3
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [Stable Diffusion XL_lighting](https://modelers.cn/models/MindIE/SDXL-Lighting)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>SDXL轻量化蒸馏模型
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>FP16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / Atlas 800I A3
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [Stable Diffusion XL_controlnet](https://gitee.com/ascend/ModelZoo-PyTorch/tree/master/MindIE/MindIE-Torch/built-in/foundation/stable_diffusion_xl_controlnet)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>SDXL引入额外控制条件
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>FP16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / Atlas 800I A3
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [Stable Diffusion XL_prompt_weight](https://gitee.com/ascend/ModelZoo-PyTorch/tree/master/MindIE/MindIE-Torch/built-in/foundation/stable_diffusion_xl_prompt_weight)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>SDXL描述增强
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>FP16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / Atlas 800I A3
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [Stable Diffusion 3](https://modelers.cn/models/MindIE/stable_diffusion3)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>文生图
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>FP16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / 300I DUO
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [Stable Video Diffusion](https://modelers.cn/models/MindIE/stable-video-diffusion)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>图生视频
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>FP16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [Stable Audio Open v1.0](https://modelers.cn/models/MindIE/stable_audio_open_1.0)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>文生语音
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>FP16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / 300I DUO
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [OpenSora v1.2](https://modelers.cn/models/MindIE/opensora_v1_2)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>文生视频
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>FP16 / BF16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / Atlas 800I A3
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [OpenSoraPlan v1.2](https://modelers.cn/models/MindIE/open_sora_planv1_2)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>文生视频
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>BF16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / Atlas 800I A3
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [OpenSoraPlan v1.3](https://modelers.cn/models/MindIE/open_sora_planv1_3)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>文生视频
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>BF16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [CogView3-Plus-3B](https://modelers.cn/models/MindIE/CogView3-Plus-3B)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>文生图
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>BF16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / Atlas 800I A3
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [CogVideoX-2B](https://modelers.cn/models/MindIE/CogVideoX)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>文生视频
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>FP16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / Atlas 800I A3
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [CogVideoX-5B](https://modelers.cn/models/MindIE/CogVideoX)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>文生视频
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>BF16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / Atlas 800I A3
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [FLUX.1-dev](https://modelers.cn/models/MindIE/FLUX.1-dev)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>文生图
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>BF16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / Atlas 800I A3
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [HunyuanDit](https://modelers.cn/models/MindIE/hunyuan_dit)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>文生图
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>×
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>FP16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / Atlas 800I A3
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [HunyuanVideo](https://modelers.cn/models/MindIE/hunyuan_video)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>文生视频
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>BF16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / Atlas 800I A3
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [Wan2.1](https://modelers.cn/models/MindIE/Wan2.1)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>文生视频、图生视频
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>BF16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / Atlas 800I A3
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>
+    [Wan2.2](https://modelers.cn/models/MindIE/Wan2.2)
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>文生视频、图生视频
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>√
+    </td>
+    <td class="cellrowborder" valign="top" width="10%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>BF16
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>Atlas 800I A2 / Atlas 800I A3
+    </td>
+    </tr>
+    </tbody>
+    </table>
+
+
 
 ## Getting started<a name="section101707448417"></a>
 
 本章节以Wan2.1模型为例，展示如何使用MindIE SD进行文生视频，关于该模型的更多推理内容请参见[链接](https://modelers.cn/models/MindIE/Wan2.1)。
 
-1.  安装环境。
-    1.  安装MindIE SD。
+1.  源码编译安装MindIE SD (软件包安装方式详见[developer_guide](docs/developer_guide.md))
+    ```
+    git clone https://gitcode.com/Ascend/MindIE-SD.git
+    
+    # 编译
+    cd MindIE-SD/build
+    bash build.sh
 
-        详情请参见《MindIE安装指南》中的“安装MindIE\>[方式一：镜像部署方式](https://www.hiascend.com/document/detail/zh/mindie/22RC1/envdeployment/instg/mindie_instg_0021.html)”章节。
+    # 在MindIE-SD/output目录下进行解压和安装
+    tar -zxvf Ascend-mindie-sd\_$\{MindIESDVersion\}\_$\{PYTHON\_VERSION\}\_linux\_$\{ARCH\}.tar.gz
+    pip install mindiesd-1.0rc1-py3-none-any.whl
+    ```
 
-    2.  安装gcc、g++。
+2.  安装模型所需依赖。
 
-        若镜像环境中没有gcc、g++，请用户使用以下命令自行安装，并导入头文件路径
+    在任意路径下载Wan2.1模型仓，并安装所需依赖。
 
-        ```
-        yum install gcc g++ -y
-        export CPLUS_INCLUDE_PATH=/usr/include/c++/12/:/usr/include/c++/12/aarch64-openEuler-linux/:$CPLUS_INCLUDE_PATH
-        ```
+    ```
+    git clone https://modelers.cn/MindIE/Wan2.1.git
+    cd Wan2.1
+    pip install -r requirements.txt
+    ```
 
-    3.  安装模型所需依赖。
-
-        使用以下命令在任意路径（例如：/home/_\{用户名\}_/code）下载Wan2.1模型仓，并安装所需依赖。
-
-        ```
-        git clone https://modelers.cn/MindIE/Wan2.1.git
-        cd Wan2.1
-        pip install -r requirements.txt
-        ```
-
-    4.  准备模型权重。
-
-        模型权重详细信息如表格所示，用户需自行设置权重路径（例：/home/_\{用户名\}_/example/Wan2.1-T2V-14B）。
-
-        **表 1**  模型权重列表
-
-        <a name="table822517510017"></a>
-        <table><thead align="left"><tr id="row42261751705"><th class="cellrowborder" valign="top" width="16.11%" id="mcps1.2.4.1.1"><p id="p13172172254"><a name="p13172172254"></a><a name="p13172172254"></a>模型</p>
-        </th>
-        <th class="cellrowborder" valign="top" width="34.02%" id="mcps1.2.4.1.2"><p id="p17172322511"><a name="p17172322511"></a><a name="p17172322511"></a>说明</p>
-        </th>
-        <th class="cellrowborder" valign="top" width="49.87%" id="mcps1.2.4.1.3"><p id="p15172102851"><a name="p15172102851"></a><a name="p15172102851"></a>权重</p>
-        </th>
-        </tr>
-        </thead>
-        <tbody><tr id="row11263114101711"><td class="cellrowborder" valign="top" width="16.11%" headers="mcps1.2.4.1.1 "><p id="p526304101710"><a name="p526304101710"></a><a name="p526304101710"></a>Wan2.1-T2V-14B</p>
-        </td>
-        <td class="cellrowborder" valign="top" width="34.02%" headers="mcps1.2.4.1.2 "><p id="p14263174141711"><a name="p14263174141711"></a><a name="p14263174141711"></a>文生视频模型</p>
-        </td>
-        <td class="cellrowborder" valign="top" width="49.87%" headers="mcps1.2.4.1.3 "><p id="p2026319415173"><a name="p2026319415173"></a><a name="p2026319415173"></a>权重文件请单击<a href="https://huggingface.co/Wan-AI/Wan2.1-T2V-14B/tree/main" target="_blank" rel="noopener noreferrer">链接</a>获取。</p>
-        </td>
-        </tr>
-        <tr id="row181291045151718"><td class="cellrowborder" valign="top" width="16.11%" headers="mcps1.2.4.1.1 "><p id="p8129145141713"><a name="p8129145141713"></a><a name="p8129145141713"></a>Wan2.1-I2V-14B-480P</p>
-        </td>
-        <td class="cellrowborder" valign="top" width="34.02%" headers="mcps1.2.4.1.2 "><p id="p101291445171712"><a name="p101291445171712"></a><a name="p101291445171712"></a>图生视频模型</p>
-        </td>
-        <td class="cellrowborder" valign="top" width="49.87%" headers="mcps1.2.4.1.3 "><p id="p6129144531718"><a name="p6129144531718"></a><a name="p6129144531718"></a>权重文件请单击<a href="https://huggingface.co/Wan-AI/Wan2.1-I2V-14B-480P/tree/main" target="_blank" rel="noopener noreferrer">链接</a>获取。</p>
-        </td>
-        </tr>
-        <tr id="row1623154911176"><td class="cellrowborder" valign="top" width="16.11%" headers="mcps1.2.4.1.1 "><p id="p4232104911715"><a name="p4232104911715"></a><a name="p4232104911715"></a>Wan2.1-I2V-14B-720P</p>
-        </td>
-        <td class="cellrowborder" valign="top" width="34.02%" headers="mcps1.2.4.1.2 "><p id="p1232204951711"><a name="p1232204951711"></a><a name="p1232204951711"></a>图生视频模型</p>
-        </td>
-        <td class="cellrowborder" valign="top" width="49.87%" headers="mcps1.2.4.1.3 "><p id="p11232154961717"><a name="p11232154961717"></a><a name="p11232154961717"></a>权重文件请单击<a href="https://huggingface.co/Wan-AI/Wan2.1-I2V-14B-720P/tree/main" target="_blank" rel="noopener noreferrer">链接</a>获取。</p>
-        </td>
-        </tr>
-        </tbody>
-        </table>
-
-2.  初始化环境变量。
+3.  初始化环境变量。
 
     MindIE安装路径下有环境变量设置脚本“set\_env.sh“，默认路径为/usr/local/Ascend/mindie，用户需根据实际安装路径进行环境变量配置。
 
@@ -89,79 +473,29 @@ MindIE SD（Mind Inference Engine Stable Diffusion）是 MindIE 的视图生成�
     source /usr/local/Ascend/mindie/set_env.sh
     ```
 
-3.  执行推理。
+4.  执行推理。
 
-    请参考以下样例进行推理，参数解释详情请参见表格。
+    请参考以下样例进行推理，用户需自行设置权重路径（例：/home/{用户名}/Wan2.1-T2V-14B）用户可自行设置推理脚本中的模型参数，参数解释详情请参见表格。
 
     -   Wan2.1-T2V-14B 8卡推理
 
         ```
-        model_base="/home/{用户名}/example/Wan2.1-T2V-14B"
-        torchrun --nproc_per_node=8 generate.py \
-              --task t2v-14B \
-              --size 1280*720 \
-              --ckpt_dir ${model_base} \
-              --dit_fsdp \
-              --t5_fsdp \
-              --sample_steps 50 \
-              --ulysses_size 8 \
-              --vae_parallel \
-              --prompt "Two anthropomorphic cats in comfy boxing gear and bright gloves fight intensely on a spotlighted stage." \
-              --use_attentioncache \
-              --start_step 20 \
-              --attentioncache_interval 2 \
-              --end_step 47
+        bash examples/wan/infer_t2v.sh --model_base="/home/{用户名}/Wan2.1-T2V-14B"
         ```
 
     -   Wan2.1-I2V-14B-480P 8卡推理
 
         ```
-        model_base="/home/{用户名}/example/Wan2.1-I2V-14B-480P/"
-        torchrun --nproc_per_node=8 generate.py \
-              --task i2v-14B \
-              --size 832*480 \
-              --ckpt_dir ${model_base} \
-              --frame_num 81 \
-              --sample_steps 40 \
-              --dit_fsdp \
-              --t5_fsdp \
-              --cfg_size 1 \
-              --ulysses_size 8 \
-              --vae_parallel \
-              --image examples/i2v_input.JPG \
-              --base_seed 0 \
-              --prompt "Summer beach vacation style, a white cat wearing sunglasses sits on a surfboard. The fluffy-furred feline gazes directly at the camera with a relaxed expression. Blurred beach scenery forms the background featuring crystal-clear waters, distant green hills, and a blue sky dotted with white clouds. The cat assumes a naturally relaxed posture, as if savoring the sea breeze and warm sunlight. A close-up shot highlights the feline's intricate details and the refreshing atmosphere of the seaside." \
-              --use_attentioncache \
-              --start_step 12 \
-              --attentioncache_interval 4 \
-              --end_step 37
+        bash examples/wan/infer_i2v_480.sh --model_base="/home/{用户名}/Wan2.1-I2V-14B-480P/"
         ```
 
     -   Wan2.1-I2V-14B-720P 8卡推理
 
         ```
-        model_base="/home/{用户名}/example/Wan2.1-I2V-14B-720P/"
-        torchrun --nproc_per_node=8 generate.py \
-              --task i2v-14B \
-              --size 1280*720 \
-              --ckpt_dir ${model_base} \
-              --frame_num 81 \
-              --sample_steps 40 \
-              --dit_fsdp \
-              --t5_fsdp \
-              --cfg_size 1 \
-              --ulysses_size 8 \
-              --vae_parallel \
-              --image examples/i2v_input.JPG \
-              --base_seed 0 \
-              --prompt "Summer beach vacation style, a white cat wearing sunglasses sits on a surfboard. The fluffy-furred feline gazes directly at the camera with a relaxed expression. Blurred beach scenery forms the background featuring crystal-clear waters, distant green hills, and a blue sky dotted with white clouds. The cat assumes a naturally relaxed posture, as if savoring the sea breeze and warm sunlight. A close-up shot highlights the feline's intricate details and the refreshing atmosphere of the seaside." \
-              --use_attentioncache \
-              --start_step 12 \
-              --attentioncache_interval 4 \
-              --end_step 37
+        bash examples/wan/infer_i2v_720.sh --model_base="/home/{用户名}/Wan2.1-I2V-14B-720P/"
         ```
 
-        **表 2**  参数解释
+        **表 1**  参数解释
 
         <a name="table8470029931"></a>
         <table><thead align="left"><tr id="row347116291633"><th class="cellrowborder" valign="top" width="21.060000000000002%" id="mcps1.2.4.1.1"><p id="p184601755194118"><a name="p184601755194118"></a><a name="p184601755194118"></a>参数名</p>
@@ -282,3 +616,75 @@ MindIE SD（Mind Inference Engine Stable Diffusion）是 MindIE 的视图生成�
         </tbody>
         </table>
 
+
+## Release notes
+
+1.  版本配套说明
+
+    **表 1**  版本配套说明
+
+    <a name="table1198934616167"></a>
+    <table><thead align="left"><tr id="row798920462161"><th class="cellrowborder" valign="top" width="50%" id="mcps1.2.3.1.1"><p id="p1098954601614"><a name="p1098954601614"></a><a name="p1098954601614"></a>产品名称
+    </th>
+    <th class="cellrowborder" valign="top" width="50%" id="mcps1.2.3.1.2"><p id="p39891546131618"><a name="p39891546131618"></a><a name="p39891546131618"></a>版本
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="50%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>MindIE
+    </td>
+    <td class="cellrowborder" valign="top" width="50%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>2.2.RC1
+    </td>
+    </tr>
+    <tr id="row134754515181"><td class="cellrowborder" valign="top" width="50%" headers="mcps1.2.3.1.1 "><p id="p1347510512186"><a name="p1347510512186"></a><a name="p1347510512186"></a>Ascend HDK
+    </td>
+    <td class="cellrowborder" valign="top" width="50%" headers="mcps1.2.3.1.2 "><p id="p1347545161816"><a name="p1347545161816"></a><a name="p1347545161816"></a>25.3.0
+    </td>
+    </tr>
+    <tr id="row134754515181"><td class="cellrowborder" valign="top" width="50%" headers="mcps1.2.3.1.1 "><p id="p1347510512186"><a name="p1347510512186"></a><a name="p1347510512186"></a>CANN
+    </td>
+    <td class="cellrowborder" valign="top" width="50%" headers="mcps1.2.3.1.2 "><p id="p1347545161816"><a name="p1347545161816"></a><a name="p1347545161816"></a>8.3.RC1
+    </td>
+    </tr>
+    <tr id="row134754515181"><td class="cellrowborder" valign="top" width="50%" headers="mcps1.2.3.1.1 "><p id="p1347510512186"><a name="p1347510512186"></a><a name="p1347510512186"></a>Ascend Extension for PyTorch
+    </td>
+    <td class="cellrowborder" valign="top" width="50%" headers="mcps1.2.3.1.2 "><p id="p1347545161816"><a name="p1347545161816"></a><a name="p1347545161816"></a>7.2.0
+    </td>
+    </tr>
+    </tbody>
+    </table>
+
+2.  特性变更说明
+
+    新增特性：
+    -   支持Qwen2.5-VL系列模型W8A8量化。
+    -   多模态生成模型支持W8A8量化。
+
+    修改特性：
+    -   优化Wan2.2系列的浮点模型，并支持Wan2.2系列模型W8A8量化。
+    -   框架接口功能增强。
+
+    删除特性：
+    -   无
+
+3.  接口变更说明
+
+    **表 2**  版本配套说明
+
+    <a name="table1198934616167"></a>
+    <table><thead align="left"><tr id="row798920462161"><th class="cellrowborder" valign="top" width="40%" id="mcps1.2.3.1.1"><p id="p1098954601614"><a name="p1098954601614"></a><a name="p1098954601614"></a>类名/API原型
+    </th>
+    <th class="cellrowborder" valign="top" width="20%" id="mcps1.2.3.1.2"><p id="p39891546131618"><a name="p39891546131618"></a><a name="p39891546131618"></a>变更类别
+    </th>
+    <th class="cellrowborder" valign="top" width="40%" id="mcps1.2.3.1.2"><p id="p39891546131618"><a name="p39891546131618"></a><a name="p39891546131618"></a>变更说明
+    </th>
+    </tr>
+    </thead>
+    <tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="40%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>def attention_forward_varlen
+    </td>
+    <td class="cellrowborder" valign="top" width="20%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>新增
+    </td>
+    <td class="cellrowborder" valign="top" width="40%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>新增不等长场景的注意力计算模块接口。
+    </td>
+    </tr>
+    </tbody>
+    </table>

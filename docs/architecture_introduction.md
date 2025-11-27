@@ -6,10 +6,14 @@ MindIE SD旨在构建昇腾亲和的多模态加速系列套件，配合业内�
 设计上，各模块间独立解耦设计，可单独使用也可以叠加使用。业内本身存在类似Cache-dit， xDiT等加速手段， 其效果与cache模块和parallelism模块功能相似，存在方案选择的问题，但是MindIE SD中其他组件依旧可以单独与之叠加使用。但各组件都使用了monkey patch
 
 主要特性：
-+ 昇腾亲和加速算子：提供昇腾亲和多模态的FA,MM,moe, quant类算子，以及融合算子,支持通过layer模块对外使用。
++ 昇腾亲和加速算子：提供昇腾亲和多模态的FA、MM、moe、quant类算子，以及融合算子，支持通过layer模块对外使用。
+[**project_optimization**](project_optimization.md)
 + 量化稀疏能力：针对昇腾的数据类型和算力分布，提供亲和的算法组合，并通过quantization模块导入使用。
-+ 以存代算：提供DiT module, DiT block, attn等多种粒度的cache算法，以支持不同的视图场景加速。
-+ 多卡并行：提供CFG，USP等并行能力，融入加速算子的API中，实现接口替换后的自动使能。
+[**lightweight_algorithm**](lightweight_algorithm.md)
++ 以存代算：提供DiT module、DiT block、attn等多种粒度的cache算法，以支持不同的视图场景加速。
+[**kv_cache_offloading**](kv_cache_offloading.md)、[**graphics_memory_optimization**](graphics_memory_optimization.md)
++ 多卡并行：提供CFG、USP等并行能力，融入加速算子的API中，实现接口替换后的自动使能。
+[**multi-device_parallelism**](multi-device_parallelism.md)
 + 自动亲和加速：基于torch.compile的inductor机制，自定义融合pass，实现昇腾亲和算子替换。
 
 说明：
@@ -21,7 +25,7 @@ MindIE SD旨在构建昇腾亲和的多模态加速系列套件，配合业内�
 
 MindIE SD的相关接口遵从diffusers的接口定义，部分基于MindIE SD实现昇腾加速的diffusers模型在[Modelers](https://modelers.cn/models?name=MindIE&page=1&size=16)/[ModelZoo](https://www.hiascend.com/software/modelzoo)中发布，也支持直接基于diffusers进行简单插件化改造。
 
-![MindIE SD架构图](figures/archtecture_overview.png)
+![MindIE SD架构图](figures/architecture_overview.png)
 
 基础特性：
 + layer模块：提供基础对外的加速接口(包含attn，moe， quant等特性的layer)，是高阶特性的基础，本身可以单独使用。
