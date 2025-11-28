@@ -24,27 +24,13 @@ import subprocess
 import pkg_resources
 from typing import Optional
 from setuptools import setup, find_packages, Extension
+from setuptools.command.build_py import build_py as _build_py
+from wheel.bdist_wheel import bdist_wheel as _bdist_wheel
 
 os.environ["SOURCE_DATE_EPOCH"] = "0"
 MINDIE_SD_VERSION_DEFAULT = "2.3.0"
 VERSION_ENV = "MINDIE_SD_VERSION_OVERRIDE"
-BDIST_WHEEL_DIR = "output"
-DEFAULT_BUILD_BASE = os.path.join(BDIST_WHEEL_DIR, "build")
-DEFAULT_DIST_DIR = os.path.join(BDIST_WHEEL_DIR, "dist")
 
-def make_clean():
-    build_path = "build"
-    if os.path.exists(BDIST_WHEEL_DIR):
-        shutil.rmtree(BDIST_WHEEL_DIR)
-    for item in os.listdir(build_path):
-        item_path = os.path.join(build_path, item)
-        if os.path.isdir(item_path):
-            shutil.rmtree(item_path)
-
-def set_default_build_dirs():
-    sys.argv.insert(1, "build")
-    sys.argv.insert(2, f"--build-base={DEFAULT_BUILD_BASE}")
-    sys.argv.insert(4, f"--dist-dir={DEFAULT_DIST_DIR}")
 
 def get_mindiesd_version():
     mindiesd_version = ""
@@ -56,55 +42,7 @@ def get_mindiesd_version():
         print(f"MINDIE_SD_VERSION_DEFAULT is: {MINDIE_SD_VERSION_DEFAULT}")
         mindiesd_version = mindiesd_version + MINDIE_SD_VERSION_DEFAULT
 
-    torch_npu_tag, torch_npu_version = get_torch_npu_version()
-    print(f"torch_npu version: {torch_npu_version}")
-    print(f"torch_npu tag: {torch_npu_tag}")
-    mindiesd_version = mindiesd_version + f"+torchnpu{torch_npu_tag}"
-
-    cxx11_abi = get_pytorch_abi_version()
-    enable_abi_tag = int(os.environ.get("NAME_WITH_CXX11_ABI", 0))
-    if enable_abi_tag == 1 and cxx11_abi:
-        mindiesd_version = mindiesd_version + ".cxx11.abi"
-
     return mindiesd_version
-
-def get_python_tag():
-    python_version = f"cp{sys.version_info.major}{sys.version_info.minor}"
-    return python_version
-
-def get_torch_npu_version():
-    try:
-        import re
-        import torch_npu
-        full_version = torch_npu.__version__
-        core_version = re.match(r'(\d+\.\d+\.\d+)', full_version).group(1)
-        return core_version, full_version
-    except ImportError:
-        raise ImportError("torch_npu not installed")
-    except Exception:
-        raise Exception("torch_npu version unknown")
-    
-def get_pytorch_abi_version():
-    try:
-        import torch
-        cxx11_abi = torch.compiled_with_cxx11_abi()
-        return cxx11_abi
-    except ImportError:
-        raise ImportError("torch not found")
-    except Exception:
-        raise Exception("torch cxx11 abi version unknown")
-
-def get_platform_tag():
-    machine = platform.machine().lower()
-    system = platform.system().lower()
-    arch_map = {
-        'x86_64': 'x86_64',
-        'aarch64': 'aarch64',
-        'arm64': 'aarch64',
-    }
-    
-    arch = arch_map.get(machine, machine)
-    return f"{system}_{arch}"
 
 def copy_so_files(src_dir, dest_dir):
     if not os.path.exists(dest_dir):
@@ -121,73 +59,30 @@ def copy_so_files(src_dir, dest_dir):
         logging.info(f"Copied {src_file} to {dest_file}")
 
 
-def get_requirements():
-    requirements = []
-    for dist in pkg_resources.working_set:
-        name = dist.project_name.lower()
-        if name.startswith("torch"):
-            full_version = dist.version
-            try:
-                import re
-                version = re.match(r'(\d+\.\d+\.\d+)', full_version).group(1)
-            except:
-                version = full_version
-            requirements.append(f"{dist.project_name}=={version}")
-    return requirements
+class CustomBuildPy(_build_py):
+    def run(self):
+        # 1. 进入 build 目录执行构建脚本
+        print(">>> Running build.sh to compile shared libraries...")
+        build_script_path = os.path.join(os.path.abspath(os.getcwd()), 'build')
+        subprocess.check_call(['bash', './build.sh'], cwd=build_script_path)
+        # 2. 把生成的 .so 文件移动到 Python 包目录 mindiesd/plugin
+        source_dir = os.path.join(build_script_path, 'build')
+        destination_dir = os.path.join(os.path.abspath(os.getcwd()), 'mindiesd', 'plugin')
+        copy_so_files(source_dir, destination_dir)
+        
+        # 3. 继续默认 build_py 流程
+        super().run()
 
 
-def clean_bdist_wheel_artifacts(root_dir: Optional[str] = None) -> None:
-    root = root_dir if root_dir else os.getcwd()
-    if not os.path.isdir(root):
-        return 
-
-    all_artifacts = [
-        "build/build",
-        "build/vendors",
-        "*.egg-info",
-        "__pycache__",
-        "output/build",
-    ]
-
-    to_delete = []
-    for item in all_artifacts:
-        if "*" in item:
-            matched = glob.glob(os.path.join(root, item))
-            to_delete.extend([p for p in matched if os.path.exists(p)])
-        else:
-            path = os.path.join(root, item)
-            if os.path.exists(path):
-                to_delete.append(path)
-
-    to_delete = list(set(to_delete))
-    if len(all_artifacts) == 0:
-        return
-
-    for path in to_delete:
-        print(f"To delete path - {path}")
-
-    for path in to_delete:
-        try:
-            if os.path.isdir(path):
-                shutil.rmtree(path)
-            elif os.path.isfile(path):
-                os.remove(path)
-        except Exception as e:
-            print(f"Delete ({path}) failed:{str(e)}")
-            failed += 1
+class BDistWheel(_bdist_wheel):
+    def finalize_options(self):
+        super().finalize_options()
+        # 标记为二进制 wheel，否则会生成 py3-none-any
+        self.root_is_pure = False
 
 
 if __name__ == "__main__":
-    make_clean()
-    set_default_build_dirs()
-    build_script_path = os.path.join(os.path.abspath(os.getcwd()), 'build')
-    subprocess.check_call(['bash', './build.sh'], cwd=build_script_path)
-
-    source_dir = os.path.join(build_script_path, 'build')
-    destination_dir = os.path.join(os.path.abspath(os.getcwd()), 'mindiesd', 'plugin')
-    copy_so_files(source_dir, destination_dir)
-
-    requirements = get_requirements()
+    requirements = ["torch", "torch_npu"]
     mindie_sd_version = get_mindiesd_version()
 
     setup(
@@ -207,5 +102,9 @@ if __name__ == "__main__":
                 "ops/**/*"
             ]
         },
+        cmdclass={
+            "build_py": CustomBuildPy,
+            "bdist_wheel": BDistWheel
+        }
     )
-    clean_bdist_wheel_artifacts()
+
