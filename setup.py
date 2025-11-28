@@ -37,6 +37,7 @@ def get_mindiesd_version():
 
     return mindiesd_version
 
+
 def copy_so_files(src_dir, dest_dir):
     if not os.path.exists(dest_dir):
         os.makedirs(dest_dir)
