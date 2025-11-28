@@ -32,7 +32,10 @@ __all__ = [
     'quantize',
     'TimestepManager',
     'TimestepPolicyConfig',
-    'QuantFA'
+    'QuantFA',
+    'enable_dit_offload',
+    'share_memory',
+    'Rainfusion',
 ]
 
 from .config_utils import ConfigMixin
@@ -54,5 +57,8 @@ from .layers import (
     get_activation_layer,
     Linear,
     RMSNorm,
+    Rainfusion,
 )
 from .quantization import quantize, TimestepManager, TimestepPolicyConfig, QuantFA
+from .offload import enable_dit_offload
+from .module_share_memory import share_memory
