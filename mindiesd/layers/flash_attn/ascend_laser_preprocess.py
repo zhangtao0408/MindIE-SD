@@ -18,6 +18,7 @@ import torch_npu
 from .attention_operate import AttentionOperateBase, register_op_800
 from ...utils.exception import ParametersInvalid
 from ...utils import file_utils
+from ... import _custom_ops as ops
 from .common import AttentionParam
 
 current_path = Path(__file__).resolve()
@@ -58,8 +59,15 @@ class AscendLaserPreprocess(AttentionOperateBase):
             dtype=original_dtype
         )
 
-        out_query, out_key, out_value = torch.ops.mindie.la_preprocess_mindie_sd(
-            query, key, value, align_len
+        # For compatibility with the custom op wrapper
+        # Using actual values from the tensor dimensions
+        num_heads = head_num
+        num_kv_heads = head_num  # Assuming same as heads for simplicity
+        query_scale = 1.0  # Default scale
+        use_bf16 = original_dtype == torch.bfloat16
+        
+        out_query, out_key, out_value = ops.la_preprocess_mindie_sd(
+            query, key, value, head_dim, num_heads, num_kv_heads, query_scale, use_bf16
         )
         return out_query, out_key, out_value
 

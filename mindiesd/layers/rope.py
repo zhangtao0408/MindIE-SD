@@ -15,6 +15,7 @@ from pathlib import Path
 
 import torch
 from ..utils import ParametersInvalid, file_utils
+from .. import _custom_ops as ops
 
 current_path = Path(__file__).resolve()
 if len(current_path.parents) < 2:
@@ -107,7 +108,7 @@ def rotary_position_embedding(x: torch.Tensor,
     x_in = x.to(cos.dtype)
 
     if fused:
-        x_out = torch.ops.mindie.rope_mindie_sd(x_in, cos, sin, mode)
+        x_out = ops.rope_mindie_sd(x_in, cos, sin, mode)
     elif mode:
         # Used for HunyuanDiT, OpenSora, Flux, CogVideox
         x_real, x_imag = x_in.reshape(*x_in.shape[:-1], -1, 2).unbind(-1)  # [B, S, H, D//2]

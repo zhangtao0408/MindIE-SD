@@ -19,6 +19,7 @@ from .attention_operate import AttentionOperateBase, register_op_800
 from .ascend_laser_preprocess import la_preprocess
 from ...utils.exception import ParametersInvalid
 from ...utils import file_utils
+from ... import _custom_ops as ops
 from .common import AttentionParam
 
 SEQ_LEN_PAD_BASE = 256
@@ -110,7 +111,7 @@ class AscendLaserAttention(AttentionOperateBase):
             query, key, value, align_len=256
         )
 
-        _, output1 = torch.ops.mindie.la_mindie_sd(
+        _, output1 = ops.la_mindie_sd(
             new_query, new_key, new_value, None, None, None,
             scale, attn_param.head_num, "BNSD", 1.0, pre_tokens, 1, True
         )

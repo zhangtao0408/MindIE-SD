@@ -17,6 +17,7 @@ import torch
 from ...utils.get_platform import get_npu_device, NPUDevice
 from ...utils.exception import ParametersInvalid
 from ...utils import logger, file_utils
+from ... import _custom_ops as ops
 
 BATCHMATMUL_V2 = "batchmatmulv2"
 BATCHMATMUL_V3 = "batchmatmulv3"
@@ -66,7 +67,7 @@ def _batchmatmulv2_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=F
         logger.warning("The enable_hf32 parameter is not supported in batchmatmulv2_mindie_sd and will be ignored.")
 
     # use batchmatmulv2_mindie_sd
-    return torch.ops.mindie.batchmatmulv2_mindie_sd(
+    return ops.batchmatmulv2_mindie_sd(
         input_x1=x1,
         input_x2=x2,
         bias=bias,
@@ -82,7 +83,7 @@ def _batchmatmulv3_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=F
     npu_device = get_npu_device()
     if npu_device == NPUDevice.A2:
         # use batchmatmulv3_mindie_sd
-        return torch.ops.mindie.batchmatmulv3_mindie_sd(
+        return ops.batchmatmulv3_mindie_sd(
             x1=x1,
             x2=x2,
             bias=bias,
@@ -99,7 +100,7 @@ def _batchmatmulv3_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=F
                             and offset_w parameters. Other parameters will be ignored.")
 
         # use batchmatmulv3duo_mindie_sd
-        return torch.ops.mindie.batchmatmulv3duo_mindie_sd(
+        return ops.batchmatmulv3duo_mindie_sd(
             x1=x1,
             x2=x2,
             bias=bias,

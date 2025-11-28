@@ -16,6 +16,7 @@ from pathlib import Path
 import torch
 from ...utils.exception import ParametersInvalid
 from ...utils import logger, file_utils
+from ... import _custom_ops as ops
 
 current_path = Path(__file__).resolve()
 if len(current_path.parents) < 3:
@@ -52,7 +53,7 @@ def matmul_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=False, of
 
 def _matmulv2_forward(x1, x2, bias=None, transpose_x1=False, transpose_x2=False,
                       offset_x=0, offset_w=None):
-    return torch.ops.mindie.matmulv2_mindie_sd(
+    return ops.matmulv2_mindie_sd(
         input_x1=x1,
         input_x2=x2,
         bias=bias,
