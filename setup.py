@@ -35,6 +35,7 @@ def get_mindiesd_version():
         logging.info(f"MINDIE_SD_VERSION_DEFAULT is: {MINDIE_SD_VERSION_DEFAULT}")
         mindiesd_version = mindiesd_version + MINDIE_SD_VERSION_DEFAULT
 
+    mindiesd_version = mindiesd_version.replace("T", "post")
     return mindiesd_version
 
 
