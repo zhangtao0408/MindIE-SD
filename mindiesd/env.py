@@ -13,6 +13,7 @@
 import os
 from pathlib import Path
 
+
 def set_environment_variables():
     current_script_dir = Path(__file__).resolve().parent
     custom_op_path1 = os.path.join(current_script_dir, "ops/vendors/aie_ascendc")

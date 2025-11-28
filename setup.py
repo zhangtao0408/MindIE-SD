@@ -13,17 +13,10 @@
 # MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 # See the Mulan PSL v2 for more details.
 
-import logging
 import os
-import sys
-import glob
-import shutil
-import argparse
-import platform
+import logging
 import subprocess
-import pkg_resources
-from typing import Optional
-from setuptools import setup, find_packages, Extension
+from setuptools import setup, find_packages
 from setuptools.command.build_py import build_py as _build_py
 from wheel.bdist_wheel import bdist_wheel as _bdist_wheel
 
@@ -36,10 +29,10 @@ def get_mindiesd_version():
     mindiesd_version = ""
     version = os.environ.get(VERSION_ENV, None)
     if version:
-        print(f"MINDIE_SD_VERSION_OVERRIDE is: {version}")
+        logging.info(f"MINDIE_SD_VERSION_OVERRIDE is: {version}")
         mindiesd_version = mindiesd_version + version
     else:
-        print(f"MINDIE_SD_VERSION_DEFAULT is: {MINDIE_SD_VERSION_DEFAULT}")
+        logging.info(f"MINDIE_SD_VERSION_DEFAULT is: {MINDIE_SD_VERSION_DEFAULT}")
         mindiesd_version = mindiesd_version + MINDIE_SD_VERSION_DEFAULT
 
     return mindiesd_version
@@ -62,7 +55,7 @@ def copy_so_files(src_dir, dest_dir):
 class CustomBuildPy(_build_py):
     def run(self):
         # 1. 进入 build 目录执行构建脚本
-        print(">>> Running build.sh to compile shared libraries...")
+        logging.info(">>> Running build.sh to compile shared libraries...")
         build_script_path = os.path.join(os.path.abspath(os.getcwd()), 'build')
         subprocess.check_call(['bash', './build.sh'], cwd=build_script_path)
         # 2. 把生成的 .so 文件移动到 Python 包目录 mindiesd/plugin

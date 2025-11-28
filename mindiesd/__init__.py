@@ -35,8 +35,6 @@ __all__ = [
     'QuantFA'
 ]
 
-from .env import set_environment_variables
-set_environment_variables()
 
 from .config_utils import ConfigMixin
 from .models.model_utils import DiffusionModel
@@ -59,3 +57,7 @@ from .layers import (
     RMSNorm,
 )
 from .quantization import quantize, TimestepManager, TimestepPolicyConfig, QuantFA
+from .env import set_environment_variables
+
+
+set_environment_variables()
