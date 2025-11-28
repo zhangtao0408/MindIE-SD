@@ -15,7 +15,6 @@ import logging
 import unittest
 import sys
 import os
-import json
 from unittest.mock import patch
 from diffusers.models import AutoencoderKL
 from safetensors.torch import save_file

@@ -17,9 +17,9 @@ import torch
 import torch.nn as nn
 
 from .model_load_utils import load_state_dict
-from ..config_utils import ConfigMixin
-from ..utils import file_utils
-from ..utils import ModelInitError
+from mindiesd.config_utils import ConfigMixin
+from mindiesd.utils import file_utils
+from mindiesd.utils import ModelInitError
 
 DIFFUSER_SAFETENSORS_WEIGHTS_NAME = "diffusion_pytorch_model.safetensors"
 

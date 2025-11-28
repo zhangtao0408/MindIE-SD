@@ -11,7 +11,7 @@
 # See the Mulan PSL v2 for more details.
 
 import torch.nn as nn
-from ..utils import is_npu_available
+from mindiesd.utils import is_npu_available
 
 
 def compile_pipe(pipe, cfg=None):

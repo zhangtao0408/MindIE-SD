@@ -17,8 +17,8 @@ import importlib
 import torch
 from tqdm import tqdm
 
-from ..config_utils import ConfigMixin
-from ..utils import file_utils
+from mindiesd.config_utils import ConfigMixin
+from mindiesd.utils import file_utils
 
 
 PIPELINE_CONFIG_NAME = "model_index.json"

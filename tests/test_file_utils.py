@@ -137,7 +137,7 @@ class TestFileUtils(unittest.TestCase):
 
         flag = True
         try:
-            file_utils.check_file_safety("./configs/configmixin.json")
+            file_utils.check_file_safety("../examples/open-sora/configs/configmixin.json")
         except Exception as e:
             logger.error(e)
             flag = False

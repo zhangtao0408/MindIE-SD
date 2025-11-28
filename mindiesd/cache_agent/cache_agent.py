@@ -13,8 +13,8 @@
 from .cache import CacheConfig
 from .attention_cache import AttentionCache
 from .dit_block_cache import DiTBlockCache
-from ...utils.exception import ConfigError, ParametersInvalid
-from ...utils.logs.logging import logger
+from mindiesd.utils.exception import ConfigError, ParametersInvalid
+from mindiesd.utils.logs.logging import logger
 
 
 CACHE_METHOD = {

@@ -11,7 +11,7 @@
 # See the Mulan PSL v2 for more details.
 
 import logging
-from ..config_utils import ConfigMixin
+from mindiesd.config_utils import ConfigMixin
 
 SCHEDULER_CONFIG_NAME = "scheduler_config.json"
 
