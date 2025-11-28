@@ -13,8 +13,8 @@
 from typing import List, Tuple
 
 from .cache import CacheConfig, CacheBase
-from ...utils.logs.logging import logger
-from ...utils.exception import ParametersInvalid, ModelExecError
+from mindiesd.utils.logs.logging import logger
+from mindiesd.utils.exception import ParametersInvalid, ModelExecError
 
 
 class DiTBlockCache(CacheBase):
