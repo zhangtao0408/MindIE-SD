@@ -19,35 +19,24 @@ from .utils import file_utils
 
 
 class ConfigMixin:
-    r"""
-    The `ConfigMixin` class is used to load the configuration from the file named `config_name`.
-
-    Args:
-        config_name (str): The name of the configuration file.
-        model_path (str): The path to the configuration directory.
-        **kwargs: Additional keyword arguments for the configuration.
-    """
     config_name = None
 
     @classmethod
     def load_config(cls, model_path, **kwargs) -> Tuple[Dict, Dict]:
-        r"""
-        The class method is used to load the configuration from the file named `config_name`.
-
-        Args:
-            model_path (str): The path to the configuration directory.
-            **kwargs: Additional keyword arguments for the configuration.
-
-        Returns:
-            Tuple[Dict, Dict]: A tuple containing the initialized dictionary and
-                the extra configuration dictionary.
-        """
         if cls.config_name is None:
-            raise ParametersInvalid("Attr config_name is none.")
+            logger.error("config_name is not defined.")
+            raise ValueError("config_name is not defined.")
 
-        model_path = file_utils.standardize_path(model_path)
-        file_utils.check_dir_safety(model_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
+        if model_path is None:
+            logger.error("model_path must not be None")
+            raise ValueError("model_path must not be None")
+
+        model_path = os.path.abspath(model_path)
         config_path = os.path.join(model_path, cls.config_name)
+        if not (os.path.exists(config_path) and os.path.isfile(config_path)):
+            logger.error("%s is not found in %s!", cls.config_name, model_path)
+            raise ValueError("%s is not found in %s!" % (cls.config_name, model_path))
+
         config_dict = _load_json_dict(config_path)
 
         # Get all required parameters
@@ -67,19 +56,11 @@ class ConfigMixin:
                 init_dict[key] = kwargs.pop(key)
         in_keys = set(init_dict.keys())
         if len(init_keys - in_keys) > 0:
-            logger.warning("%s cannot be found in config and kwargs! Please use default values.", init_keys - in_keys)
+            logger.warning("%s was not found in config and kwargs! Use default values.", init_keys - in_keys)
         return init_dict, config_dict
-
-    def _init(self, value):
-        init_signature = inspect.signature(self.__init__)
-        parameters = init_signature.parameters
-        for param_name, _ in parameters.items():
-            if param_name != 'self':
-                setattr(self, param_name, value.get(param_name, None))
 
 
 def _load_json_dict(config_path):
-    with file_utils.safe_open(config_path, "r", encoding="utf-8", 
-                              permission_mode=file_utils.CONFIG_FILE_PERMISSION) as reader:
+    with open(config_path, "r", encoding="utf-8") as reader:
         data = reader.read()
     return json.loads(data, strict=False)
