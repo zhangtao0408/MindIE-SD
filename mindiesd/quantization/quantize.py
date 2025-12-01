@@ -454,7 +454,7 @@ def quantize(model, quant_des_path, **kwargs):
         if layer_quant_mode.contains_activation_and_weight_quant():
             quant_layer, is_modified = smooth_quantize(name, layer, layer_quant_cfg, quant_weights, **kwargs)
             if is_modified:
-                logger.debug(f"W8A8 Quant layer name:%s, Quant class name:%s.", name, quant_layer.__class__.__name__)
+                logger.debug(f"Quant layer name:%s, Quant class name:%s.", name, quant_layer.__class__.__name__)
                 modified_layers.append((name, quant_layer))
         elif layer_quant_mode.check_weight_only_mode():
             quant_layer, is_modified = weight_quantize(name, layer, layer_quant_cfg, quant_weights, **kwargs)
