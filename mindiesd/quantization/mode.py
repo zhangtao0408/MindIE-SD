@@ -43,6 +43,9 @@ class QuantAlgorithm(StrEnum):
     W4A8_MXFP4 = auto()
     W4A4_MXFP4 = auto()
     W8A8FP_DYNAMIC = auto()
+    W8A16FP = auto()
+    W4A16FP = auto()
+    W4A16_MXFP4 = auto()
 
 
 W8A8_LIST = [
@@ -184,7 +187,11 @@ class QuantMode():
             QuantAlgorithm.FAQUANT: QuantMode.from_descriptor(QuantModeDescriptor(use_fa_quant=True)),
             QuantAlgorithm.W4A8_MXFP4: QuantMode.use_smooth_quant(per_token=False, per_channel=False),
             QuantAlgorithm.W4A4_MXFP4: QuantMode.use_smooth_quant(per_token=False, per_channel=False),
-            QuantAlgorithm.W8A8FP_DYNAMIC: QuantMode.use_smooth_quant(per_token=False, per_channel=False)
+            QuantAlgorithm.W8A8FP_DYNAMIC: QuantMode.use_smooth_quant(per_token=False, per_channel=False),
+            QuantAlgorithm.W4A16FP: QuantMode.use_weight_only(use_int4_weights=True, per_group=True),
+            # weight 默认类型为float8_e5m2时，npu_weight_quant_batchmatmul 算子只支持per-channel
+            QuantAlgorithm.W8A16FP: QuantMode.use_weight_only(use_int4_weights=False, per_group=False),
+            QuantAlgorithm.W4A16_MXFP4: QuantMode.use_weight_only(use_int4_weights=True, per_group=True),
         }
         return quant_mode_map.get(quant_algo, QuantMode(0))
 

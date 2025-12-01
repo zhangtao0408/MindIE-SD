@@ -28,6 +28,7 @@ from .layer import W8A8QuantLinear, W8A8TimeStepQuantLinear, WeightQuantLinear, 
 from .layer import W4A8MXFP4QuantLinear
 from .layer import W4A4MXFP4QuantLinear
 from .layer import W8A8FPDynQuantLinear
+from .layer import FPWeightQuantLinear
 from ..utils import ParametersInvalid, ConfigError
 from ..utils import file_utils
 from ..utils.logs.logging import logger
@@ -46,6 +47,8 @@ def get_key_patterns(layer_name):
 def weight_quantize(name, layer, cfg, quant_weights, **kwargs):
     if cfg.quant_algo in [QuantAlgorithm.W8A16, QuantAlgorithm.W4A16]:
         return w8a16_quantize(name, layer, cfg, quant_weights, **kwargs)
+    elif cfg.quant_algo in [QuantAlgorithm.W8A16FP, QuantAlgorithm.W4A16FP, QuantAlgorithm.W4A16_MXFP4]:
+        return fp_a16_quantize(name, layer, cfg, quant_weights, **kwargs)
     return layer, False
 
 
@@ -82,6 +85,51 @@ def w8a16_quantize(name, layer, cfg, quant_weights, **kwargs):
         init_params['is_w4'] = True
 
     # 抑制算法需要的属性    
+    if f'{name}.div.mul_scale' in quant_weights.keys():
+        init_params['mul_scale'] = get_quant_weight(quant_weights, f'{name}.div.mul_scale')
+        init_params['prefix'] = f'{name}.linear'
+
+    del layer.weight
+    if hasattr(layer, 'bias'):
+        del layer.bias
+    quant_layer = quant_cls(**init_params, **kwargs)
+
+    return quant_layer, True
+
+
+def fp_a16_quantize(name, layer, cfg, quant_weights, **kwargs):
+    quant_map = OrderedDict([
+        (nn.Linear, FPWeightQuantLinear)
+    ])
+
+    # 如果模型指定了类的匹配规则，优先匹配模型指定的
+    user_dict = kwargs.get('map', None)
+    if user_dict:
+        for key, value in user_dict.items():
+            quant_map[key] = value
+        for key in user_dict.keys():
+            quant_map.move_to_end(key, last=False)
+
+    # 寻找匹配的规则
+    quant_cls = next((quant_map[cls] for cls in quant_map if isinstance(layer, cls)), None)
+
+    if quant_cls is None:
+        return layer, False
+
+    # 获取浮点类的入参
+    init_params = extract_constructor_args(layer, quant_cls)
+    bias = 'bias'
+    if bias in init_params and isinstance(init_params[bias], nn.Parameter):
+        init_params[bias] = True
+    else:
+        init_params[bias] = False
+
+    init_params['weights'] = quant_weights
+    init_params['prefix'] = name
+    if cfg.quant_algo in [QuantAlgorithm.W4A16FP]:
+        kwargs['is_w4'] = True
+
+    # 抑制算法需要的属性
     if f'{name}.div.mul_scale' in quant_weights.keys():
         init_params['mul_scale'] = get_quant_weight(quant_weights, f'{name}.div.mul_scale')
         init_params['prefix'] = f'{name}.linear'

@@ -72,7 +72,7 @@ class WeightQuantLinear(nn.Module):
             bias=self.bias)
         return output
 
-    def forward(self, x):
+    def forward(self, x, *args, **kwargs):
         # dynamic场景算子虽然也支持3维，但性能会劣化，这里展平做运算
         if x.ndim >= 3:
             return self._flatten_linear(x)
@@ -85,6 +85,70 @@ class WeightQuantLinear(nn.Module):
         new_size = list(x.shape)[:-1]
         new_size.append(output.shape[1])
         return output.view(*new_size)
+
+
+class FPWeightQuantLinear(WeightQuantLinear):
+    def __init__(self, in_features, out_features, bias=True, weights=None, prefix=None, **kwargs):
+        super(WeightQuantLinear, self).__init__()
+        # 根据入参作为可选属性
+        self.prefix = prefix
+        self.dtype = kwargs.get('dtype', torch.bfloat16)
+        self.input_feature = in_features
+        self.output_feature = out_features
+        self.is_w4 = kwargs.get('is_w4', False)
+        if self.is_w4:
+            self.antiquant_group_size = kwargs.get("group_size", 128)
+        weight_scale = get_quant_weight(weights, f'{prefix}.weight_scale')
+        # w4a16_mxpf4 权重格式会多一维 [m,n,1]，且值全为0，在此做压缩后，格式正确
+        # 未压缩会有需要ND，实际NCL的报错
+        # npu_format_cast 只支持 29 即NZ的转化
+        if weight_scale.ndim > 2 and self.is_w4:
+            weight_scale = weight_scale.squeeze(dim=-1)
+        weight_scale = weight_scale.T.to(self.dtype)
+        self.register_buffer("weight_scale", weight_scale, persistent=False)
+
+        weight = get_quant_weight(weights, f'{prefix}.weight')
+        if kwargs.get('use_nz', False):
+            # 转置之后会在109行代码报不连续的错误
+            weight = weight.T.contiguous()
+            weight = weight.npu().to(torch.float32)
+            weight = torch_npu.npu_format_cast(weight, 29, self.dtype)
+            if self.is_w4:
+                weight = torch_npu.npu_convert_weight_to_int4pack(weight)
+        else:
+            weight = weight.T
+            if self.is_w4:
+                weight = torch_npu.npu_convert_weight_to_int4pack(weight.npu().to(torch.float32))
+        self.register_buffer("weight", weight, persistent=False)
+
+        if bias:
+            bias = get_quant_weight(weights, f'{prefix}.bias')
+            if self.dtype == torch.bfloat16:
+                bias = bias.to(torch.float32)
+            self.register_buffer("bias", bias, persistent=False)
+
+    def quant_matmul(self, x):
+        if x.dtype != self.dtype:
+            x = x.to(self.dtype)
+
+        device = x.device
+        weight = self.weight.to(device)
+        antiquant_scale = self.weight_scale.to(device)
+        bias = self.bias.to(device)
+        extra_kwargs = {}
+        if self.is_w4:
+            extra_kwargs = {
+                "antiquant_group_size": self.antiquant_group_size
+            }
+
+        output = torch_npu.npu_weight_quant_batchmatmul(
+            x,
+            weight,
+            antiquant_scale,
+            bias=bias,
+            **extra_kwargs
+        )
+        return output
 
 
 class W8A8QuantBaseLinear(ABC, nn.Module):
