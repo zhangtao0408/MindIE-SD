@@ -42,6 +42,7 @@ class QuantAlgorithm(StrEnum):
     NO_QUANT = "NO_QUANT"
     W4A8_MXFP4 = auto()
     W4A4_MXFP4 = auto()
+    W8A8FP_DYNAMIC = auto()
 
 
 W8A8_LIST = [
@@ -52,7 +53,8 @@ W8A8_LIST = [
     QuantAlgorithm.W8A8_PER_TENSOR,
     QuantAlgorithm.W8A8_PER_CHANNEL_PER_TOKEN,
     QuantAlgorithm.W8A8_PER_CHANNEL_PER_TENSOR,
-    QuantAlgorithm.W8A8_PER_TENSOR_PER_TOKEN
+    QuantAlgorithm.W8A8_PER_TENSOR_PER_TOKEN,
+    QuantAlgorithm.W8A8FP_DYNAMIC,
 ]
 
 W4A8_MXFP4_LIST = [
@@ -181,7 +183,8 @@ class QuantMode():
             QuantAlgorithm.W8A8_PER_TENSOR_PER_TOKEN: QuantMode.use_smooth_quant(per_token=True, per_channel=False),
             QuantAlgorithm.FAQUANT: QuantMode.from_descriptor(QuantModeDescriptor(use_fa_quant=True)),
             QuantAlgorithm.W4A8_MXFP4: QuantMode.use_smooth_quant(per_token=False, per_channel=False),
-            QuantAlgorithm.W4A4_MXFP4: QuantMode.use_smooth_quant(per_token=False, per_channel=False)
+            QuantAlgorithm.W4A4_MXFP4: QuantMode.use_smooth_quant(per_token=False, per_channel=False),
+            QuantAlgorithm.W8A8FP_DYNAMIC: QuantMode.use_smooth_quant(per_token=False, per_channel=False)
         }
         return quant_mode_map.get(quant_algo, QuantMode(0))
 

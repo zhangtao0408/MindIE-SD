@@ -512,3 +512,53 @@ class W4A4MXFP4QuantLinear(W8A8QuantBaseLinear):
             self.bias = self.bias.to(self.dtype)
         weight = get_quant_weight(weights, f'{prefix}.weight')
         self.register_buffer("weight", weight, persistent=False)
+
+class W8A8FPDynQuantLinear(W8A8QuantBaseLinear):
+    SUPPORTED_QUANT_MATMUL_LIST = [torch_npu.float8_e5m2, torch_npu.float8_e4m3fn, torch_npu.hifloat8]
+    DEFAULT_QUANT_MATMUL_TYPE = torch_npu.float8_e5m2
+
+    def __init__(self, in_features, out_features, bias=True, weights=None, prefix=None, **kwargs):
+        super().__init__(in_features, out_features, bias, weights, prefix, **kwargs)
+
+        self.is_dynamic = True
+        self.quant_matmul_fp8_type = kwargs.get("quant_matmul_fp8_type", self.DEFAULT_QUANT_MATMUL_TYPE)
+        if self.quant_matmul_fp8_type not in self.SUPPORTED_QUANT_MATMUL_LIST:
+            raise ParametersInvalid(f"Unsupported quant float8 type," \
+                            "the choices are 'torch_npu.float8_e5m2," \
+                            "torch_npu.float8_e4m3fn, torch_npu.hifloat8'!")
+
+        self._init_dynamic_quant_param(prefix, weights, **kwargs)
+
+
+    def quant_matmul(self, x):
+        if x.dtype != self.dtype:
+            x = x.to(self.dtype)
+
+        if self.mul_scale is not None:
+            x1, input_scale = torch_npu.npu_dynamic_quant(x * self.mul_scale, dst_type=self.quant_matmul_fp8_type)
+        else:
+            x1, input_scale = torch_npu.npu_dynamic_quant(x, dst_type=self.quant_matmul_fp8_type)
+
+        device = x1.device
+        input_scale = input_scale.to(device)
+        # x2 原始类型就是 float8_e5m2
+        x2 = self.weight.to(device)
+        weight_scale = self.weight_scale.to(device)
+        extra_kwargs_for_hif8 = {}
+
+        if self.quant_matmul_fp8_type is torch_npu.hifloat8:
+            # 当量化类型为hifloat8，通过指定x2_dtype的方式，省略类型转换
+            extra_kwargs_for_hif8.update(
+                    x2_dtype=torch_npu.hifloat8
+                    )
+
+        output = torch_npu.npu_quant_matmul(
+                            x1,
+                            x2,
+                            weight_scale,
+                            pertoken_scale=input_scale,
+                            output_dtype=self.dtype,
+                            x1_dtype=self.quant_matmul_fp8_type,
+                            **extra_kwargs_for_hif8
+                            )
+        return output

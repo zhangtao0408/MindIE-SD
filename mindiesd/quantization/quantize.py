@@ -27,6 +27,7 @@ from .utils import replace_rank_suffix, get_quant_weight, extract_constructor_ar
 from .layer import W8A8QuantLinear, W8A8TimeStepQuantLinear, WeightQuantLinear, QuantFA
 from .layer import W4A8MXFP4QuantLinear
 from .layer import W4A4MXFP4QuantLinear
+from .layer import W8A8FPDynQuantLinear
 from ..utils import ParametersInvalid, ConfigError
 from ..utils import file_utils
 from ..utils.logs.logging import logger
@@ -94,9 +95,12 @@ def w8a16_quantize(name, layer, cfg, quant_weights, **kwargs):
 
 
 def smooth_quantize_w8a8(name, layer, cfg, quant_weights, **kwargs):
-    quant_map = OrderedDict([
-        (nn.Linear, W8A8TimeStepQuantLinear if cfg.quant_algo == QuantAlgorithm.W8A8_TIMESTEP else W8A8QuantLinear)
-    ])
+    if cfg.quant_algo == QuantAlgorithm.W8A8_TIMESTEP:
+        quant_map = OrderedDict([(nn.Linear, W8A8TimeStepQuantLinear)])
+    elif cfg.quant_algo == QuantAlgorithm.W8A8FP_DYNAMIC:
+        quant_map = OrderedDict([(nn.Linear, W8A8FPDynQuantLinear)])
+    else:
+        quant_map = OrderedDict([(nn.Linear, W8A8QuantLinear)])
 
     # 如果模型指定了类的匹配规则，优先匹配模型指定的
     user_dict = kwargs.get('map', None)
@@ -120,8 +124,8 @@ def smooth_quantize_w8a8(name, layer, cfg, quant_weights, **kwargs):
     else:
         init_params[bias] = False
 
-    if cfg.quant_algo == QuantAlgorithm.W8A8_DYNAMIC:
-        init_params['is_dynamic'] = True
+    if cfg.quant_algo in [QuantAlgorithm.W8A8_DYNAMIC, QuantAlgorithm.W8A8FP_DYNAMIC]:
+        kwargs['is_dynamic'] = True
 
     init_params['weights'] = quant_weights
     init_params['prefix'] = name

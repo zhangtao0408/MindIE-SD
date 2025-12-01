@@ -35,8 +35,10 @@ def extract_constructor_args(instance, base_class=None):
 
     from ..quantization.layer import W4A8MXFP4QuantLinear
     from ..quantization.layer import W4A4MXFP4QuantLinear
-    # 不影响原先功能，只对w4a8 和 w4a4 做特殊处理
-    if base_class in [W4A8MXFP4QuantLinear, W4A4MXFP4QuantLinear]:
+    from ..quantization.layer import W8A8FPDynQuantLinear
+
+    # 不影响原先功能，只对新创建的Linear类 做特殊处理
+    if base_class in [W4A8MXFP4QuantLinear, W4A4MXFP4QuantLinear, W8A8FPDynQuantLinear]:
         base_params = signature(base_class.__init__).parameters
         param_names = [k for k in base_params if k != INSTANCE_METHOD_DEFAULT_PARAM]
     else:
