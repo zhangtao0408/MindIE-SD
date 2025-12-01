@@ -163,8 +163,6 @@ def smooth_quantize_w4a8_mxfp4(name, layer, cfg, quant_weights, **kwargs):
     else:
         init_params[bias] = False
 
-    init_params['is_dynamic'] = True
-
     init_params['weights'] = quant_weights
     init_params['prefix'] = name
     # 抑制算法需要的属性
@@ -205,8 +203,6 @@ def smooth_quantize_w4a4_mxfp4(name, layer, cfg, quant_weights, **kwargs):
         init_params[bias] = True
     else:
         init_params[bias] = False
-
-    init_params['is_dynamic'] = True
 
     init_params['weights'] = quant_weights
     init_params['prefix'] = name

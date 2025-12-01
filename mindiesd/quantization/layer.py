@@ -111,7 +111,7 @@ class W8A8QuantBaseLinear(ABC, nn.Module):
     def quant_matmul(self, x):
         pass
 
-    def forward(self, x):
+    def forward(self, x, *args, **kwargs):
         # dynamic场景算子虽然也支持3维，但性能会劣化，这里展平做运算
         if x.ndim >= 3 or (x.ndim == 3 and self.is_dynamic):
             return self._flatten_linear(x)
@@ -438,9 +438,9 @@ class W4A8MXFP4QuantLinear(W8A8QuantBaseLinear):
             x = x.to(self.dtype)
 
         if self.mul_scale is not None:
-            x1, input_scale = torch_npu.npu_dynamic_quant(x * self.mul_scale, dst_type=torch.float8_e4m3fn)
+            x1, input_scale = torch_npu.npu_dynamic_mx_quant(x * self.mul_scale, dst_type=torch.float8_e4m3fn)
         else:
-            x1, input_scale = torch_npu.npu_dynamic_quant(x, dst_type=torch.float8_e4m3fn)
+            x1, input_scale = torch_npu.npu_dynamic_mx_quant(x, dst_type=torch.float8_e4m3fn)
         device = x1.device
         input_scale = input_scale.to(device)
         x2 = self.weight.to(device)
@@ -452,7 +452,7 @@ class W4A8MXFP4QuantLinear(W8A8QuantBaseLinear):
             x2.t(),  # 算子里有转置校验，必须在传入参数之前转置
             weight_scale,
             pertoken_scale=input_scale,
-            output_dtype=torch_npu.float4_e2m1,
+            output_dtype=self.dtype,
             x2_dtype=torch_npu.float4_e2m1,
             pertoken_scale_dtype=torch_npu.float8_e8m0,
             scale_dtype=torch_npu.float8_e8m0,
@@ -482,9 +482,9 @@ class W4A4MXFP4QuantLinear(W8A8QuantBaseLinear):
             x = x.to(self.dtype)
 
         if self.mul_scale is not None:
-            x1, input_scale = torch_npu.npu_dynamic_quant(x * self.mul_scale, dst_type=torch.float8_e4m3fn)
+            x1, input_scale = torch_npu.npu_dynamic_mx_quant(x * self.mul_scale, dst_type=torch_npu.float4_e2m1)
         else:
-            x1, input_scale = torch_npu.npu_dynamic_quant(x, dst_type=torch.float8_e4m3fn)
+            x1, input_scale = torch_npu.npu_dynamic_mx_quant(x, dst_type=torch_npu.float4_e2m1)
         device = x1.device
         input_scale = input_scale.to(device)
         x2 = self.weight.to(device)
@@ -497,7 +497,7 @@ class W4A4MXFP4QuantLinear(W8A8QuantBaseLinear):
             weight_scale,
             pertoken_scale=input_scale,
             pertoken_scale_dtype=torch_npu.float8_e8m0,
-            output_dtype=torch_npu.float4_e2m1,
+            output_dtype=self.dtype,
             group_sizes=[1, 1, 32],
             x1_dtype=torch_npu.float4_e2m1,
             x2_dtype=torch_npu.float4_e2m1,

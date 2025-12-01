@@ -56,7 +56,7 @@ W8A8_LIST = [
 ]
 
 W4A8_MXFP4_LIST = [
-    QuantAlgorithm.W4A4_MXFP4,
+    QuantAlgorithm.W4A8_MXFP4,
 ]
 
 W4A4_MXFP4_LIST = [
