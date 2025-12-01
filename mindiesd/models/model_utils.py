@@ -20,6 +20,7 @@ from .model_load_utils import load_state_dict
 from ..config_utils import ConfigMixin
 from ..utils import file_utils
 from ..utils import ModelInitError
+from ..utils import ParametersInvalid
 
 DIFFUSER_SAFETENSORS_WEIGHTS_NAME = "diffusion_pytorch_model.safetensors"
 
@@ -45,12 +46,20 @@ class DiffusionModel(nn.Module):
         dtype = kwargs.pop('dtype', None) # get dtype from kwargs
         model_path = file_utils.standardize_path(model_path)
         file_utils.check_dir_safety(model_path, permission_mode=file_utils.MODELDATA_DIR_PERMISSION)
+        if dtype not in {torch.bfloat16, torch.float16}:
+            raise ParametersInvalid("dtype should be a torch.bfloat16 or torch.float16")
+
+        # 1. check model_path and weights_path
+        real_path = os.path.abspath(model_path)
+        if not (os.path.exists(real_path) and os.path.isdir(real_path)):
+            raise ParametersInvalid(f"{real_path} is invalid!")
+
         if not issubclass(cls.config_class, ConfigMixin):
             raise ModelInitError("config_class is not a subclass of ConfigMixin.")
         weights_path = os.path.join(model_path, cls.weights_name)
 
         is_sharded = weights_path.endswith(".index.json")
-        # 1. check weights_path and weight file
+        # 2. check weights_path and weight file
 
         if not is_sharded:
             weights_path = weights_path
@@ -75,16 +84,16 @@ class DiffusionModel(nn.Module):
                 file_utils.check_file_safety(weight_file)
                 weights_path[i] = weight_file
 
-        # 2. load config_class from json
-        init_dict, _ = cls.config_class.load_config(model_path, **kwargs)
+        # 3. load config_class from json
+        init_dict, _ = cls.config_class.load_config(real_path, **kwargs)
         config = cls.config_class(**init_dict)
 
-        # 3. init model with config
+        # 4. init model with config
         model = cls(config)
 
-        # 4. load model weights
+        # 5. load model weights
         model = cls._load_model(model, weights_path, is_sharded)
-        # 5. model to dtype
+        # 6. model to dtype
         if dtype is not None:
             model.to(dtype)
         return model

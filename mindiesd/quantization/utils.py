@@ -19,6 +19,7 @@ from ..utils import ParametersInvalid, ConfigError
 from ..utils.logs.logging import logger
 
 MAX_WEIGHT_SIZE = 100 * 1024 * 1024 * 1024 # 工具对SD量化还不能分片保存
+INSTANCE_METHOD_DEFAULT_PARAM = 'self' # 实例方法默认对象参数
 
 
 def extract_constructor_args(instance, base_class=None):
@@ -26,11 +27,21 @@ def extract_constructor_args(instance, base_class=None):
     init_params = signature(cls.__init__).parameters
     if not init_params:
         raise ParametersInvalid(f"init_params is none!")
-    param_names = [k for k, v in init_params.items() if v.kind == Parameter.POSITIONAL_OR_KEYWORD and k != 'self']
+    param_names = [
+        k
+        for k, v in init_params.items()
+        if v.kind == Parameter.POSITIONAL_OR_KEYWORD and k != INSTANCE_METHOD_DEFAULT_PARAM
+    ]
 
-    if base_class:
+    from ..quantization.layer import W4A8MXFP4QuantLinear
+    from ..quantization.layer import W4A4MXFP4QuantLinear
+    # 不影响原先功能，只对w4a8 和 w4a4 做特殊处理
+    if base_class in [W4A8MXFP4QuantLinear, W4A4MXFP4QuantLinear]:
         base_params = signature(base_class.__init__).parameters
-        base_param_names = {k for k in base_params if k != 'self'}
+        param_names = [k for k in base_params if k != INSTANCE_METHOD_DEFAULT_PARAM]
+    else:
+        base_params = signature(base_class.__init__).parameters
+        base_param_names = {k for k in base_params if k != INSTANCE_METHOD_DEFAULT_PARAM}
         param_names = [n for n in param_names if n in base_param_names]
 
     return {name: getattr(instance, name) for name in param_names
