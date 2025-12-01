@@ -282,3 +282,19 @@ MindIE SD（Mind Inference Engine Stable Diffusion）是 MindIE 的视图生成�
         </tbody>
         </table>
 
+
+## 加速特性效果
+下面以Wan2.1模型为例，展示在单卡和多卡下不同加速特性层层叠加的的加速效果
+
+其中cache表示AttentionCache, tp表示tensor parallel, 生成视频的H\*W为832\*480, sample_steps为50
+cache1:
+
+| baseline(单卡) <br> 1024.8s| +高性能FA算子(单卡) <br> 766.6s 1.34x| +cache1(单卡) <br> 643.7s 1.61x| +cache2(单卡) <br> 622.4s 1.67x|
+|:---:|:---:|:---:|:---:|
+|![](./docs/figures/t2v-14B_832_480_单卡base.gif)|![](./docs/figures/t2v-14B_832_480_单卡+FA.gif)|![](./docs/figures/t2v-14B_832_480_单卡%20+%20FA%20+%20attentioncache%201.gif)|![](./docs/figures/t2v-14B_832_480_单卡%20+%20FA%20+%20attentioncache%202.gif)|
+| + cache3(单卡) <br> 612.6s 1.69x| + FA稀疏1(单卡) <br> 611.4s 1.70x| + FA稀疏2(单卡) <br> 588.7s 1.77x| + FA稀疏3(单卡) ***560.5s** 1.86x|
+|![](./docs/figures/t2v-14B_832_480_单卡%20+%20FA%20+%20attentioncache3.gif)|![](./docs/figures/t2v-14B_832_480_单卡%20+%20FA%20+%20attentioncache%20+%20FA%20稀疏%201.gif)|![](./docs/figures/t2v-14B_832_480_单卡%20+%20FA%20+%20attentioncache%20+%20FA%20稀疏%202.gif)|![](./docs/figures/t2v-14B_832_480_单卡%20+%20FA%20+%20attentioncache%20+%20FA%20稀疏3.gif)|
+| + VAE并行(两卡) <br> 548.8s 0.93x| + TP并行(两卡) <br> 502.8s 1.01x| + CFG并行(两卡) <br> 332.6s 1.53x| + Ulysses并行(两卡) ***328.0s** 1.55x| 
+|![](./docs/figures/t2v-14B_832_480_两卡%20+%20FA%20+%20attentioncache%20+%20FA%20稀疏%20+%20VAE并行.gif)|![](./docs/figures/t2v-14B_832_480_两卡%20+%20FA%20+%20attentioncache%20+%20FA%20稀疏%20+%20VAE并行%20+%20TP并行.gif)|![](./docs/figures/t2v-14B_832_480_两卡%20+%20FA%20+%20attentioncache%20+%20FA%20稀疏%20+%20VAE并行%20+%20CFG为2.gif)|![](./docs/figures/t2v-14B_832_480_两卡%20+%20FA%20+%20attentioncache%20+%20FA%20稀疏%20%20+%20VAE并行%20+%20Ulysses为2.gif)|
+|+ CFG和Ulysses并行(四卡) <br> 168.5s 1.52x| + Ulysses并行(四卡) <br> ***159.9s** 1.63x| + CFG和Ulysses并行(八卡) <br> 81.3s 1.58x| + Ulysses并行(八卡) <br> ***77.2s** 1.66x|
+|![](./docs/figures/t2v-14B_832_480_四卡%20+%20FA%20+%20attentioncache%20+%20FA%20稀疏%20+%20VAE并行%20+%20CFG为2%20+%20Ulysses为2.gif)|![](./docs/figures/t2v-14B_832_480_四卡%20+%20FA%20+%20attentioncache%20+%20FA%20稀疏%20+%20VAE并行%20+%20Ulysses为4.gif)|![](./docs/figures/t2v-14B_832_480_八卡%20+%20FA+%20attentioncache%20+%20FA%20稀疏%20+%20VAE并行%20+%20CFG为2%20+%20Ulysses为4.gif)|![](./docs/figures/t2v-14B_832_480_八卡%20+%20FA%20+%20attentioncache%20+%20FA%20稀疏%20+%20VAE并行%20+%20Ulysses为8.gif)|
