@@ -578,15 +578,15 @@ class W4A4MXFP4QuantLinear(W8A8QuantBaseLinear):
         self.register_buffer("weight", weight, persistent=False)
 
 class W8A8FPDynQuantLinear(W8A8QuantBaseLinear):
-    SUPPORTED_QUANT_MATMUL_LIST = [torch_npu.float8_e5m2, torch_npu.float8_e4m3fn, torch_npu.hifloat8]
-    DEFAULT_QUANT_MATMUL_TYPE = torch_npu.float8_e5m2
 
     def __init__(self, in_features, out_features, bias=True, weights=None, prefix=None, **kwargs):
         super().__init__(in_features, out_features, bias, weights, prefix, **kwargs)
 
+        self.supported_quant_matmul_list = [torch_npu.float8_e5m2, torch_npu.float8_e4m3fn, torch_npu.hifloat8]
+        self.default_quant_matmul_type = torch_npu.float8_e5m2
         self.is_dynamic = True
-        self.quant_matmul_fp8_type = kwargs.get("quant_matmul_fp8_type", self.DEFAULT_QUANT_MATMUL_TYPE)
-        if self.quant_matmul_fp8_type not in self.SUPPORTED_QUANT_MATMUL_LIST:
+        self.quant_matmul_fp8_type = kwargs.get("quant_matmul_fp8_type", self.default_quant_matmul_type)
+        if self.quant_matmul_fp8_type not in self.supported_quant_matmul_list:
             raise ParametersInvalid(f"Unsupported quant float8 type," \
                             "the choices are 'torch_npu.float8_e5m2," \
                             "torch_npu.float8_e4m3fn, torch_npu.hifloat8'!")
