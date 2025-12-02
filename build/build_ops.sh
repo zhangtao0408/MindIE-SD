@@ -12,6 +12,20 @@
 
 # 构建环境使用CANN主线包，容易引入兼容性问题。同时为了更好地控制对外发布内容，我们
 # 在构建环境用msopgen工具生成工程，然后将要发布的算子交付件拷贝到新生成的工程构建
+#!/bin/bash
+# -*- coding: utf-8 -*-
+# Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+# MindIE is licensed under Mulan PSL v2.
+# You can use this software according to the terms and conditions of the Mulan PSL v2.
+# You may obtain a copy of Mulan PSL v2 at:
+#          http://license.coscl.org.cn/MulanPSL2
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+
+# 构建环境使用CANN主线包，容易引入兼容性问题。同时为了更好地控制对外发布内容，我们
+# 在构建环境用msopgen工具生成工程，然后将要发布的算子交付件拷贝到新生成的工程构建
 set -e
 
 is_ci_build="n"
@@ -22,15 +36,6 @@ if [ $# -ne 0 ]; then
     current_script_dir=$(realpath $1)
     if [ ! -f ${current_script_dir}/build_ops.sh ]; then
         echo "${current_script_dir}/build_ops.sh not exists"
-        exit 1
-    fi
-    if [ "x${RELEASE_TMP_DIR}" == "x" ]; then
-        echo "Did not define correct RELEASE_TMP_DIR"
-        exit 1
-    fi
-    release_path=$(realpath ${RELEASE_TMP_DIR})
-    if [ ! -d ${release_path} ]; then
-        echo "Invalid RELEASE_TMP_DIR"
         exit 1
     fi
     # 构建环境的toolkit默认安装路径
@@ -56,20 +61,6 @@ if [ ! -f ${msopgen} ]; then
     exit 1
 fi
 
-function make_package(){
-    cd ${current_script_dir}
-    rm -rf pkg
-    mkdir pkg
-    chmod +w vendors
-    mv vendors pkg
-    chmod -w pkg/vendors
-    chmod -w pkg
-    ./custom_project/cmake/util/makeself/makeself.sh \
-        --header ./custom_project/cmake/util/makeself/makeself-header.sh \
-        --gzip --notemp --complevel 4 --nomd5 --nocrc --sha256 --chown \
-        ./pkg aie_ops.run 'aie ops'
-}
-
 function build_ops(){
     ori_path=${PWD}
     cd ${current_script_dir}
@@ -79,11 +70,39 @@ function build_ops(){
     rm -rf ${current_script_dir}/vendors/aie_ascendc/bin
     rm -rf ${current_script_dir}/vendors/customize/bin
     rm -rf ${current_script_dir}/vendors/aie_ascendc/op_api
-    make_package
-    if [ "x${is_ci_build}" == "xy" ]; then
-        cp aie_ops.run ${release_path}/
-    fi
     cd ${ori_path}
 }
 
+copy_ops() {
+    dir_path=$(dirname "$PWD")
+    SRC_DIR="${dir_path}/build/vendors"
+    DST_DIR="${dir_path}/mindiesd/ops/vendors"
+
+    echo "Source directory: $SRC_DIR"
+    echo "Destination directory: $DST_DIR"
+
+    # Check source directory
+    if [ ! -d "$SRC_DIR" ]; then
+        echo "Error: source directory $SRC_DIR does not exist!"
+        return 1
+    fi
+
+    # Create destination directory
+    mkdir -p "$DST_DIR"
+
+    # (Optional) Clean the target directory
+    echo "Cleaning destination directory..."
+    rm -rf "${DST_DIR:?}/"*
+
+    echo "Copying all subdirectories under pkg to mindie/ops..."
+    for subdir in "$SRC_DIR"/*; do
+        if [ -d "$subdir" ]; then
+            echo "Copying directory: $subdir → $DST_DIR"
+            cp -a "$subdir" "$DST_DIR/"
+        fi
+    done
+    echo "Copy finished!"
+}
+
 build_ops
+copy_ops

@@ -56,3 +56,7 @@ from .layers import (
     RMSNorm,
 )
 from .quantization import quantize, TimestepManager, TimestepPolicyConfig, QuantFA
+from .env import set_environment_variables
+
+
+set_environment_variables()
