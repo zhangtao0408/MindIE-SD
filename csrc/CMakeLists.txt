@@ -71,7 +71,6 @@ include_directories(${PYTORCH_INSTALL_PATH}/include)
 include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/distributed)
 include_directories(${PYTORCH_INSTALL_PATH}/include/torch/csrc/api/include)
 
-# 编译aclnnadalayernorm
 execute_process(
   COMMAND which python3
   OUTPUT_VARIABLE Python3_EXECUTABLE
