@@ -16,6 +16,7 @@ import torch
 import torch_npu
 
 from mindiesd.quantization.layer import W8A8QuantLinear, WeightQuantLinear, W8A8TimeStepQuantLinear
+from mindiesd.quantization.layer import W4A8MXFP4QuantLinear, W4A4MXFP4QuantLinear, W8A8FPDynQuantLinear, FPWeightQuantLinear
 from mindiesd.quantization.layer import QuantFA
 from mindiesd.quantization.mode import QuantAlgorithm
 from mindiesd.quantization.utils import get_quant_weight, TimestepManager
@@ -201,6 +202,158 @@ class TestQuantLinearFloat16(unittest.TestCase):
         self.assertEqual(output.shape, (2, 32, out_features))
         self.assertIsInstance(output, torch.Tensor)
 
+    def test_fp_weight_quant_linear_basic(self):
+        """测试FPWeightQuantLinear基本功能"""
+        in_features = 128
+        out_features = 64
+        weights = {
+            "0.weight_scale": torch.ones(out_features, dtype=torch.float16),
+            "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
+            "0.bias": torch.ones(out_features, dtype=torch.float32)
+        }
+        linear = FPWeightQuantLinear(
+            in_features, out_features, bias=True,
+            weights=create_mock_handler(weights), prefix="0", dtype=torch.float16
+        ).npu()
+
+        x = torch.randn(2, 32, in_features).to(torch.float16).npu()
+        output = linear.quant_matmul(x)
+        self.stream.synchronize()
+        self.assertEqual(output.shape, (2, 32, out_features))
+        self.assertEqual(output.dtype, torch.float16)
+
+    def test_fp_weight_quant_linear_w4_format(self):
+        """测试W4权重格式处理"""
+        in_features = 128
+        out_features = 64
+        weights = {
+            "0.weight_scale": torch.ones(out_features, 1, dtype=torch.float16),  # W4特殊格式
+            "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
+            "0.bias": torch.ones(out_features, dtype=torch.float32)
+        }
+        linear = FPWeightQuantLinear(
+            in_features, out_features, bias=True,
+            weights=create_mock_handler(weights), prefix="0",
+            dtype=torch.float16, is_w4=True, group_size=128
+        ).npu()
+
+        x = torch.randn(2, 16, in_features).to(torch.float16).npu()
+        output = linear.quant_matmul(x)
+        self.stream.synchronize()
+        self.assertEqual(output.shape, (2, 16, out_features))
+
+    def test_w4a8mxfp4_quant_linear(self):
+        """测试W4A8MXFP4QuantLinear"""
+        in_features = 128
+        out_features = 64
+        weights = {
+            "0.weight_scale": torch.ones(out_features, dtype=torch.float16),
+            "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
+            "0.bias": torch.ones(out_features, dtype=torch.float32)
+        }
+        linear = W4A8MXFP4QuantLinear(
+            in_features, out_features, bias=True,
+            weights=create_mock_handler(weights), prefix="0", dtype=torch.float16
+        ).npu()
+
+        x = torch.randn(2, 32, in_features).to(torch.float16).npu()
+        output = linear.quant_matmul(x)
+        self.stream.synchronize()
+        self.assertEqual(output.shape, (2, 32, out_features))
+        self.assertEqual(output.dtype, torch.float16)
+
+    def test_w4a8mxfp4_with_mul_scale(self):
+        """测试带mul_scale的W4A8MXFP4"""
+        in_features = 128
+        out_features = 64
+        weights = {
+            "0.weight_scale": torch.ones(out_features, dtype=torch.float16),
+            "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
+            "0.bias": torch.ones(out_features, dtype=torch.float32)
+        }
+        mul_scale = torch.ones(in_features, dtype=torch.float32)
+        linear = W4A8MXFP4QuantLinear(
+            in_features, out_features, bias=True,
+            weights=create_mock_handler(weights), prefix="0",
+            dtype=torch.float16, mul_scale=mul_scale
+        ).npu()
+
+        x = torch.randn(1, 64, in_features).to(torch.float16).npu()
+        output = linear.quant_matmul(x)
+        self.stream.synchronize()
+        self.assertEqual(output.shape, (1, 64, out_features))
+
+    def test_w4a4mxfp4_quant_linear(self):
+        """测试W4A4MXFP4QuantLinear"""
+        in_features = 128
+        out_features = 64
+        weights = {
+            "0.weight_scale": torch.ones(out_features, dtype=torch.float16),
+            "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
+            "0.bias": torch.ones(out_features, dtype=torch.float32)
+        }
+        linear = W4A4MXFP4QuantLinear(
+            in_features, out_features, bias=True,
+            weights=create_mock_handler(weights), prefix="0", dtype=torch.float16
+        ).npu()
+
+        x = torch.randn(2, 32, in_features).to(torch.float16).npu()
+        output = linear.quant_matmul(x)
+        self.stream.synchronize()
+        self.assertEqual(output.shape, (2, 32, out_features))
+        self.assertEqual(output.dtype, torch.float16)
+
+    def test_w8a8fp_dyn_quant_linear(self):
+        """测试W8A8FPDynQuantLinear基本功能"""
+        in_features = 128
+        out_features = 64
+        weights = {
+            "0.weight_scale": torch.ones(out_features, dtype=torch.float16),
+            "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
+            "0.bias": torch.ones(out_features, dtype=torch.float32)
+        }
+        linear = W8A8FPDynQuantLinear(
+            in_features, out_features, bias=True,
+            weights=create_mock_handler(weights), prefix="0", dtype=torch.float16
+        ).npu()
+
+        x = torch.randn(2, 32, in_features).to(torch.float16).npu()
+        output = linear.quant_matmul(x)
+        self.stream.synchronize()
+        self.assertEqual(output.shape, (2, 32, out_features))
+        self.assertEqual(output.dtype, torch.float16)
+
+    def test_w8a8fp_dyn_quant_different_fp8_types(self):
+        """测试不同的FP8量化类型"""
+        in_features = 128
+        out_features = 64
+        weights = {
+            "0.weight_scale": torch.ones(out_features, dtype=torch.float16),
+            "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
+            "0.bias": torch.ones(out_features, dtype=torch.float32)
+        }
+
+        # 测试不同的FP8类型
+        fp8_types = [
+            torch_npu.float8_e4m3fn,
+            torch_npu.float8_e5m2,
+            torch_npu.hifloat8
+        ]
+
+        x = torch.randn(2, 16, in_features).to(torch.float16).npu()
+
+        for fp8_type in fp8_types:
+            with self.subTest(fp8_type=fp8_type):
+                linear = W8A8FPDynQuantLinear(
+                    in_features, out_features, bias=True,
+                    weights=create_mock_handler(weights), prefix="0",
+                    dtype=torch.float16, quant_matmul_fp8_type=fp8_type
+                ).npu()
+
+                output = linear.quant_matmul(x)
+                self.stream.synchronize()
+                self.assertEqual(output.shape, (2, 16, out_features))
+
 
 class TestQuantLinearBFloat16(unittest.TestCase):
     def setUp(self):
@@ -263,6 +416,85 @@ class TestQuantLinearBFloat16(unittest.TestCase):
         self.assertEqual(output.shape, (2, 32, out_features))
         self.assertIsInstance(output, torch.Tensor)
 
+    def test_fp_weight_quant_linear_bf16(self):
+        """测试FPWeightQuantLinear的bfloat16支持"""
+        in_features = 128
+        out_features = 64
+        weights = {
+            "0.weight_scale": torch.ones(out_features, dtype=torch.bfloat16),
+            "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
+            "0.bias": torch.ones(out_features, dtype=torch.float32)
+        }
+        linear = FPWeightQuantLinear(
+            in_features, out_features, bias=True,
+            weights=create_mock_handler(weights), prefix="0", dtype=torch.bfloat16
+        ).npu()
+
+        x = torch.randn(2, 16, in_features).to(torch.bfloat16).npu()
+        output = linear.quant_matmul(x)
+        self.stream.synchronize()
+        self.assertEqual(output.dtype, torch.bfloat16)
+        self.assertEqual(output.shape, (2, 16, out_features))
+
+    def test_w4a8mxfp4_quant_linear_bf16(self):
+        """测试W4A8MXFP4QuantLinear的bfloat16支持"""
+        in_features = 128
+        out_features = 64
+        weights = {
+            "0.weight_scale": torch.ones(out_features, dtype=torch.bfloat16),
+            "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
+            "0.bias": torch.ones(out_features, dtype=torch.float32)
+        }
+        linear = W4A8MXFP4QuantLinear(
+            in_features, out_features, bias=True,
+            weights=create_mock_handler(weights), prefix="0", dtype=torch.bfloat16
+        ).npu()
+
+        x = torch.randn(2, 16, in_features).to(torch.bfloat16).npu()
+        output = linear.quant_matmul(x)
+        self.stream.synchronize()
+        self.assertEqual(output.dtype, torch.bfloat16)
+        self.assertEqual(output.shape, (2, 16, out_features))
+
+    def test_w4a4mxfp4_quant_linear_bf16(self):
+        """测试W4A4MXFP4QuantLinear的bfloat16支持"""
+        in_features = 128
+        out_features = 64
+        weights = {
+            "0.weight_scale": torch.ones(out_features, dtype=torch.bfloat16),
+            "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
+            "0.bias": torch.ones(out_features, dtype=torch.float32)
+        }
+        linear = W4A4MXFP4QuantLinear(
+            in_features, out_features, bias=True,
+            weights=create_mock_handler(weights), prefix="0", dtype=torch.bfloat16
+        ).npu()
+
+        x = torch.randn(2, 16, in_features).to(torch.bfloat16).npu()
+        output = linear.quant_matmul(x)
+        self.stream.synchronize()
+        self.assertEqual(output.dtype, torch.bfloat16)
+        self.assertEqual(output.shape, (2, 16, out_features))
+
+    def test_w8a8fp_dyn_quant_linear_bf16(self):
+        """测试W8A8FPDynQuantLinear的bfloat16支持"""
+        in_features = 128
+        out_features = 64
+        weights = {
+            "0.weight_scale": torch.ones(out_features, dtype=torch.bfloat16),
+            "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
+            "0.bias": torch.ones(out_features, dtype=torch.float32)
+        }
+        linear = W8A8FPDynQuantLinear(
+            in_features, out_features, bias=True,
+            weights=create_mock_handler(weights), prefix="0", dtype=torch.bfloat16
+        ).npu()
+
+        x = torch.randn(2, 16, in_features).to(torch.bfloat16).npu()
+        output = linear.quant_matmul(x)
+        self.stream.synchronize()
+        self.assertEqual(output.dtype, torch.bfloat16)
+        self.assertEqual(output.shape, (2, 16, out_features))
 
 class TestFA3Float16(unittest.TestCase):
     def setUp(self):
