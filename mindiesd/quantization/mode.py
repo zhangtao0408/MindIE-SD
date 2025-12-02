@@ -40,12 +40,12 @@ class QuantAlgorithm(StrEnum):
     MIXED_PERCISION = "MIXED_PERCISION"
     FAQUANT = "FAQUANT"
     NO_QUANT = "NO_QUANT"
-    W4A8_MXFP4 = auto()
-    W4A4_MXFP4 = auto()
-    W8A8FP_DYNAMIC = auto()
-    W8A16FP = auto()
-    W4A16FP = auto()
-    W4A16_MXFP4 = auto()
+    W4A8_MXFP4 = "W4A8_MXFP4"
+    W4A4_MXFP4 = "W4A4_MXFP4"
+    W8A8FP_DYNAMIC = "W8A8FP_DYNAMIC"
+    W8A16FP = "W8A16FP"
+    W4A16FP = "W4A16FP"
+    W4A16_MXFP4 = "W4A16_MXFP4"
 
 
 W8A8_LIST = [
