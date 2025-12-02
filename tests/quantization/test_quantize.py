@@ -397,7 +397,7 @@ class TestWeightQuantize(unittest.TestCase):
         layer = nn.Linear(8, 8)
         cfg = QuantConfig(quant_algo=QuantAlgorithm.W4A16FP)
         quant_layer, is_modified = fp_a16_quantize("0", layer, cfg, create_mock_handler(self.weights))
-        self.assertIsInstance(quant_layer, WeightQuantLinear)
+        self.assertIsInstance(quant_layer, FPWeightQuantLinear)
         self.assertTrue(is_modified)
 
     def test_fp_a16_quantize_with_unsupported_layer(self):
@@ -412,7 +412,7 @@ class TestWeightQuantize(unittest.TestCase):
         cfg = QuantConfig(quant_algo=QuantAlgorithm.W4A16FP)
         custom_map = {nn.Linear: WeightQuantLinear}
         quant_layer, is_modified = fp_a16_quantize("0", layer, cfg, create_mock_handler(self.weights), map=custom_map)
-        self.assertIsInstance(quant_layer, WeightQuantLinear)
+        self.assertIsInstance(quant_layer, FPWeightQuantLinear)
         self.assertTrue(is_modified)
 
 

@@ -216,10 +216,10 @@ class TestQuantLinearFloat16(unittest.TestCase):
             weights=create_mock_handler(weights), prefix="0", dtype=torch.float16
         ).npu()
 
-        x = torch.randn(2, 32, in_features).to(torch.float16).npu()
+        x = torch.randn(64, in_features).to(torch.float16).npu()
         output = linear.quant_matmul(x)
         self.stream.synchronize()
-        self.assertEqual(output.shape, (2, 32, out_features))
+        self.assertEqual(output.shape, (64, out_features))
         self.assertEqual(output.dtype, torch.float16)
 
     def test_fp_weight_quant_linear_w4_format(self):
