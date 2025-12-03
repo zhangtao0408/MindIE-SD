@@ -42,12 +42,6 @@ include_directories(
   ${ACL_INCLUDE_DIRS}/aclnn
   )
 
-add_compile_definitions(
-  __FILENAME__="plugin/pytorch_npu_helper.h"
-  )
-set(CMAKE_CXX_STANDARD 14)
-set(CMAKE_CXX_STANDARD_REQUIRED ON)
-
 add_library(PTAExtensionOPS SHARED
     ./plugin/register_ops.cpp
     ./plugin/rope.cpp
