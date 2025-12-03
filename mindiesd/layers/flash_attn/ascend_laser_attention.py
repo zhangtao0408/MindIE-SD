@@ -1,14 +1,21 @@
 #!/usr/bin/env python
 # coding=utf-8
-# Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
-# MindIE is licensed under Mulan PSL v2.
-# You can use this software according to the terms and conditions of the Mulan PSL v2.
-# You may obtain a copy of Mulan PSL v2 at:
-#          http://license.coscl.org.cn/MulanPSL2
-# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
-# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
-# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
-# See the Mulan PSL v2 for more details.
+# Copyright 2025 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# This source code is licensed under the license found in the
+# LICENSE file in the root directory of this source tree.
 
 import os
 from pathlib import Path
@@ -16,7 +23,6 @@ from pathlib import Path
 import torch
 import torch_npu
 from .attention_operate import AttentionOperateBase, register_op_800
-from .ascend_laser_preprocess import la_preprocess
 from ...utils.exception import ParametersInvalid
 from ...utils import file_utils
 from .common import AttentionParam
@@ -103,12 +109,22 @@ class AscendLaserAttention(AttentionOperateBase):
             scale: torch.Tensor = None
     ) -> torch.Tensor:
 
+        if not AscendLaserAttention.is_supported_shape(attn_param):
+            raise ParametersInvalid(f"The shape batch_size:{attn_param.batch_size}, "
+                                    f"head_num:{attn_param.head_num}, q_seqlen:{attn_param.q_seqlen}, "
+                                    f"kv_seqlen:{attn_param.kv_seqlen}, head_dim:{attn_param.head_dim} is invalid.")
+
+        # input layout is bsnds
+        query = query.transpose(1, 2)
+        key = key.transpose(1, 2)
+        value = value.transpose(1, 2)
+        if mask is not None:
+            mask = ~mask.to(torch.bool)
+
+        new_query, new_key, new_value = AscendLaserAttention.la_preprocess_input(query, key, value)
         pre_tokens = MAX_TOKEN
         if attn_param.kv_seqlen % SEQ_LEN_PAD_BASE != 0:
             pre_tokens = (attn_param.kv_seqlen // SEQ_LEN_PAD_BASE + 1) * SEQ_LEN_PAD_BASE - attn_param.kv_seqlen
-        new_query, new_key, new_value = la_preprocess(
-            query, key, value, align_len=256
-        )
 
         _, output1 = torch.ops.mindie.la_mindie_sd(
             new_query, new_key, new_value, None, None, None,
