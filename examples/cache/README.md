@@ -12,7 +12,6 @@ git clone https://modelers.cn/MindIE/Qwen-Image-Edit-2509.git && cd Qwen-Image-E
 pip install -r requirements.txt
 ```
 (3) 将`examples/cache`目录下的[cache.py](cache.py)文件拷贝到Qwen-Image-Edit-2509目录下
-
 关于该模型的更多内容请参考[魔乐社区](https://modelers.cn/models/MindIE/Qwen-Image-Edit-2509)。
 
 # 2. 使能DiTCache
