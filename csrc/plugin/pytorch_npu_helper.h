@@ -11,6 +11,7 @@
  * See the Mulan PSL v2 for more details.
  */
 
+#define __FILENAME__ (strrchr("/" __FILE__, '/') + 1)
 #ifndef PYTORCH_NPU_HELPER_H
 #define PYTORCH_NPU_HELPER_H
 
