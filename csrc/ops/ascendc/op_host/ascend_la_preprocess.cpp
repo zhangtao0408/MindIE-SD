@@ -29,7 +29,7 @@ constexpr int DEFAULTALIGNLEN = 256;
 }
 
 BEGIN_TILING_DATA_DEF(LaPreprocessTiling)
-    TILING_DATA_FIELD_DEF(uint32_t, batchSize);
+    TILING_DATA_FIELD_DEF(, batchSize);
     TILING_DATA_FIELD_DEF(uint32_t, qSeqLen);
     TILING_DATA_FIELD_DEF(uint32_t, kSeqLen);
     TILING_DATA_FIELD_DEF(uint32_t, vSeqLen);
