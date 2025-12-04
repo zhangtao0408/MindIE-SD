@@ -54,10 +54,10 @@ static ge::graphStatus InferShape(gert::InferShapeContext *context)
     gert::Shape *outKShape = context->GetOutputShape(1);
     gert::Shape *outVShape = context->GetOutputShape(2);
 
-    if (qShape == nullptr || kShape == nullptr || 
-        vShape == nullptr || outQShape == nullptr || 
-        outKShape == nullptr || outVShape == nullptr) 
-    { return ge::GRAPH_FAILED;}
+    if (qShape == nullptr || kShape == nullptr || vShape == nullptr ||
+        outQShape == nullptr || outKShape == nullptr || outVShape == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
 
     auto alignLen = *context->GetAttrs()->GetAttrPointer<int32_t>(0);
 
