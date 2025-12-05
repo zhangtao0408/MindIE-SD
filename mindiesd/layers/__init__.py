@@ -16,3 +16,4 @@ from .activation import get_activation_layer
 from .linear import Linear
 from .norm import RMSNorm
 from .rope import rotary_position_embedding
+from .rainfusion import Rainfusion
