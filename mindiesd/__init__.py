@@ -32,7 +32,9 @@ __all__ = [
     'quantize',
     'TimestepManager',
     'TimestepPolicyConfig',
-    'QuantFA'
+    'QuantFA',
+    'MindieSDBackend',
+    'CompilationConfig'
 ]
 
 
@@ -57,7 +59,11 @@ from .layers import (
     RMSNorm,
 )
 from .quantization import quantize, TimestepManager, TimestepPolicyConfig, QuantFA
+
+from .compilation import MindieSDBackend, CompilationConfig
+
 from .env import set_environment_variables
 
 
 set_environment_variables()
+
