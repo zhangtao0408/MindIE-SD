@@ -2,12 +2,10 @@ import torch
 from ..passes.register_pattern_to_pass import PatternBase
 
 try:
-    if hasattr(torch, "is_npu_available"):
-        npu_available = torch.is_npu_available()
-    else:
-        import torch_npu
-        npu_available = torch_npu.is_available()
+    if hasattr(torch.npu, "is_available"):
+        npu_available = torch.npu.is_available()
     if npu_available:
+        import torch_npu
         import mindiesd
 except:
     pass
@@ -16,8 +14,8 @@ except:
 class RMSNormPattern(PatternBase):
     @staticmethod
     def inputs():
-        hidden_states = torch.empty(1, 1, dtype=torch.bfloat16, device="meta")
-        weight = torch.empty(1, dtype=torch.bfloat16, device="meta")
+        hidden_states = torch.empty(2, 2, dtype=torch.bfloat16, device="meta")
+        weight = torch.empty(2, dtype=torch.bfloat16, device="meta")
         return [hidden_states, weight]
 
     @staticmethod

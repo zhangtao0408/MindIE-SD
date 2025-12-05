@@ -5,6 +5,7 @@ class CompilationConfig:
 
     class fusion_patterns:
         enable_rms_norm = False
+        enable_rope = True
 
     class debug:
         graph_log_url = None

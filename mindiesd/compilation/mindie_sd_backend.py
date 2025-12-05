@@ -11,7 +11,7 @@ from torch._inductor.fx_passes.post_grad import decompose_auto_functionalized
 
 from .compiliation_config import CompilationConfig
 
-from .passes import active_pattern
+from .passes import active_pattern_once
 from .passes.register_pattern_to_pass import patterns
 from .passes.redundant_node_elimination_pass import ReduandantNodeEliminationPass
 
@@ -109,7 +109,7 @@ class MindieSDBackend:
             logger.debug(graph.print_readable(print_output=False))
 
     def apply_pattern_match_passes(self, graph: fx.GraphModule, inputs):
-        active_pattern()
+        active_pattern_once()
         GraphTransformObserver = functools.partial(
             torch.fx.passes.graph_transform_observer.GraphTransformObserver,
             subsystem="pattern_match_passes",
