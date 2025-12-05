@@ -10,6 +10,7 @@
 # See the Mulan PSL v2 for more details.
 set -e
 
+
 if command -v python3 &> /dev/null; then
     python_command=python3
 else

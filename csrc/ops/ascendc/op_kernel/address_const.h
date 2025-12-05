@@ -15,7 +15,7 @@
 
 namespace Address {
     // 定义常量
-    const int SIZE_128 = 128;
+    const int SIZE_128 = 256;
     const int SIZE_256 = 256;
 
     // 基本块的length
