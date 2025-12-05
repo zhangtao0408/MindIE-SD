@@ -38,6 +38,7 @@ __all__ = [
     'Rainfusion',
 ]
 
+
 from .config_utils import ConfigMixin
 from .models.model_utils import DiffusionModel
 from .pipeline.pipeline_utils import OpenSoraPipeline
@@ -60,5 +61,12 @@ from .layers import (
     Rainfusion,
 )
 from .quantization import quantize, TimestepManager, TimestepPolicyConfig, QuantFA
+
 from .offload import enable_dit_offload
 from .module_share_memory import share_memory
+
+from .env import set_environment_variables
+
+
+set_environment_variables()
+
