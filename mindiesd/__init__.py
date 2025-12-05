@@ -32,7 +32,9 @@ __all__ = [
     'quantize',
     'TimestepManager',
     'TimestepPolicyConfig',
-    'QuantFA'
+    'QuantFA',
+    'MindieSDBackend',
+    'CompilationConfig'
 ]
 
 from .config_utils import ConfigMixin
@@ -56,3 +58,4 @@ from .layers import (
     RMSNorm,
 )
 from .quantization import quantize, TimestepManager, TimestepPolicyConfig, QuantFA
+from .compilation import MindieSDBackend, CompilationConfig
