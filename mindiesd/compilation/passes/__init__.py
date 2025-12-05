@@ -3,7 +3,7 @@ import threading
 once_flag = threading.Event()
 
 
-def active_pattern_once():
+def activate_pattern_once():
 
     def activate_pattern():
         from ..compiliation_config import CompilationConfig
