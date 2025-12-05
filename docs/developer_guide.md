@@ -180,47 +180,29 @@ python3 -c “import torch, torch_npu, mindiesd"
 
 方式二：源码编译安装
 
-1）代码仓下载代码
+1）编译安装
 ```
-git clone  [https://gitcode.com/Ascend/MindIE-SD.git](https://gitcode.com/Ascend/MindIE-SD.git)
-```
-
-2）编译安装
-
-安装依赖：
-```
-yum install cmake -y
+git clone https://gitcode.com/Ascend/MindIE-SD.git && cd MindIE-SD
+python setup.py bdist_wheel
 ```
 
-执行命令编译：
+-   方式一：常规安装（使用默认版本号）
 ```
-cd MindIE-SD/build
-bash build.sh
-```
-
-编译成功后MindIE-SD/output目录下会有Ascend-mindie-sd\_$\{MindIESDVersion\}\_$\{PYTHON\_VERSION\}\_linux\_$\{ARCH\}.tar.gz，进行解压：
-```
-tar -zxvf Ascend-mindie-sd\_$\{MindIESDVersion\}\_$\{PYTHON\_VERSION\}\_linux\_$\{ARCH\}.tar.gz
+cd dist
+pip install mindie_sd-*.whl
 ```
 
-解压后的目录有四个文件：
-
--   mindiesd-1.0rc1-py3-none-any.whl，MindIE-SD的pip安装包
--   aie\_ops.run，算子部署包
--   requiememts.txt
--   set\_env.sh
-
-运行以下命令安装MindIE-SD：
+-   方式二：开发者可编辑模式安装（可通过环境变量MINDIE_SD_VERSION_OVERRIDE修改版本号）
 ```
-pip install  mindiesd-1.0rc1-py3-none-any.whl
+pip install -e .
 ```
 
-3）算子部署
+2）算子部署
 
 -   方式一：设置自定义算子环境变量为当前编译路径
 ```
-current\_script\_dir=MindIE-SD/build
-export ASCEND\_CUSTOM\_OPP\_PATH=$\{current\_script\_dir\}/pkg/vendors/customize:$\{current\_script\_dir\}/pkg/vendors/aie\_ascendc:
+current_script_dir=MindIE-SD/build
+export ASCEND_CUSTOM_OPP_PATH=${current_script_dir}/pkg/vendors/customize:${current_script_dir}/pkg/vendors/aie_ascendc:
 ```
 
 -   方式二：算子部署在MindIE-SD安装路径下
@@ -228,8 +210,8 @@ export ASCEND\_CUSTOM\_OPP\_PATH=$\{current\_script\_dir\}/pkg/vendors/customize
 运行以下命令将算子部署在MindIE-SD的安装路径下并设置自定义算子路径的环境变量
 ```
 dst=/usr/local/lib/python3.11/site-packages/mindiesd/ops
-bash aie\_ops.run --extract=$\{dst\}
-export ASCEND\_CUSTOM\_OPP\_PATH=$\{dst\}/vendors/customize:$\{dst\}/vendors/aie\_ascendc:$ASCEND\_CUSTOM\_OPP\_PATH
+bash aie_ops.run --extract=${dst}
+export ASCEND_CUSTOM_OPP_PATH=${dst}/vendors/customize:${dst}/vendors/aie_ascendc:$ASCEND_CUSTOM_OPP_PATH
 ```
 
 ## 自测方法<a name="section6665639165712"></a>
@@ -241,15 +223,15 @@ export ASCEND\_CUSTOM\_OPP\_PATH=$\{dst\}/vendors/customize:$\{dst\}/vendors/aie
 pip install -r MindIE-SD/requirements.txt
 pip install coverage
 cd MindIE-SD/tests
-bash run\_test.sh
+bash run_test.sh
 ```
 
 2. 运行LA单算子精度测试用例
 
-修改MindIE-SD/tests/plugin/la\_acc\_prof.py文件，选择Option 1或Option 2，通过加载test\_la.csv或enumerated\_cases.csv文件，测试LA算子在所设置shape下的精度。
+修改MindIE-SD/tests/plugin/la_acc_prof.py文件，选择Option 1或Option 2，通过加载test_la.csv或enumerated_cases.csv文件，测试LA算子在所设置shape下的精度。
 
--   "./tests/plugin/test\_la.csv"：设置了常用SD模型的输入shape
--   "enumerated\_cases.csv"：枚举的各种shape
+-   "./tests/plugin/test_la.csv"：设置了常用SD模型的输入shape
+-   "enumerated_cases.csv"：枚举的各种shape
 
 完成修改后运行以下命令：
 ```
@@ -257,13 +239,13 @@ cd MindIE-SD/
 python tests/plugin/la\_acc\_prof.py
 ```
 
-运行成功后会在MindIE-SD目录下保存两个结果文件acc\_output\_results\_1.csv、acc\_output\_results\_1.csv，记录了la和fascore的相似度，可查看算子在所需shape下的精度。
+运行成功后会在MindIE-SD目录下保存两个结果文件acc_output_results_1.csv、acc_output_results_1.csv，记录了la和fascore的相似度，可查看算子在所需shape下的精度。
 
 ## 问题定位
 
 1. 环境变量
 
-安装完成后，安装路径下提供进程级环境变量设置脚本“set\_env.sh“，以自动完成环境变量设置，该脚本包含如[表1](#table1198934616167)所示中的ASCENDIE\_HOME、LD\_LIBRARY\_PATH和ASCEND\_CUSTOM\_OPP\_PATH，用户进程结束后自动失效。
+安装完成后，安装路径下提供进程级环境变量设置脚本“set_env.sh“，以自动完成环境变量设置，该脚本包含如[表1](#table1198934616167)所示中的LD_LIBRARY_PATH和ASCEND_CUSTOM_OPP_PATH，用户进程结束后自动失效。
 
 **表 1**  环境变量1
 
@@ -274,12 +256,7 @@ python tests/plugin/la\_acc\_prof.py
 </th>
 </tr>
 </thead>
-<tbody><tr id="row19898461167"><td class="cellrowborder" valign="top" width="30%" headers="mcps1.2.3.1.1 "><p id="p898964618167"><a name="p898964618167"></a><a name="p898964618167"></a>ASCENDIE_HOME</p>
-</td>
-<td class="cellrowborder" valign="top" width="70%" headers="mcps1.2.3.1.2 "><p id="p169891946101610"><a name="p169891946101610"></a><a name="p169891946101610"></a>MindIE RT软件包安装后文件存储路径。</p>
-</td>
-</tr>
-<tr id="row134754515181"><td class="cellrowborder" valign="top" width="30%" headers="mcps1.2.3.1.1 "><p id="p1347510512186"><a name="p1347510512186"></a><a name="p1347510512186"></a>LD_LIBRARY_PATH</p>
+<tbody><tr id="row134754515181"><td class="cellrowborder" valign="top" width="30%" headers="mcps1.2.3.1.1 "><p id="p1347510512186"><a name="p1347510512186"></a><a name="p1347510512186"></a>LD_LIBRARY_PATH</p>
 </td>
 <td class="cellrowborder" valign="top" width="70%" headers="mcps1.2.3.1.2 "><p id="p1347545161816"><a name="p1347545161816"></a><a name="p1347545161816"></a>动态库的查找路径。</p>
 </td>

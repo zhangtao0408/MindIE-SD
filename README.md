@@ -19,23 +19,21 @@ MindIE SD（Mind Inference Engine Stable Diffusion）是 MindIE 的视图生成�
 
 本章节以Wan2.1模型为例，展示如何使用MindIE SD进行文生视频，关于该模型的更多推理内容请参见[链接](https://modelers.cn/models/MindIE/Wan2.1)。
 
-1.  源码编译安装MindIE SD (镜像 / 软件包安装方式详见[developer_guide](docs/developer_guide.md))
-    ```shell
-    git clone https://gitcode.com/Ascend/MindIE-SD.git && cd MindIE-SD/build
-    # 编译
-    bash build.sh
-
-    # 在MindIE-SD/output目录下进行解压和安装
-    tar -zxvf Ascend-mindie-sd_*_*_linux_*.tar.gz
-    pip install mindiesd-1.0rc1-py3-none-any.whl
-    ```
-
-2.  初始化CANN环境变量。
+1.  初始化CANN环境变量。
 
     MindIE安装路径下有环境变量设置脚本`set_env.sh`，默认路径为`/usr/local/Ascend/mindie`，用户需根据实际安装路径进行环境变量配置。
 
     ```shell
     source /usr/local/Ascend/mindie/set_env.sh
+    ```
+
+2.  源码编译安装MindIE SD (镜像 / 软件包安装方式详见[developer_guide](docs/developer_guide.md))
+    ```shell
+    git clone https://gitcode.com/Ascend/MindIE-SD.git && cd MindIE-SD
+    python setup.py bdist_wheel
+
+    cd dist
+    pip install mindie_sd-*.whl
     ```
 
 3.  安装模型所需依赖并执行推理。
@@ -49,6 +47,7 @@ MindIE SD（Mind Inference Engine Stable Diffusion）是 MindIE 的视图生成�
     # Wan2.1-T2V-14B 8卡推理
     bash examples/wan/infer_t2v.sh --model_base="/home/{用户名}/Wan2.1-T2V-14B"
     ```
+
 ## 加速特性效果
 
 下面以Wan2.1模型为例，展示在Atlas 800I A2(1*64G)机器上单卡和多卡不同加速特性的加速效果。
