@@ -1,3 +1,15 @@
+#!/usr/bin/env python
+# coding=utf-8
+# Copyright (c) Huawei Technologies Co., Ltd. 2024-2025. All rights reserved.
+# MindIE is licensed under Mulan PSL v2.
+# You can use this software according to the terms and conditions of the Mulan PSL v2.
+# You may obtain a copy of Mulan PSL v2 at:
+#          http://license.coscl.org.cn/MulanPSL2
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+
 import functools
 import logging
 from typing import Any, Callable, Optional, Sequence
@@ -16,6 +28,7 @@ from .passes.register_pattern_to_pass import patterns
 from .passes.redundant_node_elimination_pass import ReduandantNodeEliminationPass
 
 logger = logging.getLogger(__name__)
+
 
 class MindieSDBackend:
     """
@@ -64,14 +77,14 @@ class MindieSDBackend:
             logger.debug("Graph before compiling:")
             if logger.isEnabledFor(logging.DEBUG):
                 logger.debug(fx_graph.print_readable(print_output=False))
-            self.apply_redundant_node_elimination_pass(fx_graph, inputs)
-            self.apply_pattern_match_passes(fx_graph, inputs)
+            self.__class__.apply_redundant_node_elimination_pass(fx_graph, inputs)
+            self.__class__.apply_pattern_match_passes(fx_graph, inputs)
             return fx_graph
 
         def graph_rewrite_after_freezing(fx_graph, inputs):
-            self.apply_redundant_node_elimination_pass(fx_graph, inputs)
+            self.__class__.apply_redundant_node_elimination_pass(fx_graph, inputs)
             # make sure we add freezing passes after constant folding
-            self.apply_decompose_auto_functionalized_pass(fx_graph)
+            self.__class__.apply_decompose_auto_functionalized_pass(fx_graph)
             logger.debug("Graph after compiling:")
             if logger.isEnabledFor(logging.DEBUG):
                 logger.debug(fx_graph.print_readable(print_output=False))
@@ -95,11 +108,12 @@ class MindieSDBackend:
             decompositions=decompositions,
         )(gm, example_inputs)
 
-    def apply_redundant_node_elimination_pass(self, graph: fx.GraphModule, inputs):
+    @classmethod
+    def apply_redundant_node_elimination_pass(cls, graph: fx.GraphModule, inputs):
         GraphTransformObserver = functools.partial(
             torch.fx.passes.graph_transform_observer.GraphTransformObserver,
             subsystem="redundant_node_elimination_pass",
-            log_url=CompilationConfig.debug.graph_log_url,
+            log_url=CompilationConfig.graph_log_url,
         )
         GraphTransformObserver(graph, "redundant_node_elimination_pass").apply_gm_pass(
             ReduandantNodeEliminationPass()
@@ -108,12 +122,13 @@ class MindieSDBackend:
         if logger.isEnabledFor(logging.DEBUG):
             logger.debug(graph.print_readable(print_output=False))
 
-    def apply_pattern_match_passes(self, graph: fx.GraphModule, inputs):
+    @classmethod
+    def apply_pattern_match_passes(cls, graph: fx.GraphModule, inputs):
         activate_pattern_once()
         GraphTransformObserver = functools.partial(
             torch.fx.passes.graph_transform_observer.GraphTransformObserver,
             subsystem="pattern_match_passes",
-            log_url=CompilationConfig.debug.graph_log_url,
+            log_url=CompilationConfig.graph_log_url,
         )
         GraphTransformObserver(graph, f"pattern_match_pass").apply_gm_pass(
             patterns
@@ -122,11 +137,12 @@ class MindieSDBackend:
         if logger.isEnabledFor(logging.DEBUG):
             logger.debug(graph.print_readable(print_output=False))
 
-    def apply_decompose_auto_functionalized_pass(self, graph: fx.GraphModule):
+    @classmethod
+    def apply_decompose_auto_functionalized_pass(cls, graph: fx.GraphModule):
         GraphTransformObserver = functools.partial(
             torch.fx.passes.graph_transform_observer.GraphTransformObserver,
             subsystem="decompose_auto_functionalized_pass",
-            log_url=CompilationConfig.debug.graph_log_url,
+            log_url=CompilationConfig.graph_log_url,
         )
         GraphTransformObserver(graph, "decompose_auto_functionalized").apply_graph_pass(
             decompose_auto_functionalized
