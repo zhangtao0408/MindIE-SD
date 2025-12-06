@@ -42,7 +42,7 @@ class RopePattern(PatternBase):
     @staticmethod
     def replacement(x, cos, sin):
         def func(x, cos, sin):
-            norm_q = mindiesd.rotary_position_embedding(x, cos, sin, rotated_mode = "rotated_interleaved",
-                                                        head_first = False, fused = True)
+            norm_q = mindiesd.rotary_position_embedding(x, cos, sin, rotated_mode="rotated_interleaved",
+                                                        head_first=False, fused=True)
             return norm_q
         return func(x, cos, sin)
