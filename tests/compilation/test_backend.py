@@ -3,6 +3,7 @@ import torch
 import time
 
 import sys
+from packaging.version import Version
 from pathlib import Path
 compilation_dir = Path(__file__).parent.parent.parent / "mindiesd"
 sys.path.append(str(compilation_dir))
@@ -13,9 +14,9 @@ from compilation.passes.register_pattern_to_pass import register_pattern_to_pass
 class SamplePass(PatternBase):
     @staticmethod
     def inputs():
-        x = torch.empty(1, 1, device="meta")
-        y = torch.empty(1, 1, device="meta")
-        z = torch.empty(1, 1, device="meta")
+        x = torch.empty(2, 2, device="meta")
+        y = torch.empty(2, 2, device="meta")
+        z = torch.empty(2, 2, device="meta")
         return [x, y, z]
 
     @staticmethod
@@ -47,6 +48,11 @@ class TestModel(torch.nn.Module):
 
 class TestCompilationCase(unittest.TestCase):
     def test_fused_kernel_perf_and_accuracy(self):
+        # 仅torch版本满足要求才运行该用例
+        torch_version = Version(torch.__version__.split("+")[0])
+        if torch_version < Version("2.8.0"):
+            return
+
         model = TestModel()
         x = torch.randint(0, 10, (32, 64))
         y = torch.randint(0, 10, (32, 64))
