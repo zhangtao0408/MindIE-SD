@@ -12,14 +12,16 @@
 import dataclasses
 
 
-@dataclasses.dataclass(frozen=True)
+@dataclasses.dataclass(frozen=False)
 class FusionPatterns:
     enable_rms_norm: bool = False
     enable_rope: bool = True
 
 
-@dataclasses.dataclass(frozen=True)
 class CompilationConfig:
-    enable_freezing = True
-    graph_log_url = None
-    fusion_patterns: FusionPatterns = dataclasses.field(default_factory=FusionPatterns)
+    enable_freezing: bool = True
+    graph_log_url: str | None = None
+    fusion_patterns: FusionPatterns = FusionPatterns()
+
+    def __init__(self):
+        raise RuntimeError("CompilationConfig is a static class, do not instantiate it")
