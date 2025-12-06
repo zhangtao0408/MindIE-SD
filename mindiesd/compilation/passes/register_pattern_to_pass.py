@@ -40,6 +40,6 @@ class PatternBase(ABC):
 patterns = PatternMatchPass()
 
 
-def register_pattern_to_pass(cls : PatternBase):
+def register_pattern_to_pass(cls: PatternBase):
     name = cls.__name__
     patterns.register_pattern(name, cls.pattern, cls.replacement, cls.inputs())

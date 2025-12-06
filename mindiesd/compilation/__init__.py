@@ -10,10 +10,10 @@
 # MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 # See the Mulan PSL v2 for more details.
 
-from .mindie_sd_backend import MindieSDBackend
-from .compiliation_config import CompilationConfig
-
 __all__ = [
     "MindieSDBackend",
     "CompilationConfig"
 ]
+
+from .mindie_sd_backend import MindieSDBackend
+from .compiliation_config import CompilationConfig

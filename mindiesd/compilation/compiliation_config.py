@@ -17,6 +17,7 @@ class FusionPatterns:
     enable_rms_norm: bool = False
     enable_rope: bool = True
 
+
 @dataclasses.dataclass(frozen=True)
 class CompilationConfig:
     enable_freezing = True

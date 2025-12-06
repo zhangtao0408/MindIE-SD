@@ -50,6 +50,46 @@ class MindieSDBackend:
         graph = self.compile(graph, example_inputs)
         return graph
 
+    @classmethod
+    def apply_redundant_node_elimination_pass(cls, graph: fx.GraphModule, inputs):
+        GraphTransformObserver = functools.partial(
+            torch.fx.passes.graph_transform_observer.GraphTransformObserver,
+            subsystem="redundant_node_elimination_pass",
+            log_url=CompilationConfig.graph_log_url,
+        )
+        GraphTransformObserver(graph, "redundant_node_elimination_pass").apply_gm_pass(
+            ReduandantNodeEliminationPass()
+        )
+        logger.debug("Graph after redundant node elimination pass:")
+        if logger.isEnabledFor(logging.DEBUG):
+            logger.debug(graph.print_readable(print_output=False))
+
+    @classmethod
+    def apply_pattern_match_passes(cls, graph: fx.GraphModule, inputs):
+        activate_pattern_once()
+        GraphTransformObserver = functools.partial(
+            torch.fx.passes.graph_transform_observer.GraphTransformObserver,
+            subsystem="pattern_match_passes",
+            log_url=CompilationConfig.graph_log_url,
+        )
+        GraphTransformObserver(graph, f"pattern_match_pass").apply_gm_pass(
+            patterns
+        )
+        logger.debug("Graph after pattern matching:")
+        if logger.isEnabledFor(logging.DEBUG):
+            logger.debug(graph.print_readable(print_output=False))
+
+    @classmethod
+    def apply_decompose_auto_functionalized_pass(cls, graph: fx.GraphModule):
+        GraphTransformObserver = functools.partial(
+            torch.fx.passes.graph_transform_observer.GraphTransformObserver,
+            subsystem="decompose_auto_functionalized_pass",
+            log_url=CompilationConfig.graph_log_url,
+        )
+        GraphTransformObserver(graph, "decompose_auto_functionalized").apply_graph_pass(
+            decompose_auto_functionalized
+        )
+
     def compile(
         self,
         gm: fx.GraphModule,
@@ -107,43 +147,3 @@ class MindieSDBackend:
             fw_compiler=compile_inner,
             decompositions=decompositions,
         )(gm, example_inputs)
-
-    @classmethod
-    def apply_redundant_node_elimination_pass(cls, graph: fx.GraphModule, inputs):
-        GraphTransformObserver = functools.partial(
-            torch.fx.passes.graph_transform_observer.GraphTransformObserver,
-            subsystem="redundant_node_elimination_pass",
-            log_url=CompilationConfig.graph_log_url,
-        )
-        GraphTransformObserver(graph, "redundant_node_elimination_pass").apply_gm_pass(
-            ReduandantNodeEliminationPass()
-        )
-        logger.debug("Graph after redundant node elimination pass:")
-        if logger.isEnabledFor(logging.DEBUG):
-            logger.debug(graph.print_readable(print_output=False))
-
-    @classmethod
-    def apply_pattern_match_passes(cls, graph: fx.GraphModule, inputs):
-        activate_pattern_once()
-        GraphTransformObserver = functools.partial(
-            torch.fx.passes.graph_transform_observer.GraphTransformObserver,
-            subsystem="pattern_match_passes",
-            log_url=CompilationConfig.graph_log_url,
-        )
-        GraphTransformObserver(graph, f"pattern_match_pass").apply_gm_pass(
-            patterns
-        )
-        logger.debug("Graph after pattern matching:")
-        if logger.isEnabledFor(logging.DEBUG):
-            logger.debug(graph.print_readable(print_output=False))
-
-    @classmethod
-    def apply_decompose_auto_functionalized_pass(cls, graph: fx.GraphModule):
-        GraphTransformObserver = functools.partial(
-            torch.fx.passes.graph_transform_observer.GraphTransformObserver,
-            subsystem="decompose_auto_functionalized_pass",
-            log_url=CompilationConfig.graph_log_url,
-        )
-        GraphTransformObserver(graph, "decompose_auto_functionalized").apply_graph_pass(
-            decompose_auto_functionalized
-        )
