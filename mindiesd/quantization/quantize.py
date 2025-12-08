@@ -190,6 +190,7 @@ def smooth_quantize_w8a8(name, layer, cfg, quant_weights, **kwargs):
 
     return quant_layer, True
 
+
 def smooth_quantize_w4a8_mxfp4(name, layer, cfg, quant_weights, **kwargs):
     quant_map = OrderedDict([(nn.Linear, W4A8MXFP4QuantLinear)])
 
@@ -281,6 +282,7 @@ def smooth_quantize(name, layer, cfg, quant_weights, **kwargs):
         return smooth_quantize_w4a4_mxfp4(name, layer, cfg, quant_weights, **kwargs)
     else:
         return layer, False
+
 
 def add_fa3(layer, cfg, prefix, quant_weights, **kwargs):
     # 检查layer是否具有必要的属性

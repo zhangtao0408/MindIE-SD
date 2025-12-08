@@ -576,6 +576,7 @@ class W4A4MXFP4QuantLinear(W8A8QuantBaseLinear):
         weight = get_quant_weight(weights, f'{prefix}.weight')
         self.register_buffer("weight", weight, persistent=False)
 
+
 class W8A8FPDynQuantLinear(W8A8QuantBaseLinear):
 
     def __init__(self, in_features, out_features, bias=True, weights=None, prefix=None, **kwargs):
