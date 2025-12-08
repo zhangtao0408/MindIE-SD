@@ -45,7 +45,7 @@ def extract_constructor_args(instance, base_class=None):
                     ]:
         base_params = signature(base_class.__init__).parameters
         param_names = [k for k in base_params if k != INSTANCE_METHOD_DEFAULT_PARAM]
-    else:
+    elif base_class is not None:
         base_params = signature(base_class.__init__).parameters
         base_param_names = {k for k in base_params if k != INSTANCE_METHOD_DEFAULT_PARAM}
         param_names = [n for n in param_names if n in base_param_names]

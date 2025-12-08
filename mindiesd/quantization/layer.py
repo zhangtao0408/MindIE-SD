@@ -89,8 +89,7 @@ class WeightQuantLinear(nn.Module):
 
 class FPWeightQuantLinear(WeightQuantLinear):
     def __init__(self, in_features, out_features, bias=True, weights=None, prefix=None, **kwargs):
-        super(WeightQuantLinear, self).__init__()
-        # 根据入参作为可选属性
+        super().__init__(in_features, out_features, bias, weights, prefix, **kwargs)        # 根据入参作为可选属性
         self.prefix = prefix
         self.dtype = kwargs.get('dtype', torch.bfloat16)
         self.input_feature = in_features
