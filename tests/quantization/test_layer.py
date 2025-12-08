@@ -251,105 +251,83 @@ class TestQuantLinearFloat16(unittest.TestCase):
 
     @patch('torch_npu.npu_quant_matmul', side_effect=mock_npu_quant_matmul)
     def test_quant_matmul_mxfp4_dynamic_no_bias(self, mock_quant_matmul):
-        """测试W4A8MXFP4QuantLinear无bias+输入float32触发dtype转换+weight_scale二维压缩场景"""
         in_features = 128
         out_features = 64
-        # 构造weight_scale为二维（模拟实际场景中可能的维度冗余，测试squeeze逻辑）
         weights = {
-            "0.weight_scale": torch.ones(out_features, 1, dtype=torch.float16),  # 二维张量，squeeze后变为一维
+            "0.weight_scale": torch.ones(out_features, 1, dtype=torch.float16),
             "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
-            # 无bias，覆盖bias=False分支
         }
-        # 实例化：bias=False + dtype=float16 + 无mul_scale
         linear = W4A8MXFP4QuantLinear(
             in_features, out_features, bias=False,  # 核心：无bias
             is_dynamic=True, weights=create_mock_handler(weights),
             prefix="0", dtype=torch.float16
         ).npu()
 
-        # 构造float32输入（触发quant_matmul中x.dtype != self.dtype的转换分支）
         x = torch.randn(2, 32, in_features).to(torch.float32).npu()
         output = linear.forward(x)
         self.stream.synchronize()
 
-        # 核心断言：输出形状、dtype、无bias相关异常
         self.assertEqual(output.shape, (2, 32, out_features))
-        self.assertEqual(output.dtype, torch.float16)  # 验证dtype转换生效
-        self.assertIsNone(linear.bias)  # 验证bias未注册
-        # 验证weight_scale被正确squeeze（从二维变为一维）
+        self.assertEqual(output.dtype, torch.float16)
+        self.assertIsNone(linear.bias)
         self.assertEqual(linear.weight_scale.shape, (out_features,))
-        # 验证mock被正确调用
         mock_quant_matmul.assert_called_once()
 
     @patch('torch_npu.npu_quant_matmul', side_effect=mock_npu_quant_matmul)
     def test_quant_matmul_mxfp4_static_mode_two_dim_input(self, mock_quant_matmul):
-        """测试W4A8MXFP4QuantLinear静态量化模式（is_dynamic=False）+二维输入张量+mul_scale非全1场景"""
         in_features = 128
         out_features = 64
-        # 构造常规权重
         weights = {
-            "0.weight_scale": torch.ones(out_features, dtype=torch.float16) * 0.5,  # 非全1scale，覆盖更多数值场景
+            "0.weight_scale": torch.ones(out_features, dtype=torch.float16) * 0.5,
             "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
             "0.bias": torch.ones(out_features, dtype=torch.float32) * 0.1
         }
-        # 构造非全1的mul_scale（覆盖更多数值分支）
         mul_scale = torch.randn(in_features, dtype=torch.float32)
-        # 核心：is_dynamic=False（覆盖初始化的is_dynamic分支）
         linear = W4A8MXFP4QuantLinear(
             in_features, out_features, bias=True,
-            is_dynamic=False,  # 静态量化模式
+            is_dynamic=False,
             weights=create_mock_handler(weights),
             prefix="0", dtype=torch.float16,
             mul_scale=mul_scale
         ).npu()
 
-        # 构造二维输入（现有测试是三维，覆盖不同维度输入场景）
         x = torch.randn(32, in_features).to(torch.float16).npu()
         output = linear.forward(x)
         self.stream.synchronize()
 
-        # 核心断言
-        self.assertEqual(output.shape, (32, out_features))  # 二维输入对应二维输出
+        self.assertEqual(output.shape, (32, out_features))
         self.assertEqual(output.dtype, torch.float16)
-        self.assertEqual(linear.weight_scale.mean().item(), 0.5)  # 验证weight_scale数值正确加载
-        # 验证bias被转换为float16
+        self.assertEqual(linear.weight_scale.mean().item(), 0.5)
         self.assertEqual(linear.bias.dtype, torch.float16)
         self.assertAlmostEqual(linear.bias.mean().item(), 0.1, places=4)
         mock_quant_matmul.assert_called_once()
-        # 额外验证weight的dtype转换逻辑（float4_e2m1转换）
-        self.assertEqual(linear.weight.dtype, torch.int8)  # 原始weight是int8，内部转换由npu_dtype_cast处理
+        self.assertEqual(linear.weight.dtype, torch.int8)
 
     @patch('torch_npu.npu_quant_matmul', side_effect=mock_npu_quant_matmul)
     def test_quant_matmul_mxfp4_dynamic(self, mock_quant_matmul):
-        """测试W4A8MXFP4QuantLinear基础动态量化场景"""
         in_features = 128
         out_features = 64
-        # 构造MXFP4量化所需权重（匹配_init_dynamic_quant_param的读取逻辑）
         weights = {
             "0.weight_scale": torch.ones(out_features, dtype=torch.float16),
-            "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),  # 原始权重int8，内部转float4
+            "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
             "0.bias": torch.ones(out_features, dtype=torch.float32)
         }
-        # 实例化MXFP4量化线性层
         linear = W4A8MXFP4QuantLinear(
             in_features, out_features, bias=True,
             is_dynamic=True, weights=create_mock_handler(weights),
             prefix="0", dtype=torch.float16
         ).npu()
 
-        # 构造输入（3维张量）
         x = torch.randn(2, 32, in_features).to(torch.float16).npu()
         output = linear.forward(x)
         self.stream.synchronize()
 
-        # 断言输出形状和类型
         self.assertEqual(output.shape, (2, 32, out_features))
         self.assertIsInstance(output, torch.Tensor)
         self.assertEqual(output.dtype, torch.float16)
 
     @patch('torch_npu.npu_quant_matmul', side_effect=mock_npu_quant_matmul)
     def test_quant_matmul_mxfp4_dynamic_with_anti(self, mock_quant_matmul):
-        """测试W4A8MXFP4QuantLinear带mul_scale的动态量化场景"""
         in_features = 128
         out_features = 64
         weights = {
@@ -357,7 +335,6 @@ class TestQuantLinearFloat16(unittest.TestCase):
             "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
             "0.bias": torch.ones(out_features, dtype=torch.float32)
         }
-        # 构造mul_scale（反量化缩放因子）
         mul_scale = torch.ones(in_features, dtype=torch.float32)
         linear = W4A8MXFP4QuantLinear(
             in_features, out_features, bias=True,
@@ -375,7 +352,6 @@ class TestQuantLinearFloat16(unittest.TestCase):
 
     @patch('torch_npu.npu_quant_matmul', side_effect=mock_npu_quant_matmul)
     def test_quant_matmul_w4a4mxfp4_dynamic(self, _):
-        """测试W4A4MXFP4QuantLinear基础动态量化场景"""
         in_features = 128
         out_features = 64
         weights = {
@@ -399,7 +375,6 @@ class TestQuantLinearFloat16(unittest.TestCase):
 
     @patch('torch_npu.npu_quant_matmul', side_effect=mock_npu_quant_matmul)
     def test_quant_matmul_w4a4mxfp4_dynamic_with_anti(self, _):
-        """测试W4A4MXFP4QuantLinear带mul_scale的动态量化场景"""
         in_features = 128
         out_features = 64
         weights = {
@@ -424,7 +399,6 @@ class TestQuantLinearFloat16(unittest.TestCase):
 
     @patch('torch_npu.npu_quant_matmul', side_effect=mock_npu_quant_matmul)
     def test_flatten_linear_w4a4mxfp4(self, _):
-        """测试W4A4MXFP4QuantLinear多维度输入展平场景"""
         in_features = 128
         out_features = 64
         weights = {
@@ -448,7 +422,6 @@ class TestQuantLinearFloat16(unittest.TestCase):
 
     @patch('torch_npu.npu_quant_matmul', side_effect=mock_npu_quant_matmul)
     def test_quant_matmul_w4a4mxfp4_2d_input(self, _):
-        """测试W4A4MXFP4QuantLinear 2维输入（不触发_flatten_linear）"""
         in_features = 64
         out_features = 32
         weights = {
@@ -469,9 +442,7 @@ class TestQuantLinearFloat16(unittest.TestCase):
         self.assertEqual(output.shape, (16, out_features))
         self.assertEqual(output.dtype, torch.float16)
 
-    # ========== W8A8FPDynQuantLinear 测试 ==========
     def test_quant_matmul_w8a8fpdyn_default_type(self):
-        """测试W8A8FPDynQuantLinear默认float8类型（float8_e5m2）"""
         in_features = 128
         out_features = 64
         weights = {
@@ -479,7 +450,6 @@ class TestQuantLinearFloat16(unittest.TestCase):
             "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
             "0.bias": torch.ones(out_features, dtype=torch.float32)
         }
-        # 初始化时使用默认quant_matmul_fp8_type
         linear = W8A8FPDynQuantLinear(
             in_features, out_features, bias=True,
             weights=create_mock_handler(weights), prefix="0", dtype=torch.float16
@@ -489,7 +459,6 @@ class TestQuantLinearFloat16(unittest.TestCase):
         self.assertEqual(linear.input_feature, in_features)
 
     def test_quant_matmul_w8a8fpdyn_specify_type(self):
-        """测试W8A8FPDynQuantLinear指定合法float8类型（float8_e4m3fn）"""
         in_features = 128
         out_features = 64
         weights = {
@@ -497,7 +466,6 @@ class TestQuantLinearFloat16(unittest.TestCase):
             "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
             "0.bias": torch.ones(out_features, dtype=torch.float32)
         }
-        # 指定quant_matmul_fp8_type为float8_e4m3fn
         linear = W8A8FPDynQuantLinear(
             in_features, out_features, bias=True,
             weights=create_mock_handler(weights), prefix="0", dtype=torch.float16,
@@ -508,12 +476,10 @@ class TestQuantLinearFloat16(unittest.TestCase):
 
     @patch('torch_npu.npu_quant_matmul', side_effect=mock_npu_quant_matmul)
     def test_quant_matmul_w8a8fpdyn_forward(self, _):
-        """测试W8A8FPDynQuantLinear前向传播（适配_flatten_linear逻辑）"""
         in_features = 128
-        out_features = 64  # 核心：确保输出特征数是64
-        x_shape = (2, 32, in_features)  # 输入形状
+        out_features = 64
+        x_shape = (2, 32, in_features)
 
-        # 构造权重（最简）
         weights = {
             "0.weight_scale": torch.ones(out_features, dtype=torch.float16),
             "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
@@ -527,25 +493,20 @@ class TestQuantLinearFloat16(unittest.TestCase):
             quant_matmul_fp8_type=torch_npu.hifloat8
         ).npu()
 
-        # 极简mock：严格适配_flatten_linear的展平逻辑
         def mock_quant_matmul(x_flat):
-            # x_flat是展平后的形状 (64,128)，返回 (64,64) 张量（元素数 4096）
             return torch.randn(x_flat.shape[0], out_features, dtype=torch.float16).to(x_flat.device)
 
         linear.quant_matmul = mock_quant_matmul
 
-        # 构造输入+前向
         x = torch.randn(*x_shape).to(torch.float16).npu()
         output = linear.forward(x)
         self.stream.synchronize()
 
-        # 核心断言
         self.assertEqual(output.shape, (2, 32, out_features))  # (2,32,64)
         self.assertIsInstance(output, torch.Tensor)
 
     @patch('torch_npu.npu_quant_matmul', side_effect=mock_npu_quant_matmul)
     def test_quant_matmul_w8a8fpdyn_e4m3fn_forward(self, _):
-        """测试W8A8FPDynQuantLinear float8_e4m3fn类型前向（覆盖类型分支）"""
         in_features = 256
         out_features = 128
         weights = {
@@ -556,10 +517,9 @@ class TestQuantLinearFloat16(unittest.TestCase):
         linear = W8A8FPDynQuantLinear(
             in_features, out_features, bias=True,
             weights=create_mock_handler(weights), prefix="0", dtype=torch.float16,
-            quant_matmul_fp8_type=torch_npu.float8_e4m3fn  # 覆盖e4m3fn分支
+            quant_matmul_fp8_type=torch_npu.float8_e4m3fn
         ).npu()
 
-        # mock适配展平逻辑
         def mock_quant_matmul(x_flat):
             return torch.randn(x_flat.shape[0], out_features, dtype=torch.float16).to(x_flat.device)
 
@@ -843,10 +803,7 @@ class TestWeightQuantLinearBFloat16(unittest.TestCase):
         self.assertEqual(output.shape, (4, 8, 32, self.out_features))
         self.assertIsInstance(output, torch.Tensor)
 
-    # ---------------------- FPWeightQuantLinear 测试用例 ----------------------
-    # 【新增】测试FPWeightQuantLinear基础初始化（is_w4=False, use_nz=False）
     def test_fp_init_basic(self):
-        """测试FPWeightQuantLinear基础初始化（is_w4=False, use_nz=False）"""
         linear = FPWeightQuantLinear(
             self.in_features,
             self.out_features,
@@ -858,7 +815,6 @@ class TestWeightQuantLinearBFloat16(unittest.TestCase):
             use_nz=False
         ).npu()
 
-        # 验证核心属性
         self.assertEqual(linear.input_feature, self.in_features)
         self.assertEqual(linear.output_feature, self.out_features)
         self.assertEqual(linear.dtype, torch.bfloat16)
@@ -867,9 +823,7 @@ class TestWeightQuantLinearBFloat16(unittest.TestCase):
         self.assertEqual(linear.weight.shape, (self.in_features, self.out_features))
         self.assertEqual(linear.bias.shape, (self.out_features,))
 
-    # 【新增】测试FPWeightQuantLinear前向（2D输入 + is_w4=True）
     def test_fp_forward_2d(self):
-        """测试FPWeightQuantLinear前向（2D输入 + is_w4=True）"""
         linear = FPWeightQuantLinear(
             self.in_features,
             self.out_features,
@@ -888,9 +842,7 @@ class TestWeightQuantLinearBFloat16(unittest.TestCase):
         self.assertEqual(output.dtype, torch.bfloat16)
         self.assertEqual(output.device.type, 'npu')
 
-    # 【新增】测试FPWeightQuantLinear前向（3D输入 + use_nz=True）
     def test_fp_forward_3d(self):
-        """测试FPWeightQuantLinear前向（3D输入 + use_nz=True）"""
         linear = FPWeightQuantLinear(
             self.in_features,
             self.out_features,
@@ -908,9 +860,7 @@ class TestWeightQuantLinearBFloat16(unittest.TestCase):
         self.assertEqual(output.shape, (8, 32, self.out_features))
         self.assertIsInstance(output, torch.Tensor)
 
-    # 【新增】测试FPWeightQuantLinear前向（4D输入 + is_w4=True + use_nz=True）
     def test_fp_forward_4d(self):
-        """测试FPWeightQuantLinear前向（4D输入 + is_w4=True + use_nz=True）"""
         linear = FPWeightQuantLinear(
             self.in_features,
             self.out_features,
@@ -1016,10 +966,7 @@ class TestWeightQuantLinearFloat(unittest.TestCase):
         self.assertEqual(output.shape, (4, 8, 32, self.out_features))
         self.assertIsInstance(output, torch.Tensor)
 
-    # ---------------------- FPWeightQuantLinear 测试用例 ----------------------
-    # 【新增】测试FPWeightQuantLinear基础初始化（float16 + is_w4=False + use_nz=False）
     def test_fp_init_basic(self):
-        """测试FPWeightQuantLinear基础初始化（float16 + is_w4=False + use_nz=False）"""
         linear = FPWeightQuantLinear(
             self.in_features,
             self.out_features,
@@ -1031,7 +978,6 @@ class TestWeightQuantLinearFloat(unittest.TestCase):
             use_nz=False
         ).npu()
 
-        # 验证核心属性
         self.assertEqual(linear.input_feature, self.in_features)
         self.assertEqual(linear.output_feature, self.out_features)
         self.assertEqual(linear.dtype, torch.float16)
@@ -1041,9 +987,7 @@ class TestWeightQuantLinearFloat(unittest.TestCase):
         self.assertEqual(linear.bias.shape, (self.out_features,))
         self.assertEqual(linear.weight_scale.dtype, torch.float16)
 
-    # 【新增】测试FPWeightQuantLinear前向（float16 + 2D输入 + is_w4=True）
     def test_fp_forward_2d(self):
-        """测试FPWeightQuantLinear前向（float16 + 2D输入 + is_w4=True）"""
         linear = FPWeightQuantLinear(
             self.in_features,
             self.out_features,
@@ -1062,9 +1006,7 @@ class TestWeightQuantLinearFloat(unittest.TestCase):
         self.assertEqual(output.dtype, torch.float16)
         self.assertEqual(output.device.type, 'npu')
 
-    # 【新增】测试FPWeightQuantLinear前向（float16 + 3D输入 + use_nz=True）
     def test_fp_forward_3d(self):
-        """测试FPWeightQuantLinear前向（float16 + 3D输入 + use_nz=True）"""
         linear = FPWeightQuantLinear(
             self.in_features,
             self.out_features,
@@ -1082,7 +1024,6 @@ class TestWeightQuantLinearFloat(unittest.TestCase):
         self.assertEqual(output.shape, (8, 32, self.out_features))
         self.assertIsInstance(output, torch.Tensor)
 
-    # 【新增】测试FPWeightQuantLinear前向（float16 + 4D输入 + is_w4=True + use_nz=True）
     def test_fp_forward_4d(self):
         """测试FPWeightQuantLinear前向（float16 + 4D输入 + is_w4=True + use_nz=True）"""
         linear = FPWeightQuantLinear(
