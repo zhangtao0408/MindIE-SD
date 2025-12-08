@@ -17,9 +17,11 @@ import json
 import torch
 import torch.nn as nn
 from mindiesd.quantization.config import QuantConfig, LayerQuantConfig
-from mindiesd.quantization.layer import W8A8QuantBaseLinear, WeightQuantLinear, QuantFA, W4A8MXFP4QuantLinear, W4A4MXFP4QuantLinear, FPWeightQuantLinear
+from mindiesd.quantization.layer import W8A8QuantBaseLinear, WeightQuantLinear, QuantFA, \
+    W4A8MXFP4QuantLinear, W4A4MXFP4QuantLinear, FPWeightQuantLinear
 from mindiesd.quantization.mode import QuantAlgorithm
-from mindiesd.quantization.quantize import smooth_quantize_w8a8, smooth_quantize, quantize, smooth_quantize_w4a8_mxfp4, smooth_quantize_w4a4_mxfp4
+from mindiesd.quantization.quantize import smooth_quantize_w8a8, smooth_quantize, quantize, \
+    smooth_quantize_w4a8_mxfp4, smooth_quantize_w4a4_mxfp4
 from mindiesd.quantization.quantize import weight_quantize, w8a16_quantize, add_fa3, fp_a16_quantize
 from mindiesd.quantization.quantize import get_cfg_and_weights
 from mindiesd.utils import ParametersInvalid, ConfigError
@@ -35,7 +37,7 @@ class CustomLinear(nn.Linear):
 class MockSafeTensorHandler:
     def __init__(self, data):
         self.data = data
-        
+
     def get_tensor(self, key):
         return self.data.get(key, None)
 
@@ -69,24 +71,12 @@ class TestSmoothQuantize(unittest.TestCase):
             "0.div.mul_scale": torch.ones(out_features, dtype=torch.float32)
         }
 
-        self.weights_w4a8 = {
+        self.weights3 = {
             "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
             "0.weight_scale": torch.ones(out_features, dtype=torch.float32),
             "0.bias": torch.ones(out_features, dtype=torch.float32)
         }
-        self.weights_w4a8_anti = {
-            "0.linear.weight": torch.ones(out_features, in_features, dtype=torch.int8),
-            "0.linear.weight_scale": torch.ones(out_features, dtype=torch.float32),
-            "0.linear.bias": torch.ones(out_features, dtype=torch.float32),
-            "0.div.mul_scale": torch.ones(out_features, dtype=torch.float32)
-        }
-
-        self.weights_w4a4 = {
-            "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
-            "0.weight_scale": torch.ones(out_features, dtype=torch.float32),
-            "0.bias": torch.ones(out_features, dtype=torch.float32)
-        }
-        self.weights_w4a4_anti = {
+        self.weights4 = {
             "0.linear.weight": torch.ones(out_features, in_features, dtype=torch.int8),
             "0.linear.weight_scale": torch.ones(out_features, dtype=torch.float32),
             "0.linear.bias": torch.ones(out_features, dtype=torch.float32),
@@ -125,14 +115,14 @@ class TestSmoothQuantize(unittest.TestCase):
     def test_smooth_quantize_w4a8_mxfp4_with_linear(self):
         layer = nn.Linear(10, 10)
         cfg = QuantConfig(quant_algo=QuantAlgorithm.W4A8_MXFP4)
-        quant_layer, is_modified = smooth_quantize_w4a8_mxfp4("0", layer, cfg, create_mock_handler(self.weights_w4a8))
+        quant_layer, is_modified = smooth_quantize_w4a8_mxfp4("0", layer, cfg, create_mock_handler(self.weights3))
         self.assertIsInstance(quant_layer, W4A8MXFP4QuantLinear)
         self.assertTrue(is_modified)
 
     def test_smooth_quantize_w4a8_mxfp4_with_anti_linear(self):
         layer = nn.Linear(10, 10)
         cfg = QuantConfig(quant_algo=QuantAlgorithm.W4A8_MXFP4)
-        quant_layer, is_modified = smooth_quantize_w4a8_mxfp4("0", layer, cfg, create_mock_handler(self.weights_w4a8_anti))
+        quant_layer, is_modified = smooth_quantize_w4a8_mxfp4("0", layer, cfg, create_mock_handler(self.weights4))
         self.assertIsInstance(quant_layer, W4A8MXFP4QuantLinear)
         self.assertTrue(is_modified)
 
@@ -140,27 +130,28 @@ class TestSmoothQuantize(unittest.TestCase):
         layer = nn.Linear(10, 10)
         layer.fuse_algo = QuantAlgorithm.W4A8_MXFP4
         cfg = QuantConfig(quant_algo=QuantAlgorithm.W4A8_MXFP4)
-        quant_layer, is_modified = smooth_quantize_w4a8_mxfp4("0", layer, cfg, create_mock_handler(self.weights_w4a8))
+        quant_layer, is_modified = smooth_quantize_w4a8_mxfp4("0", layer, cfg, create_mock_handler(self.weights3))
         self.assertIsInstance(quant_layer, W4A8MXFP4QuantLinear)
         self.assertTrue(is_modified)
 
     def test_smooth_quantize_w4a8_mxfp4_with_unsupported_layer(self):
         layer = nn.ReLU()
         cfg = QuantConfig(quant_algo=QuantAlgorithm.W4A8_MXFP4)
-        quant_layer, is_modified = smooth_quantize_w4a8_mxfp4("0", layer, cfg, create_mock_handler(self.weights_w4a8))
+        quant_layer, is_modified = smooth_quantize_w4a8_mxfp4("0", layer, cfg, create_mock_handler(self.weights3))
         self.assertEqual(quant_layer, layer)
         self.assertFalse(is_modified)
+
     def test_smooth_quantize_w4a4_mxfp4_with_linear(self):
         layer = nn.Linear(10, 10)
         cfg = QuantConfig(quant_algo=QuantAlgorithm.W4A4_MXFP4)
-        quant_layer, is_modified = smooth_quantize_w4a4_mxfp4("0", layer, cfg, create_mock_handler(self.weights_w4a4))
+        quant_layer, is_modified = smooth_quantize_w4a4_mxfp4("0", layer, cfg, create_mock_handler(self.weights3))
         self.assertIsInstance(quant_layer, W4A4MXFP4QuantLinear)
         self.assertTrue(is_modified)
 
     def test_smooth_quantize_w4a4_mxfp4_with_anti_linear(self):
         layer = nn.Linear(10, 10)
         cfg = QuantConfig(quant_algo=QuantAlgorithm.W4A4_MXFP4)
-        quant_layer, is_modified = smooth_quantize_w4a4_mxfp4("0", layer, cfg, create_mock_handler(self.weights_w4a4_anti))
+        quant_layer, is_modified = smooth_quantize_w4a4_mxfp4("0", layer, cfg, create_mock_handler(self.weights4))
         self.assertIsInstance(quant_layer, W4A4MXFP4QuantLinear)
         self.assertTrue(is_modified)
 
@@ -168,16 +159,17 @@ class TestSmoothQuantize(unittest.TestCase):
         layer = nn.Linear(10, 10)
         layer.fuse_algo = QuantAlgorithm.W4A4_MXFP4
         cfg = QuantConfig(quant_algo=QuantAlgorithm.W4A4_MXFP4)
-        quant_layer, is_modified = smooth_quantize_w4a4_mxfp4("0", layer, cfg, create_mock_handler(self.weights_w4a4))
+        quant_layer, is_modified = smooth_quantize_w4a4_mxfp4("0", layer, cfg, create_mock_handler(self.weights3))
         self.assertIsInstance(quant_layer, W4A4MXFP4QuantLinear)
         self.assertTrue(is_modified)
 
     def test_smooth_quantize_w4a4_mxfp4_with_unsupported_layer(self):
         layer = nn.ReLU()
         cfg = QuantConfig(quant_algo=QuantAlgorithm.W4A4_MXFP4)
-        quant_layer, is_modified = smooth_quantize_w4a4_mxfp4("0", layer, cfg, create_mock_handler(self.weights_w4a4))
+        quant_layer, is_modified = smooth_quantize_w4a4_mxfp4("0", layer, cfg, create_mock_handler(self.weights3))
         self.assertEqual(quant_layer, layer)
         self.assertFalse(is_modified)
+
     def test_smooth_quantize_with_supported_algo(self):
         layer = nn.Linear(10, 10)
         cfg = QuantConfig(quant_algo=QuantAlgorithm.W8A8)
@@ -232,7 +224,7 @@ class TestQuantize(unittest.TestCase):
     def test_quantize_with_excluded_layer(self, mock_func):
         model = nn.Sequential(nn.Linear(10, 10))
         cfg = LayerQuantConfig(quantized_layers={"1": QuantConfig(quant_algo=QuantAlgorithm.W8A8,
-            exclude_layers=tuple(["0"]))})
+                                                                  exclude_layers=tuple(["0"]))})
         mock_func.return_value = (cfg, create_mock_handler(self.weights))
         quantized_model = quantize.__wrapped__(model, "path", custom_cfg=cfg)
         self.assertEqual(quantized_model, model)
@@ -277,7 +269,6 @@ class TestQuantize(unittest.TestCase):
         mock_func.return_value = cfg, create_mock_handler(self.weights)
         quantized_model = quantize.__wrapped__(model, "path", custom_cfg=cfg)
         self.assertIsInstance(quantized_model[0], W8A8QuantBaseLinear)
-
 
     @mock.patch.object(quantize_module, "get_cfg_and_weights")  # 装饰器指定被mock的函数
     def test_quantize_with_w8a16_layer(self, mock_func):
@@ -324,7 +315,7 @@ class TestWeightQuantize(unittest.TestCase):
         }
 
         self.fp_weights = {
-            "0.weight": torch.ones(out_features, in_features, dtype=torch.float16),
+            "0.weight": torch.ones(out_features, in_features, dtype=torch.int8),
             "0.bias": torch.ones(out_features, dtype=torch.float32),
             "0.weight_scale": torch.ones(out_features, dtype=torch.float16),
         }
@@ -350,7 +341,10 @@ class TestWeightQuantize(unittest.TestCase):
         self.assertIsInstance(quant_layer, FPWeightQuantLinear)
         self.assertTrue(is_modified)
 
-    def test_weight_quantize_with_w4a16fp(self):
+    @mock.patch("torch_npu.npu_convert_weight_to_int4pack")
+    def test_weight_quantize_with_w4a16fp(self, mock_convert):
+        custom_int4_weight = torch.ones(8, 8).to(torch.int8)
+        mock_convert.return_value = custom_int4_weight
         layer = nn.Linear(8, 8)
         cfg = QuantConfig(quant_algo=QuantAlgorithm.W4A16FP)
         quant_layer, is_modified = weight_quantize("0", layer, cfg, create_mock_handler(self.fp_weights))
@@ -410,8 +404,9 @@ class TestWeightQuantize(unittest.TestCase):
     def test_fp_a16_quantize_with_custom_map(self):
         layer = nn.Linear(8, 8)
         cfg = QuantConfig(quant_algo=QuantAlgorithm.W8A16FP)
-        custom_map = {nn.Linear: WeightQuantLinear}
-        quant_layer, is_modified = fp_a16_quantize("0", layer, cfg, create_mock_handler(self.fp_weights), map=custom_map)
+        custom_map = {nn.Linear: FPWeightQuantLinear}
+        quant_layer, is_modified = fp_a16_quantize("0", layer, cfg,
+                                                   create_mock_handler(self.fp_weights), map=custom_map)
         self.assertIsInstance(quant_layer, FPWeightQuantLinear)
         self.assertTrue(is_modified)
 
@@ -472,11 +467,11 @@ class TestGetCfgAndWeights(unittest.TestCase):
 
         # Test normal case
         cfg, weights = get_cfg_and_weights(self.quant_des_path)
-        
+
         # Verify results
         self.assertEqual(cfg.quant_algo, QuantAlgorithm.W8A8)
         self.assertEqual(cfg.exclude_layers, tuple(["layer2"]))
-        
+
         # Verify calls
         mock_safe_open1.assert_called_once()
         mock_check_safety.assert_called()
