@@ -37,6 +37,12 @@ class TestQuantization(unittest.TestCase):
         self.assertEqual(QuantAlgorithm.INT8, 'INT8')
         self.assertEqual(QuantAlgorithm.MIXED_PERCISION, 'MIXED_PERCISION')
         self.assertEqual(QuantAlgorithm.NO_QUANT, 'NO_QUANT')
+        self.assertEqual(QuantAlgorithm.W4A8_MXFP4, 'W4A8_MXFP4')
+        self.assertEqual(QuantAlgorithm.W4A4_MXFP4, 'W4A4_MXFP4')
+        self.assertEqual(QuantAlgorithm.W8A8FP_DYNAMIC, 'W8A8FP_DYNAMIC')
+        self.assertEqual(QuantAlgorithm.W8A16FP, 'W8A16FP')
+        self.assertEqual(QuantAlgorithm.W4A16FP, 'W4A16FP')
+        self.assertEqual(QuantAlgorithm.W4A16_MXFP4, 'W4A16_MXFP4')
 
     def test_quant_mode_descriptor(self):
         desc = QuantModeDescriptor()
@@ -46,6 +52,7 @@ class TestQuantization(unittest.TestCase):
         self.assertFalse(desc.per_channel)
         self.assertFalse(desc.per_group)
         self.assertFalse(desc.use_int4_weights)
+        self.assertFalse(desc.use_fa_quant)
 
 
     def test_quant_mode(self):
