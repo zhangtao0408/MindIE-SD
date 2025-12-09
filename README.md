@@ -10,9 +10,9 @@ MindIE SD（Mind Inference Engine Stable Diffusion）是 MindIE 的视图生成�
 -   11/30/2025: We are excited to announce that MindIE SD is now open source and available to the public!
 
 ## 架构介绍及关键特性
-详见[架构介绍](docs/architecture_introduction.md)(包含：关键特性，目录设计等)
+详见[架构介绍](docs/architecture.md)(包含：关键特性，目录设计等)
 
-现支持主流扩散模型，对于部分diffusers模型进行昇腾亲和加速改造，模型归档在[Modelers](https://modelers.cn/models?name=MindIE&page=1&size=16)/[ModelZoo](https://www.hiascend.com/software/modelzoo)，模型列表详见[List of Supported Models](docs/architecture_introduction.md/table1198934616167)，也支持手动改造，详见examples。
+现支持主流扩散模型，对于部分diffusers模型进行昇腾亲和加速改造，模型归档在[Modelers](https://modelers.cn/models?name=MindIE&page=1&size=16)/[ModelZoo](https://www.hiascend.com/software/modelzoo)，模型列表详见[List of Supported Models](docs/architecture.md/table1198934616167)，也支持手动改造，详见examples。
 
 
 ## Getting started
@@ -44,7 +44,7 @@ MindIE SD（Mind Inference Engine Stable Diffusion）是 MindIE 的视图生成�
 
 下面以Wan2.1模型为例，展示在Atlas 800I A2(1*64G)机器上单卡和多卡不同加速特性的加速效果。
 
-其中cache表示使用[AttentionCache](./docs/features/kv_cache_offloading.md#attentioncache)特性, TP表示使用[Tensor Parallel](./docs/features/multi-device_parallelism.md#张量并行)特性, FA稀疏表示使用FA稀疏中的[RainFusion特性](./docs/features/lightweight_algorithm.md#fa稀疏)，CFG表示使用[CFG并行](./docs/features/multi-device_parallelism.md#cfg并行)特性，Ulysses表示使用[Ulysses并行](./docs/features/multi-device_parallelism.md#ulysses-sequence-parallel)加速特性，模型生成的视频的H\*W为832\*480, sample_steps为50。
+其中cache表示使用[AttentionCache](./docs/features/cache.md#attentioncache)特性, TP表示使用[Tensor Parallel](./docs/features/parallelism.md#张量并行)特性, FA稀疏表示使用FA稀疏中的[RainFusion特性](./docs/features/sparse_quantization.md#fa稀疏)，CFG表示使用[CFG并行](./docs/features/parallelism.md#cfg并行)特性，Ulysses表示使用[Ulysses并行](./docs/features/parallelism.md#ulysses-sequence-parallel)加速特性，模型生成的视频的H\*W为832\*480, sample_steps为50。
 
 ### 单卡加速效果
 
