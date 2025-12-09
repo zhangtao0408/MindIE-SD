@@ -50,35 +50,6 @@ def check_input_params(x, cos, sin, rotated_mode, head_first, fused):
                                 f"but {cos.dim()} != {sin.dim()}.")
 
 
-@torch.library.register_fake("mindie::rope_mindie_sd")
-def _(x, cos: torch.Tensor, sin: torch.Tensor, rotated_mode: int) -> torch.Tensor:
-    # 1. 严格校验输入参数（提前暴露错误，符合 Meta 算子核心价值）
-    assert all(t.device.type == x.device.type for t in [cos, sin]), \
-        f"All inputs must have the same device type, got x_in.device={x.device}, cos.device={cos.device}, sin.device={sin.device}"
-
-    # 校验输入维度（根据 rope 算子逻辑，x_in 应为 4D [batch, seq_len, head, dim]，cos/sin 应为 4D [1, seq_len, 1, dim]）
-    assert x.dim() == 4, f"x_in must be 4D tensor, got {x.dim()}D"
-    assert cos.dim() == 4 and sin.dim() == 4, f"cos/sin must be 4D tensors, got cos.dim={cos.dim()}, sin.dim={sin.dim()}"
-
-    # 校验形状匹配（cos/sin 的 seq_len 和 dim 需与 x_in 一致）
-    assert cos.shape[1] == x.shape[1] and sin.shape[1] == x.shape[1], \
-        f"cos/sin seq_len mismatch: cos.seq_len={cos.shape[1]}, x_in.seq_len={x.shape[1]}"
-    assert cos.shape[3] == x.shape[3] and sin.shape[3] == x.shape[3], \
-        f"cos/sin dim mismatch: cos.dim={cos.shape[3]}, x_in.dim={x.shape[3]}"
-
-    # 校验支持的 mode（根据你的算子实际支持的模式调整）
-    supported_modes = [0, 1]
-    assert rotated_mode in supported_modes, f"Unsupported mode: {rotated_mode}, supported modes: {supported_modes}"
-
-    # 2. 推导输出元信息（rope 算子输出形状、dtype 与输入 x_in 一致）
-    return torch.empty_like(
-        x,
-        dtype=x.dtype,
-        device=x.device,
-        requires_grad=x.requires_grad
-    )
-
-
 def reshape_for_broadcast(x, cos, sin, head_first=False):
     ndim = x.ndim
     if head_first:
