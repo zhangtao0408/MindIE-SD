@@ -12,9 +12,11 @@
 
 import torch
 import torch.nn as nn
+import torch.distributed as dist
 from torch import Tensor
 from .matmul import matmul_forward, batchmatmul_forward
 from ..utils.exception import ParametersInvalid
+from mindiesd.parallel.distributed.parallel_state import get_tensor_parallel_mesh
 
 
 class Linear(nn.Module):
@@ -75,3 +77,138 @@ class Linear(nn.Module):
             return batchmatmul_forward(input_tensor, weight, bias, transpose_x2=transpose_x2, op_type=op_type)
         else:
             return matmul_forward(input_tensor, weight, bias, transpose_x2=transpose_x2, op_type=op_type)
+
+
+class TensorParallelColumnLinear(nn.Module):
+    def __init__(self, in_features, out_features, bias=True, device=None, dtype=None, tp_group=None):
+        factory_kwargs = {"device": device, "dtype": dtype}
+        super().__init__()
+        self.tp_group = tp_group
+        self.in_features = in_features
+        self.out_features = out_features
+        self.weight = nn.Parameter(torch.empty((out_features // tp_group.size(), in_features), **factory_kwargs))
+        if bias:
+            self.bias = nn.Parameter(torch.empty(out_features // tp_group.size(), **factory_kwargs))
+        else:
+            self.register_parameter("bias", None)
+    
+    @classmethod
+    def from_native_module(cls, native_module):
+        """从普通的nn.Linear创建TensorParallelColumnLinear实例"""
+        # 从原生Linear层获取参数
+        tp_group = get_tensor_parallel_mesh().device_group
+        in_features = native_module.in_features
+        out_features = native_module.out_features
+        bias = native_module.bias is not None
+        device = native_module.weight.device
+        dtype = native_module.weight.dtype
+        
+        # 创建并行层实例
+        tp_layer = cls(
+            in_features=in_features,
+            out_features=out_features,
+            bias=bias,
+            device=device,
+            dtype=dtype,
+            tp_group=tp_group
+        )
+        
+        # 分割并复制权重
+        tp_size = tp_group.size() if tp_group is not None else 1
+        rank = dist.get_rank(tp_group) if tp_group is not None else 0
+        
+        # 按输出特征维度分割权重
+        split_weights = torch.split(native_module.weight.data, out_features // tp_size, dim=0)
+        tp_layer.weight.data.copy_(split_weights[rank])
+        
+        # 分割并复制偏置（如果存在）
+        if bias:
+            split_biases = torch.split(native_module.bias.data, out_features // tp_size, dim=0)
+            tp_layer.bias.data.copy_(split_biases[rank])
+            
+        return tp_layer
+    
+    def forward(self, x):
+        output = torch.matmul(x, self.weight.t())
+        if self.bias is not None:
+            output += self.bias
+        return output
+
+
+class TensorParallelRowLinear(nn.Module):
+    def __init__(self, in_features, out_features, bias=True, device=None, dtype=None, tp_group=None):
+        factory_kwargs = {"device": device, "dtype": dtype}
+        super().__init__()
+        self.tp_group = tp_group
+        self.in_features = in_features
+        self.out_features = out_features
+        self.weight = nn.Parameter(torch.empty((out_features, in_features // tp_group.size()), **factory_kwargs))
+        if bias:
+            self.bias = nn.Parameter(torch.empty(out_features, **factory_kwargs))
+        else:
+            self.register_parameter("bias", None)
+
+    @classmethod
+    def from_native_module(cls, native_module):
+        """从普通的nn.Linear创建TensorParallelRowLinear实例"""
+        # 从原生Linear层获取参数
+        tp_group = get_tensor_parallel_mesh().device_group
+        in_features = native_module.in_features
+        out_features = native_module.out_features
+        bias = native_module.bias is not None
+        device = native_module.weight.device
+        dtype = native_module.weight.dtype
+        
+        # 创建并行层实例
+        tp_layer = cls(
+            in_features=in_features,
+            out_features=out_features,
+            bias=bias,
+            device=device,
+            dtype=dtype,
+            tp_group=tp_group
+        )
+        
+        # 分割并复制权重
+        tp_size = tp_group.size() if tp_group is not None else 1
+        rank = dist.get_rank(tp_group) if tp_group is not None else 0
+        
+        # 按输入特征维度分割权重（注意需要转置后再分割）
+        transposed_weight = native_module.weight.data.t()
+        split_weights = torch.split(transposed_weight, in_features // tp_size, dim=0)
+        tp_layer.weight.data.copy_(split_weights[rank].t())
+        
+        # 复制偏置（行并行中偏置不需要分割）
+        if bias:
+            tp_layer.bias.data.copy_(native_module.bias.data)
+            
+        return tp_layer
+
+    def forward(self, x):
+        output = torch.matmul(x, self.weight.t())
+        dist.all_reduce(output, op=dist.ReduceOp.SUM, group=self.tp_group)
+        if self.bias is not None:
+            output += self.bias
+
+        return output
+
+
+class TensorParallelRMSNorm(nn.Module):
+    def __init__(self, hidden_size, tp_group, eps=1e-6):
+        """
+        RMSNorm is equivalent to T5LayerNorm
+        """
+        super().__init__()
+        self.tp_group = tp_group
+        self.variance_epsilon = eps
+        self.weight = nn.Parameter(torch.ones(hidden_size // tp_group.size()))
+
+    def forward(self, hidden_states):
+        input_dtype = hidden_states.dtype
+        hidden_states = hidden_states.to(torch.float32)
+        variance = hidden_states.pow(2).mean(-1, keepdim=True)
+        dist.all_reduce(variance, op=dist.ReduceOp.SUM, group=self.tp_group)
+        variance /= self.tp_group.size()
+        hidden_states = hidden_states * torch.rsqrt(variance + self.variance_epsilon)
+
+        return self.weight * hidden_states.to(input_dtype)
