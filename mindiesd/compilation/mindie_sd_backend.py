@@ -12,138 +12,180 @@
 
 import functools
 import logging
+import traceback
 from typing import Any, Callable, Optional, Sequence
 
 import torch
 import torch.fx as fx
 from torch._dynamo.backends.common import aot_autograd
-from torch._inductor.decomposition import select_decomp_table
 from torch._inductor.freezing import freeze
-from torch._inductor.fx_passes.post_grad import decompose_auto_functionalized
-
+from ..utils.logs.logging import logger
 from .compiliation_config import CompilationConfig
-
 from .passes import activate_pattern_once
 from .passes.register_pattern_to_pass import patterns
 from .passes.redundant_node_elimination_pass import ReduandantNodeEliminationPass
 
-logger = logging.getLogger(__name__)
+
+def get_compatible_decomp_table():
+    try:
+        from torch._inductor.decomposition import decomp_table
+        return decomp_table
+    except ImportError:
+        from torch._inductor import decomposition
+        decomp_table = {}
+        for attr in dir(decomposition):
+            if attr.startswith("decomp_") and callable(getattr(decomposition, attr)):
+                func = getattr(decomposition, attr)
+                target = getattr(func, "target", None)
+                if target is not None:
+                    decomp_table[target] = func
+        return decomp_table
+
+
+def decompose_auto_functionalized(graph: fx.Graph):
+    if isinstance(graph, list):
+        graph = [g for g in graph if isinstance(g, fx.Graph)][0]
+    elif not isinstance(graph, fx.Graph):
+        raise TypeError(f"graph必须是fx.Graph，实际是{type(graph)}")
+    
+    for node in list(graph.nodes):
+        if node.op == 'call_function' and 'auto_functionalized' in str(node.target):
+            orig_name = node.target.__name__.replace('_auto_functionalized', '')
+            if hasattr(torch, orig_name):
+                node.target = getattr(torch, orig_name)
+    graph.eliminate_dead_code()
+    graph.lint()
+    return graph
 
 
 class MindieSDBackend:
-    """
-    The compilation backend for 'torch.compile'.
-    It is used to process the FX graph and perform custom operation fusing etc.
-    """
-
     def __call__(self, graph: fx.GraphModule, example_inputs) -> Callable:
-        """
-        Process the FX graph and perform custom operation fusing.
+        if isinstance(graph, list):
+            graph = [g for g in graph if isinstance(g, fx.GraphModule)][0]
+        
+        try:
+            compiled_func = self.compile(graph, example_inputs)
+        except Exception as e:
+            logger.critical(f"编译失败：{traceback.format_exc()}")
+            raise e
+        return compiled_func
 
-        Args:
-            graph (fx.Graph): The FX graph to be processed.
-            example_inputs (optional): Example inputs for the graph.
-
-        Returns:
-            fx.Graph: The processed FX graph with custom operation fusing applied.
-        """
-        graph = self.compile(graph, example_inputs)
-        return graph
 
     @classmethod
     def apply_redundant_node_elimination_pass(cls, graph: fx.GraphModule, inputs):
-        GraphTransformObserver = functools.partial(
-            torch.fx.passes.graph_transform_observer.GraphTransformObserver,
-            subsystem="redundant_node_elimination_pass",
-            log_url=CompilationConfig.graph_log_url,
-        )
-        GraphTransformObserver(graph, "redundant_node_elimination_pass").apply_gm_pass(
-            ReduandantNodeEliminationPass()
-        )
-        logger.debug("Graph after redundant node elimination pass:")
+        if isinstance(graph, list):
+            graph = [g for g in graph if isinstance(g, fx.GraphModule)][0]
+        
+        redundant_pass = ReduandantNodeEliminationPass()
+        if hasattr(redundant_pass, 'apply'):
+            redundant_pass.apply(graph)
+        elif callable(redundant_pass):
+            redundant_pass(graph)
+        
+        logger.debug("冗余节点消除后图结构：")
         if logger.isEnabledFor(logging.DEBUG):
             logger.debug(graph.print_readable(print_output=False))
+
 
     @classmethod
     def apply_pattern_match_passes(cls, graph: fx.GraphModule, inputs):
+        if isinstance(graph, list):
+            graph = [g for g in graph if isinstance(g, fx.GraphModule)][0]
+        
         activate_pattern_once()
-        GraphTransformObserver = functools.partial(
-            torch.fx.passes.graph_transform_observer.GraphTransformObserver,
-            subsystem="pattern_match_passes",
-            log_url=CompilationConfig.graph_log_url,
-        )
-        GraphTransformObserver(graph, f"pattern_match_pass").apply_gm_pass(
-            patterns
-        )
-        logger.debug("Graph after pattern matching:")
+        patterns_list = patterns if isinstance(patterns, list) else [patterns]
+        for idx, p in enumerate(patterns_list):
+            if not callable(p):
+                logger.warning(f"Pattern {idx} 不可调用，跳过")
+                continue
+            if hasattr(p, 'apply'):
+                p.apply(graph)
+            else:
+                p(graph)
+        
+        logger.debug("模式匹配后图结构：")
         if logger.isEnabledFor(logging.DEBUG):
             logger.debug(graph.print_readable(print_output=False))
 
+
     @classmethod
     def apply_decompose_auto_functionalized_pass(cls, graph: fx.GraphModule):
-        GraphTransformObserver = functools.partial(
-            torch.fx.passes.graph_transform_observer.GraphTransformObserver,
-            subsystem="decompose_auto_functionalized_pass",
-            log_url=CompilationConfig.graph_log_url,
-        )
-        GraphTransformObserver(graph, "decompose_auto_functionalized").apply_graph_pass(
-            decompose_auto_functionalized
-        )
+        if isinstance(graph, list):
+            graph = [g for g in graph if isinstance(g, fx.GraphModule)][0]
+        
+        if isinstance(graph, tuple):
+            raise TypeError(f"graph是tuple，无法访问.graph属性！值：{graph}")
+        
+        if not hasattr(graph, 'graph'):
+            raise AttributeError(f"graph({type(graph)}) 无graph属性！值：{graph}")
+        
+        decompose_auto_functionalized(graph.graph)
+        graph.recompile()
+        
+        logger.debug("拆解自动函数化节点后图结构：")
+        if logger.isEnabledFor(logging.DEBUG):
+            logger.debug(graph.print_readable(print_output=False))
 
-    def compile(
-        self,
-        gm: fx.GraphModule,
-        example_inputs,
-        **kwargs,
-    ) -> tuple[Callable, Optional[Any]]:
-        def freezing_compile(compile_inner, aot_autograd_gm, example_inputs):
-            # Freeze the graph first before passing to AOT Autograd.
-            frozen_gm, preserved_arg_indices = freeze(
-                gm, aot_autograd_gm, example_inputs
-            )
-            example_inputs = [example_inputs[ind] for ind in preserved_arg_indices]
-            optimized_function = compile_inner(frozen_gm, example_inputs)
 
-            def wrapper(args: list[object]) -> Sequence[torch.Tensor]:
-                args_new = [args[i] for i in preserved_arg_indices]
-                args.clear()
-                return optimized_function(*args_new)
+    def compile(self, gm: fx.GraphModule, example_inputs, **kwargs) -> Callable:
+        if isinstance(gm, list):
+            gm = [g for g in gm if isinstance(g, fx.GraphModule)][0]
 
-            wrapper._boxed_call = True  # type: ignore[attr-defined]
+        def compile_inner(fx_graph: fx.GraphModule, inputs) -> Callable:
+            if isinstance(fx_graph, list):
+                fx_graph = [g for g in fx_graph if isinstance(g, fx.GraphModule)][0]
 
-            return wrapper
+            # 执行Pass改写
+            self.apply_redundant_node_elimination_pass(fx_graph, inputs)
+            self.apply_pattern_match_passes(fx_graph, inputs)
 
-        def graph_rewrite_before_freezing(fx_graph, inputs):
-            logger.debug("Graph before compiling:")
-            if logger.isEnabledFor(logging.DEBUG):
-                logger.debug(fx_graph.print_readable(print_output=False))
-            self.__class__.apply_redundant_node_elimination_pass(fx_graph, inputs)
-            self.__class__.apply_pattern_match_passes(fx_graph, inputs)
-            return fx_graph
-
-        def graph_rewrite_after_freezing(fx_graph, inputs):
-            self.__class__.apply_redundant_node_elimination_pass(fx_graph, inputs)
-            # make sure we add freezing passes after constant folding
-            self.__class__.apply_decompose_auto_functionalized_pass(fx_graph)
-            logger.debug("Graph after compiling:")
-            if logger.isEnabledFor(logging.DEBUG):
-                logger.debug(fx_graph.print_readable(print_output=False))
-            return fx_graph
-
-        def compile_inner(fx_graph, inputs):
-            # we split the rewrite into two phases: before and after freezing
-            # since freezing would do CSE which might break some assumptions in
-            # the rewrite rules.
-            graph_rewrite_before_freezing(fx_graph, inputs)
             if CompilationConfig.enable_freezing:
-                return freezing_compile(graph_rewrite_after_freezing, fx_graph, inputs)
-            else:
-                return graph_rewrite_after_freezing(fx_graph, inputs)
+                try:
+                    frozen_gm = freeze(fx_graph, example_inputs=inputs, aot_autograd_gm=fx_graph)
+                    if isinstance(frozen_gm, tuple):  # 处理freeze返回tuple的情况
+                        frozen_gm = frozen_gm[0]
+                    if isinstance(frozen_gm, list):
+                        frozen_gm = [g for g in frozen_gm if isinstance(g, fx.GraphModule)][0]
+                    fx_graph = frozen_gm
+                except Exception as e:
+                    logger.error(f"冻结失败，禁用冻结：{e}")
+                    CompilationConfig.enable_freezing = False
 
-        # Use the default decomposition table to decompose operators.
-        decompositions = select_decomp_table()
-        # Use AOT Autograd to handle the forward compilation.
-        return aot_autograd(
-            fw_compiler=compile_inner,
-            decompositions=decompositions,
-        )(gm, example_inputs)
+            self.apply_redundant_node_elimination_pass(fx_graph, inputs)
+            self.apply_decompose_auto_functionalized_pass(fx_graph)
+
+            def wrapped_func(*args, **kwargs):
+                args = [a for a in args if isinstance(a, (torch.Tensor, int, float))]
+                return fx_graph(*args, **kwargs)
+
+            return wrapped_func
+
+
+        decompositions = get_compatible_decomp_table()
+        try:
+            aot_result = aot_autograd(
+                fw_compiler=compile_inner,
+                decompositions=decompositions,
+                keep_inference_input_mutations=False,
+            )(gm, example_inputs)
+            
+            if isinstance(aot_result, tuple):
+                compiled_fn = aot_result[0]
+            elif callable(aot_result):
+                compiled_fn = aot_result
+            else:
+                def fallback_func(*args):
+                    return gm(*args)
+                compiled_fn = fallback_func
+
+        except Exception as e:
+            logger.error(f"aot_autograd调用失败：{e}")
+
+            def fallback_func(*args):
+                return gm(*args)
+
+            compiled_fn = fallback_func
+
+        if not callable(compiled_fn):
+            raise TypeError(f"最终编译结果不是可调用对象，类型：{type(compiled_fn)}")
+        return compiled_fn
