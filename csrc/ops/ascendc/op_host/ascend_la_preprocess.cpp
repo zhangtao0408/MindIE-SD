@@ -107,13 +107,16 @@ static ge::graphStatus LaPreprocessTilingFunc(gert::TilingContext *context)
     const gert::StorageShape* kShape = context->GetInputShape(1);
     const gert::StorageShape* vShape = context->GetInputShape(2);
     
-    uint32_t batchSize = qShape->GetStorageShape().GetDim(0);
-    uint32_t qSeqLen = qShape->GetStorageShape().GetDim(1);
-    uint32_t kSeqLen = kShape->GetStorageShape().GetDim(1);
-    uint32_t vSeqLen = vShape->GetStorageShape().GetDim(1);
-    uint32_t headNum = qShape->GetStorageShape().GetDim(2);
-    uint32_t headDim = qShape->GetStorageShape().GetDim(3);
-  
+    uint32_t batchSize = static_cast<uint32_t>(qShape->GetStorageShape().GetDim(0));
+    uint32_t qSeqLen = static_cast<uint32_t>(qShape->GetStorageShape().GetDim(1));
+    uint32_t kSeqLen = static_cast<uint32_t>(kShape->GetStorageShape().GetDim(1));
+    uint32_t vSeqLen = static_cast<uint32_t>(vShape->GetStorageShape().GetDim(1));
+    uint32_t headNum = static_cast<uint32_t>(qShape->GetStorageShape().GetDim(2));
+    uint32_t headDim = static_cast<uint32_t>(qShape->GetStorageShape().GetDim(3));
+
+    if (context->GetAttrs() == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
     auto alignLen = *(context->GetAttrs()->GetAttrPointer<int32_t>(0));
     auto dataType = context->GetInputDesc(0)->GetDataType();
 
@@ -145,6 +148,9 @@ static ge::graphStatus LaPreprocessTilingFunc(gert::TilingContext *context)
     context->GetRawTilingData()->SetDataSize(tiling.GetDataSize());
 
     size_t* currentWorkspace = context->GetWorkspaceSizes(1);
+    if (currentWorkspace == nullptr) {
+        return ge::GRAPH_FAILED;
+    }
     currentWorkspace[0] = 0;
 
     return ge::GRAPH_SUCCESS;
