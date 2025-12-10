@@ -29,6 +29,7 @@ from .layer import W4A8MXFP4QuantLinear
 from .layer import W4A4MXFP4QuantLinear
 from .layer import W8A8FPDynQuantLinear
 from .layer import FPWeightQuantLinear
+from .layer import W8A8MXFP8QuantLinear
 from ..utils import ParametersInvalid, ConfigError
 from ..utils import file_utils
 from ..utils.logs.logging import logger
@@ -147,6 +148,8 @@ def smooth_quantize_w8a8(name, layer, cfg, quant_weights, **kwargs):
         quant_map = OrderedDict([(nn.Linear, W8A8TimeStepQuantLinear)])
     elif cfg.quant_algo == QuantAlgorithm.W8A8FP_DYNAMIC:
         quant_map = OrderedDict([(nn.Linear, W8A8FPDynQuantLinear)])
+    elif cfg.quant_algo == QuantAlgorithm.W8A8_MXFP8:
+        quant_map = OrderedDict([(nn.Linear, W8A8MXFP8QuantLinear)])
     else:
         quant_map = OrderedDict([(nn.Linear, W8A8QuantLinear)])
 
@@ -172,7 +175,8 @@ def smooth_quantize_w8a8(name, layer, cfg, quant_weights, **kwargs):
     else:
         init_params[bias] = False
 
-    if cfg.quant_algo in [QuantAlgorithm.W8A8_DYNAMIC, QuantAlgorithm.W8A8FP_DYNAMIC]:
+    if cfg.quant_algo in [QuantAlgorithm.W8A8_DYNAMIC, QuantAlgorithm.W8A8FP_DYNAMIC, \
+                          QuantAlgorithm.W8A8_MXFP8]:
         kwargs['is_dynamic'] = True
 
     init_params['weights'] = quant_weights
@@ -189,6 +193,7 @@ def smooth_quantize_w8a8(name, layer, cfg, quant_weights, **kwargs):
     quant_layer = quant_cls(**init_params, **kwargs)
 
     return quant_layer, True
+
 
 def smooth_quantize_w4a8_mxfp4(name, layer, cfg, quant_weights, **kwargs):
     quant_map = OrderedDict([(nn.Linear, W4A8MXFP4QuantLinear)])
@@ -281,6 +286,7 @@ def smooth_quantize(name, layer, cfg, quant_weights, **kwargs):
         return smooth_quantize_w4a4_mxfp4(name, layer, cfg, quant_weights, **kwargs)
     else:
         return layer, False
+
 
 def add_fa3(layer, cfg, prefix, quant_weights, **kwargs):
     # 检查layer是否具有必要的属性
