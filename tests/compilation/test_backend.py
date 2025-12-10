@@ -5,10 +5,8 @@ import time
 import sys
 from packaging.version import Version
 from pathlib import Path
-compilation_dir = Path(__file__).parent.parent.parent / "mindiesd"
-sys.path.append(str(compilation_dir))
-from compilation import MindieSDBackend
-from compilation.passes.register_pattern_to_pass import register_pattern_to_pass, PatternBase
+from mindiesd.compilation import MindieSDBackend
+from mindiesd.compilation.passes.register_pattern_to_pass import register_pattern_to_pass, PatternBase
 
 
 class SamplePass(PatternBase):
