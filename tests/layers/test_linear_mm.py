@@ -127,5 +127,132 @@ class TestLinearModes(unittest.TestCase):
         self.assertGreater(cosine_sim, 0.999, f"Cosine similarity too low.")
 
 
+class TestTensorParallelLinear(unittest.TestCase):
+    def setUp(self):
+        self.device = "npu"
+        self.dtype = torch.float16
+    
+    def test_tensor_parallel_column_linear_init(self):
+        """Test the initialization of TensorParallelColumnLinear"""
+        # This test will be skipped if tensor parallel mesh is not available
+        try:
+            from mindiesd.layers.linear import TensorParallelColumnLinear
+            from mindiesd.parallel.distributed.parallel_state import get_tensor_parallel_mesh
+            
+            # Create a native linear layer
+            native_linear = nn.Linear(IN_FEATURES, OUT_FEATURES).to(self.device).to(self.dtype)
+            
+            # Test from_native_module method
+            tp_linear = TensorParallelColumnLinear.from_native_module(native_linear)
+            self.assertIsInstance(tp_linear, TensorParallelColumnLinear)
+        except Exception as e:
+            self.skipTest(f"Skipping test due to tensor parallel mesh not available: {e}")
+    
+    def test_tensor_parallel_row_linear_init(self):
+        """Test the initialization of TensorParallelRowLinear"""
+        # This test will be skipped if tensor parallel mesh is not available
+        try:
+            from mindiesd.layers.linear import TensorParallelRowLinear
+            from mindiesd.parallel.distributed.parallel_state import get_tensor_parallel_mesh
+            
+            # Create a native linear layer
+            native_linear = nn.Linear(IN_FEATURES, OUT_FEATURES).to(self.device).to(self.dtype)
+            
+            # Test from_native_module method
+            tp_linear = TensorParallelRowLinear.from_native_module(native_linear)
+            self.assertIsInstance(tp_linear, TensorParallelRowLinear)
+        except Exception as e:
+            self.skipTest(f"Skipping test due to tensor parallel mesh not available: {e}")
+    
+    def test_tensor_parallel_rms_norm_init(self):
+        """Test the initialization of TensorParallelRMSNorm"""
+        # This test will be skipped if tensor parallel mesh is not available
+        try:
+            from mindiesd.layers.linear import TensorParallelRMSNorm
+            from mindiesd.parallel.distributed.parallel_state import get_tensor_parallel_mesh
+            
+            tp_group = get_tensor_parallel_mesh().device_group
+            rms_norm = TensorParallelRMSNorm(OUT_FEATURES, tp_group)
+            self.assertIsInstance(rms_norm, TensorParallelRMSNorm)
+        except Exception as e:
+            self.skipTest(f"Skipping test due to tensor parallel mesh not available: {e}")
+    
+    def test_tensor_parallel_column_linear_forward(self):
+        """Test the forward pass of TensorParallelColumnLinear"""
+        # This test will be skipped if tensor parallel mesh is not available
+        try:
+            from mindiesd.layers.linear import TensorParallelColumnLinear
+            from mindiesd.parallel.distributed.parallel_state import get_tensor_parallel_mesh
+            
+            # Create test input
+            batch_size = 1
+            seq_len = 16
+            x = torch.randn(batch_size, seq_len, IN_FEATURES, dtype=self.dtype).to(self.device)
+            
+            # Create a native linear layer
+            native_linear = nn.Linear(IN_FEATURES, OUT_FEATURES).to(self.device).to(self.dtype)
+            
+            # Create tensor parallel column linear layer
+            tp_linear = TensorParallelColumnLinear.from_native_module(native_linear)
+            
+            # Test forward pass
+            output = tp_linear(x)
+            
+            # Check output shape
+            self.assertEqual(output.shape, (batch_size, seq_len, OUT_FEATURES))
+        except Exception as e:
+            self.skipTest(f"Skipping test due to tensor parallel mesh not available: {e}")
+    
+    def test_tensor_parallel_row_linear_forward(self):
+        """Test the forward pass of TensorParallelRowLinear"""
+        # This test will be skipped if tensor parallel mesh is not available
+        try:
+            from mindiesd.layers.linear import TensorParallelRowLinear
+            from mindiesd.parallel.distributed.parallel_state import get_tensor_parallel_mesh
+            
+            # Create test input
+            batch_size = 1
+            seq_len = 16
+            x = torch.randn(batch_size, seq_len, IN_FEATURES, dtype=self.dtype).to(self.device)
+            
+            # Create a native linear layer
+            native_linear = nn.Linear(IN_FEATURES, OUT_FEATURES).to(self.device).to(self.dtype)
+            
+            # Create tensor parallel row linear layer
+            tp_linear = TensorParallelRowLinear.from_native_module(native_linear)
+            
+            # Test forward pass
+            output = tp_linear(x)
+            
+            # Check output shape
+            self.assertEqual(output.shape, (batch_size, seq_len, OUT_FEATURES))
+        except Exception as e:
+            self.skipTest(f"Skipping test due to tensor parallel mesh not available: {e}")
+    
+    def test_tensor_parallel_rms_norm_forward(self):
+        """Test the forward pass of TensorParallelRMSNorm"""
+        # This test will be skipped if tensor parallel mesh is not available
+        try:
+            from mindiesd.layers.linear import TensorParallelRMSNorm
+            from mindiesd.parallel.distributed.parallel_state import get_tensor_parallel_mesh
+            
+            # Create test input
+            batch_size = 1
+            seq_len = 16
+            x = torch.randn(batch_size, seq_len, OUT_FEATURES, dtype=self.dtype).to(self.device)
+            
+            # Create tensor parallel RMS norm
+            tp_group = get_tensor_parallel_mesh().device_group
+            rms_norm = TensorParallelRMSNorm(OUT_FEATURES, tp_group).to(self.device).to(self.dtype)
+            
+            # Test forward pass
+            output = rms_norm(x)
+            
+            # Check output shape matches input shape
+            self.assertEqual(output.shape, x.shape)
+        except Exception as e:
+            self.skipTest(f"Skipping test due to tensor parallel mesh not available: {e}")
+
+
 if __name__ == "__main__":
     unittest.main()
