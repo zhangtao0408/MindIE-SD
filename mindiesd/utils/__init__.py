@@ -11,6 +11,12 @@
 # See the Mulan PSL v2 for more details.
 
 from .utils import is_npu_available
+from .mindie_ops import (
+    check_mindie_operator_exists,
+    get_mindie_fake_registerer,
+    register_mindie_fake_op,
+    register_all_mindie_fake_implementations
+)
 
 from .logs import logger
 from .exception import (
