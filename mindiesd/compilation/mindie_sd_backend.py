@@ -17,9 +17,7 @@ from typing import Any, Callable, Optional, Sequence
 import torch
 import torch.fx as fx
 from torch._dynamo.backends.common import aot_autograd
-from torch._inductor.decomposition import select_decomp_table
 from torch._inductor.freezing import freeze
-from torch._inductor.fx_passes.post_grad import decompose_auto_functionalized
 
 from .compiliation_config import CompilationConfig
 
@@ -28,6 +26,40 @@ from .passes.register_pattern_to_pass import patterns
 from .passes.redundant_node_elimination_pass import ReduandantNodeEliminationPass
 
 logger = logging.getLogger(__name__)
+
+try:
+    from torch._inductor.decomposition import select_decomp_table
+except ImportError:
+    try:
+        from torch._inductor.decomposition import decomp_table
+        def select_decomp_table():
+            return decomp_table
+    except ImportError:
+        def select_decomp_table():
+            from torch._inductor import decomposition
+            decomp_table = {}
+            for attr in dir(decomposition):
+                if attr.startswith("decomp_") and callable(getattr(decomposition, attr)):
+                    func = getattr(decomposition, attr)
+                    target = getattr(func, "target", None)
+                    if target is not None:
+                        decomp_table[target] = func
+            return decomp_table
+
+
+def decompose_auto_functionalized(graph: fx.Graph):
+    try:
+        from torch._inductor.fx_passes.post_grad import decompose_auto_functionalized as original_decompose
+        return original_decompose(graph)
+    except ImportError:
+        for node in list(graph.nodes):
+            if node.op == 'call_function' and 'auto_functionalized' in str(node.target):
+                orig_name = node.target.__name__.replace('_auto_functionalized', '')
+                if hasattr(torch, orig_name):
+                    node.target = getattr(torch, orig_name)
+        graph.eliminate_dead_code()
+        graph.lint()
+        return graph
 
 
 class MindieSDBackend:
