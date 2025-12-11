@@ -27,6 +27,10 @@ constexpr int OUTPUTINDEX0 = 0;
 constexpr int OUTPUTINDEX1 = 1;
 constexpr int OUTPUTINDEX2 = 2;
 constexpr int DEFAULTALIGNLEN = 256;
+constexpr int SEQ_LEN_DIM = 2;
+constexpr int HEAD_DIM_DIM = 3;
+constexpr int INPUT_HEAD_NUM_DIM = 2;
+constexpr int INPUT_HEAD_DIM_DIM = 3;
 }
 
 
@@ -59,22 +63,22 @@ static ge::graphStatus InferShape(gert::InferShapeContext *context)
     outQShape->SetDim(0, qShape->GetDim(0));  // batch
     outQShape->SetDim(1, qShape->GetDim(2));  // head_num (从第2维移到第1维)
     int32_t qPadDim = (qShape->GetDim(1) + alignLen - 1) / alignLen * alignLen;  // padded seq_len
-    outQShape->SetDim(2, qPadDim);
-    outQShape->SetDim(3, qShape->GetDim(3));  // head_dim
+    outQShape->SetDim(SEQ_LEN_DIM, qPadDim);
+    outQShape->SetDim(HEAD_DIM_DIM, qShape->GetDim(INPUT_HEAD_DIM_DIM));  // head_dim
 
     outKShape->SetDimNum(kShape->GetDimNum());
     outKShape->SetDim(0, kShape->GetDim(0));
-    outKShape->SetDim(1, kShape->GetDim(2));
+    outKShape->SetDim(1, kShape->GetDim(INPUT_HEAD_NUM_DIM));
     int32_t kPadDim = (kShape->GetDim(1) + alignLen - 1) / alignLen * alignLen;
-    outKShape->SetDim(2, kPadDim);
-    outKShape->SetDim(3, kShape->GetDim(3));
+    outKShape->SetDim(SEQ_LEN_DIM, kPadDim);
+    outKShape->SetDim(HEAD_DIM_DIM, kShape->GetDim(INPUT_HEAD_DIM_DIM));
 
     outVShape->SetDimNum(vShape->GetDimNum());
     outVShape->SetDim(0, vShape->GetDim(0));
-    outVShape->SetDim(1, vShape->GetDim(2));
+    outVShape->SetDim(1, vShape->GetDim(INPUT_HEAD_NUM_DIM));
     int32_t vPadDim = (vShape->GetDim(1) + alignLen - 1) / alignLen * alignLen;
-    outVShape->SetDim(2, vPadDim);
-    outVShape->SetDim(3, vShape->GetDim(3));
+    outVShape->SetDim(SEQ_LEN_DIM, vPadDim);
+    outVShape->SetDim(HEAD_DIM_DIM, vShape->GetDim(INPUT_HEAD_DIM_DIM));
 
     return ge::GRAPH_SUCCESS;
 }
