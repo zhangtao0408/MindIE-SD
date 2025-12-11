@@ -18,7 +18,7 @@ import torch_npu
 
 from mindiesd.quantization.layer import W8A8QuantLinear, WeightQuantLinear, W8A8TimeStepQuantLinear
 from mindiesd.quantization.layer import W4A8MXFP4QuantLinear, W4A4MXFP4QuantLinear, W8A8FPDynQuantLinear, \
-    FPWeightQuantLinear
+    FPWeightQuantLinear, W8A8MXFP8QuantLinear
 from mindiesd.quantization.layer import QuantFA
 from mindiesd.quantization.mode import QuantAlgorithm
 from mindiesd.quantization.utils import get_quant_weight, TimestepManager
@@ -70,6 +70,8 @@ class TestQuantLinearFloat16(unittest.TestCase):
             if not hasattr(torch_npu, dtype_name):
                 setattr(torch_npu, dtype_name, dtype_val)
 
+        if not hasattr(torch.npu, 'float8_e4m3fn'):
+            setattr(torch.npu, 'float8_e4m3fn', torch.float16)
         def mock_npu_dynamic_mx_quant(x, dst_type=None):
             scale = torch.ones(1, dtype=torch.float16).to(x.device)
             return x, scale
@@ -531,6 +533,56 @@ class TestQuantLinearFloat16(unittest.TestCase):
 
         self.assertEqual(output.shape, (8, 4, out_features))
         self.assertEqual(linear.quant_matmul_fp8_type, torch_npu.float8_e4m3fn)
+
+    @patch('torch_npu.npu_quant_matmul', side_effect=mock_npu_quant_matmul)
+    def test_quant_matmul_w8a8mxfp8_dynamic_basic(self, _):
+        in_features = 128
+        out_features = 64
+        weights = {
+            "0.weight_scale": torch.ones(out_features, 2, dtype=torch.float16),
+            "0.weight": torch.ones(out_features, in_features, dtype=torch.float16),
+            "0.bias": torch.ones(out_features, dtype=torch.float32)
+        }
+        linear = W8A8MXFP8QuantLinear(
+            in_features, out_features, bias=True,
+            weights=create_mock_handler(weights), prefix="0", dtype=torch.float16
+        ).npu()
+
+        x = torch.randn(2, 32, in_features).to(torch.float16).npu()
+        output = linear.forward(x)
+
+        self.stream.synchronize()
+
+        self.assertEqual(output.shape, (2, 32, out_features))
+        self.assertEqual(output.dtype, torch.float16)
+        self.assertIsInstance(output, torch.Tensor)
+        self.assertEqual(linear.weight_scale.shape, (out_features, 1, 2))
+
+
+    @patch('torch_npu.npu_quant_matmul', side_effect=mock_npu_quant_matmul)
+    def test_quant_matmul_w8a8mxfp8_dynamic_with_mul_scale(self, _):
+        in_features = 128
+        out_features = 64
+        weights = {
+            "0.weight_scale": torch.ones(out_features, 2, dtype=torch.float16),
+            "0.weight": torch.ones(out_features, in_features, dtype=torch.float16),
+            "0.bias": torch.ones(out_features, dtype=torch.float32)
+        }
+        mul_scale = torch.ones(in_features, dtype=torch.float32)
+
+        linear = W8A8MXFP8QuantLinear(
+            in_features, out_features, bias=True,
+            weights=create_mock_handler(weights), prefix="0", dtype=torch.float16,
+            mul_scale=mul_scale
+        ).npu()
+
+        x = torch.randn(4, 16, in_features).to(torch.float16).npu()
+        output = linear.forward(x)
+
+        self.stream.synchronize()
+
+        self.assertEqual(output.shape, (4, 16, out_features))
+        self.assertEqual(linear.mul_scale.shape, (in_features,))
 
 
 class TestQuantLinearBFloat16(unittest.TestCase):
