@@ -43,6 +43,7 @@ class TestQuantization(unittest.TestCase):
         self.assertEqual(QuantAlgorithm.W8A16FP, 'W8A16FP')
         self.assertEqual(QuantAlgorithm.W4A16FP, 'W4A16FP')
         self.assertEqual(QuantAlgorithm.W4A16_MXFP4, 'W4A16_MXFP4')
+        self.assertEqual(QuantAlgorithm.W8A8_MXFP8, 'W8A8_MXFP8')
 
     def test_quant_mode_descriptor(self):
         desc = QuantModeDescriptor()
