@@ -12,14 +12,17 @@
 
 import logging
 from typing import Any, Callable, Dict, List, Tuple
-
+import re
 import torch
 import torch._inductor.pattern_matcher as pm
-from torch._inductor.pattern_matcher import PatternMatcherPass, PatternPrettyPrinter
-
+from torch._inductor.pattern_matcher import PatternMatcherPass
+from ...utils.logs.logging import logger
 from .gm_pass_base import GraphModulePass
 
-logger = logging.getLogger(__name__)
+torch_version = re.match(r"(\d+\.\d+)", torch.__version__).group(1)
+IS_TORCH_21 = torch_version == "2.1"
+if IS_TORCH_21:
+    from torch._inductor.pattern_matcher import inference_graph  # 2.1仅导入这个，替代fwd_only
 
 
 class PatternMatchPass(GraphModulePass):
@@ -27,9 +30,13 @@ class PatternMatchPass(GraphModulePass):
         self.pattern_replacements: Dict[
             str, Tuple[Callable[..., Any], Callable[..., Any]]
         ] = {}
-        self.pattern_pass: PatternMatcherPass = PatternMatcherPass(
-            pass_name="pattern_match_pass"
-        )
+        try:
+            self.pattern_pass: PatternMatcherPass = PatternMatcherPass(
+                pass_name="pattern_match_pass"
+            )
+        except TypeError:
+            # 兼容不支持pass_name参数的旧版本
+            self.pattern_pass: PatternMatcherPass = PatternMatcherPass()
 
     def __call__(self, graph: torch.fx.GraphModule) -> torch.fx.GraphModule:
         matched_cnt = 0
@@ -65,6 +72,8 @@ class PatternMatchPass(GraphModulePass):
         self.pattern_replacements[name] = (pattern, replacement)
         logger.debug("Registering pattern: %s", name)
         try:
+            if not hasattr(pm, "fwd_only"):
+                pm.fwd_only = inference_graph
             pm.register_replacement(
                 pattern,
                 replacement,
