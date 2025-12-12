@@ -22,16 +22,13 @@ if [ -n "${ASCEND_TOOLKIT_HOME}" ]; then
 elif [ -d "/usr/local/Ascend/ascend-toolkit/latest" ]; then
     local_toolkit=/usr/local/Ascend/ascend-toolkit/latest
     echo "Using default toolkit path: ${local_toolkit}"
+elif [ -d "/home/slave1/Ascend/ascend-toolkit/latest" ]; then
+    local_toolkit=/home/slave1/Ascend/ascend-toolkit/latest
+    echo "Using alternative toolkit path: ${local_toolkit}"
 else
-    # For compatibility with original logic
-    if [ -d "/home/slave1/Ascend/ascend-toolkit/latest" ]; then
-        local_toolkit=/home/slave1/Ascend/ascend-toolkit/latest
-        echo "Using alternative toolkit path: ${local_toolkit}"
-    else
-        echo "Can not find toolkit path, please set ASCEND_TOOLKIT_HOME"
-        echo "eg: export ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest"
-        exit 1
-    fi
+    echo "Can not find toolkit path, please set ASCEND_TOOLKIT_HOME"
+    echo "eg: export ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest"
+    exit 1
 fi
 
 msopgen=${local_toolkit}/python/site-packages/bin/msopgen
