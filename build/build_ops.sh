@@ -14,7 +14,7 @@
 # 在构建环境用msopgen工具生成工程，然后将要发布的算子交付件拷贝到新生成的工程构建
 set -e
 
-current_script_dir=$(dirname $(readlink -f $0))
+current_script_dir=$(realpath $1)
 
 if [ -n "${ASCEND_TOOLKIT_HOME}" ]; then
     local_toolkit=${ASCEND_TOOLKIT_HOME}
