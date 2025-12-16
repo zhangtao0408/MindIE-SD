@@ -41,6 +41,20 @@ function release_op_host(){
         ascend_laser_attention_tiling.h
         ascend_la_preprocess.cpp
         la_preprocess_tiling.h
+        block_sparse_attention_tiling_register.cc
+        block_sparse_attention_proto.cpp
+        block_sparse_attention_tiling.cpp
+        block_sparse_attention.cpp
+        block_sparse_attention_tiling_compile_info.h
+        block_sparse_attention_tiling_const.h
+        block_sparse_attention_tiling_context.h
+        block_sparse_attention_tiling_struct.h
+        block_sparse_attention_tiling_v2.h
+        block_sparse_attention_tiling.h
+        data_copy_transpose_tiling_def.h
+        data_copy_transpose_tiling.h
+        error_manager.h 
+        ops_error.h
     )
     cp ${files[@]} ${dst}/op_host
 }
