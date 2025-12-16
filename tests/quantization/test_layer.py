@@ -70,8 +70,6 @@ class TestQuantLinearFloat16(unittest.TestCase):
             if not hasattr(torch_npu, dtype_name):
                 setattr(torch_npu, dtype_name, dtype_val)
 
-        if not hasattr(torch.npu, 'float8_e4m3fn'):
-            setattr(torch.npu, 'float8_e4m3fn', torch.float16)
         def mock_npu_dynamic_mx_quant(x, dst_type=None):
             scale = torch.ones(1, dtype=torch.float16).to(x.device)
             return x, scale
