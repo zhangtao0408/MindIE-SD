@@ -648,7 +648,7 @@ class W8A8MXFP8QuantLinear(W8A8QuantBaseLinear):
             self.bias = self.bias.to(torch.float32)
 
         x2 = self.weight
-        if x2.dtype != torch.npu.float8_e4m3fn:
+        if x2.dtype != torch_npu.float8_e4m3fn:
             x2 = torch_npu.npy_dtype_cast(x2, torch_npu.float8_e4m3fn)
         x2 = x2.transpose(0, 1)
 
