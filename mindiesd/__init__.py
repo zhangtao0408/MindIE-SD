@@ -24,7 +24,10 @@ __all__ = [
     'quantize',
     'TimestepManager',
     'TimestepPolicyConfig',
-    'QuantFA'
+    'QuantFA',
+    'enable_dit_offload',
+    'share_memory',
+    'Rainfusion',
 ]
 
 from .cache_agent import CacheConfig, CacheAgent
@@ -36,6 +39,7 @@ from .layers import (
     get_activation_layer,
     Linear,
     RMSNorm,
+    Rainfusion,
 )
 from .quantization import quantize, TimestepManager, TimestepPolicyConfig, QuantFA
 from .env import set_environment_variables
