@@ -1,17 +1,15 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License. 
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ * MindIE is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain a copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
  */
 
-/*!
- * \file kernel_data_copy_transpose.h
- * \brief
- */
 #ifndef KERNEL_DATA_COPY_TRANSPOSE_H
 #define KERNEL_DATA_COPY_TRANSPOSE_H
 
@@ -46,7 +44,8 @@ __aicore__ inline void DataCopyUB2GMAlign(const GlobalTensor<half> &dstGlobal, c
 }
 
 #if (__CCE_AICORE__ > 200)
-__aicore__ inline void DataCopyUB2GMAlign(const GlobalTensor<bfloat16_t> &dstGlobal, const LocalTensor<bfloat16_t> &srcLocal,
+__aicore__ inline void DataCopyUB2GMAlign(const GlobalTensor<bfloat16_t> &dstGlobal,
+    const LocalTensor<bfloat16_t> &srcLocal,
     uint16_t nBurst, uint32_t lenBurst, uint8_t srcGap, uint8_t dstGap)
 {
     if (g_coreType == AIV) {

@@ -1,17 +1,15 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License. 
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ * MindIE is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain a copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
  */
 
-/*!
- * \file block_sparse_attention_base.h
- * \brief
- */
 #ifndef BLOCK_SPARSE_ATTENTION_BASE_H
 #define BLOCK_SPARSE_ATTENTION_BASE_H
 
@@ -31,8 +29,7 @@ enum Mode {
 };
 
 template<typename T, Mode M = Mode::HighPerformance>
-struct BlockSparseAttentionTypeTraits
-{
+struct BlockSparseAttentionTypeTraits {
     using mmInputType = T;
     using mmBiasType = T;
     using mmOutputType = T;
@@ -42,8 +39,7 @@ struct BlockSparseAttentionTypeTraits
 };
 
 template<>
-struct BlockSparseAttentionTypeTraits<half, Mode::HighPerformance>
-{
+struct BlockSparseAttentionTypeTraits<half, Mode::HighPerformance> {
     using mmInputType = half;
     using mmBiasType = float;
     using mmOutputType = half;
@@ -55,8 +51,7 @@ struct BlockSparseAttentionTypeTraits<half, Mode::HighPerformance>
 #if (__CCE_AICORE__ > 200)
 
 template<>
-struct BlockSparseAttentionTypeTraits<half, Mode::HighPrecision>
-{
+struct BlockSparseAttentionTypeTraits<half, Mode::HighPrecision> {
     using mmInputType = half;
     using mmBiasType = float;
     using mmOutputType = float;
@@ -66,8 +61,7 @@ struct BlockSparseAttentionTypeTraits<half, Mode::HighPrecision>
 };
 
 template<>
-struct BlockSparseAttentionTypeTraits<bfloat16_t>
-{
+struct BlockSparseAttentionTypeTraits<bfloat16_t> {
     using mmInputType = bfloat16_t;
     using mmBiasType = float;
     using mmOutputType = float;
@@ -78,8 +72,7 @@ struct BlockSparseAttentionTypeTraits<bfloat16_t>
 #endif
 
 template<>
-struct BlockSparseAttentionTypeTraits<int8_t>
-{
+struct BlockSparseAttentionTypeTraits<int8_t> {
     using mmInputType = int8_t;
     using mmBiasType = int32_t;
     using mmOutputType = half;
@@ -116,7 +109,8 @@ public:
     __aicore__ inline void Process();
     __aicore__ inline void InitQuant(__gm__ uint8_t* deq_scale1, __gm__ uint8_t* scale1, __gm__ uint8_t* deq_scale2,
                                      __gm__ uint8_t* scale2, __gm__ uint8_t* offset2);
-    __aicore__ inline void InitMsd(__gm__ uint8_t* key_antiquant_scale, __gm__ uint8_t* key_antiquant_offset, __gm__ uint8_t* value_antiquant_scale, __gm__ uint8_t* value_antiquant_offset);
+    __aicore__ inline void InitMsd(__gm__ uint8_t* key_antiquant_scale, __gm__ uint8_t* key_antiquant_offset,
+        __gm__ uint8_t* value_antiquant_scale, __gm__ uint8_t* value_antiquant_offset);
    
     // define datatype
     using mmInputType = typename BlockSparseAttentionTypeTraits<T, M>::mmInputType;
@@ -296,8 +290,8 @@ protected:
 
     __aicore__ inline void ElewiseCompute(LocalTensor<mmOutputType>& mmResUb, uint32_t computeSize, uint32_t type);
 
-    __aicore__ inline void SoftmaxBasicComputeFirst(LocalTensor<mmOutputType>& mmResUb, LocalTensor<float>& softmaxMaxUb,
-                                                    LocalTensor<float>& softmaxSumUb, SoftMaxShapeInfo& shapeInfo);
+    __aicore__ inline void SoftmaxBasicComputeFirst(LocalTensor<mmOutputType>& mmResUb,
+        LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb, SoftMaxShapeInfo& shapeInfo);
 
     __aicore__ inline void SoftmaxComputeFirst(LocalTensor<mmOutputType>& mmResUb, LocalTensor<float>& softmaxMaxUb,
                                                LocalTensor<float>& softmaxSumUb, SoftMaxShapeInfo& shapeInfo);
@@ -313,21 +307,27 @@ protected:
                                           SoftMaxShapeInfo& shapeInfo);
 
     __aicore__ inline void SoftmaxBasicComputeFirstNoTail(LocalTensor<mmOutputType>& mmResUb,
-                                                          LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
-                                                          LocalTensor<softmaxType>& softmaxExpUb, SoftMaxShapeInfo& shapeInfo);
-
-    __aicore__ inline void SoftmaxBasicComputeNoTail(LocalTensor<mmOutputType>& mmResUb,
-                                                     LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
-                                                     LocalTensor<softmaxType>& softmaxExpUb, SoftMaxShapeInfo& shapeInfo);
-
-    __aicore__ inline void SoftmaxBasicComputeFirstNoTail(LocalTensor<mmOutputType>& mmResUb,
-                                                          LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
-                                                          LocalTensor<softmaxType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
+                                                          LocalTensor<float>& softmaxMaxUb,
+                                                          LocalTensor<float>& softmaxSumUb,
+                                                          LocalTensor<softmaxType>& softmaxExpUb,
                                                           SoftMaxShapeInfo& shapeInfo);
 
     __aicore__ inline void SoftmaxBasicComputeNoTail(LocalTensor<mmOutputType>& mmResUb,
                                                      LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
-                                                     LocalTensor<softmaxType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
+                                                     LocalTensor<softmaxType>& softmaxExpUb,
+                                                     SoftMaxShapeInfo& shapeInfo);
+
+    __aicore__ inline void SoftmaxBasicComputeFirstNoTail(LocalTensor<mmOutputType>& mmResUb,
+                                                          LocalTensor<float>& softmaxMaxUb,
+                                                          LocalTensor<float>& softmaxSumUb,
+                                                          LocalTensor<softmaxType>& softmaxExpUb,
+                                                          LocalTensor<uint8_t>& sharedTmpUb,
+                                                          SoftMaxShapeInfo& shapeInfo);
+
+    __aicore__ inline void SoftmaxBasicComputeNoTail(LocalTensor<mmOutputType>& mmResUb,
+                                                     LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
+                                                     LocalTensor<softmaxType>& softmaxExpUb,
+                                                     LocalTensor<uint8_t>& sharedTmpUb,
                                                      SoftMaxShapeInfo& shapeInfo);
 
     __aicore__ inline void SoftmaxComputeFirstTail(LocalTensor<mmOutputType>& mmResUb,
@@ -340,10 +340,12 @@ protected:
 
     __aicore__ inline bool IsSoftmaxFlashBasic();
 
-    __aicore__ inline void QuantCompute(LocalTensor<int8_t> quantResUb, LocalTensor<mmOutputType> mmResUb, float scale, float offset, uint32_t computeSize);
+    __aicore__ inline void QuantCompute(LocalTensor<int8_t> quantResUb, LocalTensor<mmOutputType> mmResUb,
+        float scale, float offset, uint32_t computeSize);
 
     __aicore__ inline void Bmm2UpdateDivNoTail(LocalTensor<mmOutputType>& bmm2ResPreUb,
-                                               LocalTensor<float>& softmaxSumUb, LocalTensor<softmaxType>& softmaxExpUb);
+                                               LocalTensor<float>& softmaxSumUb,
+                                               LocalTensor<softmaxType>& softmaxExpUb);
 
     __aicore__ inline void Bmm2Compute(uint32_t offset, LocalTensor<mmOutputType>& bmm2ResL1);
 
@@ -386,10 +388,12 @@ protected:
 template<typename T, typename U, CubeFormat FORMAT, typename O, Mode M>
 __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::Init(__gm__ uint8_t* query, __gm__ uint8_t* key,
                                         __gm__ uint8_t* value, __gm__ uint8_t* pseShift, __gm__ uint8_t* attenMask,
-                                        __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV, __gm__ uint8_t* blocktable,
-                                        __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
-                                        __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
-                                        __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
+                                        __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV,
+                                        __gm__ uint8_t* blocktable,  __gm__ uint8_t* queryPaddingSize,
+                                        __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* keySharedPrefix,
+                                        __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
+                                        __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse,
+                                        __gm__ uint8_t* workspace,
                                         const BlockSparseAttentionTilingData* __restrict tiling,
                                         __gm__ uint8_t* gmTiling, TPipe* tPipe) {
     tmp_block_idx = GetBlockIdx();
@@ -436,13 +440,15 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::Init(__gm__
 
     isActualLenDimsKVNull = true;
     if (!tilingData->promptAttentionBaseParams.isActualSeqLengthsKVNull) {
-        actualSeqLengthsKVGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengthsKV, tilingData->promptAttentionBaseParams.batchSize);
+        actualSeqLengthsKVGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengthsKV,
+        tilingData->promptAttentionBaseParams.batchSize);
         isActualLenDimsKVNull = false;
     }
     
     isActualLenDimsNull = true;
     if (!tilingData->promptAttentionBaseParams.isActualSeqLengthsNull) {
-        actualSeqLengthsGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengths, tilingData->promptAttentionBaseParams.batchSize);
+        actualSeqLengthsGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengths,
+        tilingData->promptAttentionBaseParams.batchSize);
         isActualLenDimsNull = false;
     }
 
@@ -467,14 +473,15 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::Init(__gm__
         }
 
         actualSeqLengthsIdx = ((int64_t)actualSeqLengthsIdx >
-                            (int64_t)tilingData->promptAttentionBaseParams.seqInnerSize +
-                            (int64_t)tilingData->promptAttentionBaseParams.preTokens) && (attentionMaskType != 4)?
-                            tilingData->promptAttentionBaseParams.seqInnerSize + tilingData->promptAttentionBaseParams.preTokens :
-                            actualSeqLengthsIdx;
-        accumSOuterTilingNums[i] = (((actualSeqLengthsIdx + tilingData->promptAttentionSingleCoreParams.singleProcessSOuterSize - 1) /
-                            tilingData->promptAttentionSingleCoreParams.singleProcessSOuterSize) *
-                            tilingData->promptAttentionBaseParams.headNumSize) +
-                            preAccumSOuter;
+            (int64_t)tilingData->promptAttentionBaseParams.seqInnerSize +
+            (int64_t)tilingData->promptAttentionBaseParams.preTokens) && (attentionMaskType != 4)?
+            tilingData->promptAttentionBaseParams.seqInnerSize + tilingData->promptAttentionBaseParams.preTokens :
+            actualSeqLengthsIdx;
+        accumSOuterTilingNums[i] = (
+            ((actualSeqLengthsIdx + tilingData->promptAttentionSingleCoreParams.singleProcessSOuterSize - 1) /
+            tilingData->promptAttentionSingleCoreParams.singleProcessSOuterSize) *
+            tilingData->promptAttentionBaseParams.headNumSize) +
+            preAccumSOuter;
         preAccumSOuter = accumSOuterTilingNums[i];
     }
 
@@ -490,15 +497,20 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::Init(__gm__
         pipe->InitBuffer(softmaxExpUb_, tilingData->promptAttentionTensorSizeRect.softmaxExpSize * sizeof(softmaxType));
         softmaxExpUb = softmaxExpUb_.Get<softmaxType>(tilingData->promptAttentionTensorSizeRect.softmaxExpSize);
         if (tilingData->promptAttentionBaseParams.splitD == 1) {
-            pipe->InitBuffer(eleWiseInQueue, 1, tilingData->promptAttentionTensorSizeRect.mmResUbSize * sizeof(mmOutputType));
+            pipe->InitBuffer(
+                eleWiseInQueue, 1, tilingData->promptAttentionTensorSizeRect.mmResUbSize * sizeof(mmOutputType));
         } else {
-            pipe->InitBuffer(tempBmm2Ub, tilingData->promptAttentionTensorSizeRect.bmm2ResUbSize * sizeof(mmOutputType));
-            pipe->InitBuffer(tempBmm2Queue, 1, tilingData->promptAttentionTensorSizeRect.bmm2ResUbSize * sizeof(mmOutputType));
+            pipe->InitBuffer(
+                tempBmm2Ub, tilingData->promptAttentionTensorSizeRect.bmm2ResUbSize * sizeof(mmOutputType));
+            pipe->InitBuffer(
+                tempBmm2Queue, 1, tilingData->promptAttentionTensorSizeRect.bmm2ResUbSize * sizeof(mmOutputType));
         }
     }
     pipe->InitBuffer(Bmm1Queue, 1, tilingData->promptAttentionTensorSizeRect.mmResUbSize * sizeof(mmOutputType));
-    if ((tilingData->promptAttentionTensorSizeRect.tmpSoftMaxV2Size) != 0 && (tilingData->promptAttentionTensorSizeRect.mm2TmpUbSize != 0)) {
-        pipe->InitBuffer(tmpSoftmaxFlashV2Ub_, tilingData->promptAttentionTensorSizeRect.tmpSoftMaxV2Size / UB_ALIGN * UB_ALIGN * sizeof(uint8_t));
+    if ((tilingData->promptAttentionTensorSizeRect.tmpSoftMaxV2Size) != 0 &&
+        (tilingData->promptAttentionTensorSizeRect.mm2TmpUbSize != 0)) {
+        pipe->InitBuffer(tmpSoftmaxFlashV2Ub_,
+            tilingData->promptAttentionTensorSizeRect.tmpSoftMaxV2Size / UB_ALIGN * UB_ALIGN * sizeof(uint8_t));
         pipe->InitBuffer(tmpmm2Ub_, tilingData->promptAttentionTensorSizeRect.mm2TmpUbSize * sizeof(uint8_t));
     }
     if (tilingData->promptAttentionTensorSizeRect.selectSpaceUbSize != 0) {
@@ -534,7 +546,7 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::InitQuant(_
                                                              __gm__ uint8_t* scale1, __gm__ uint8_t* deq_scale2,
                                                              __gm__ uint8_t* scale2, __gm__ uint8_t* offset2) {
     if (deq_scale1 != nullptr) {
-        if(tilingData->promptAttentionBaseParams.deqScaleFlag == 1){
+        if (tilingData->promptAttentionBaseParams.deqScaleFlag == 1){
             deqScale1Fp32Gm.SetGlobalBuffer((__gm__ uint32_t*)deq_scale1);
             dequantScale1 = deqScale1Fp32Gm(0);
         } else {
@@ -543,7 +555,7 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::InitQuant(_
     }
     if (scale1 != nullptr) { quantScale1 = *(reinterpret_cast<__gm__ float*>(scale1));}
     if (deq_scale2 != nullptr) {
-        if(tilingData->promptAttentionBaseParams.deqScale2Flag == 1){
+        if (tilingData->promptAttentionBaseParams.deqScale2Flag == 1){
             deqScale2Fp32Gm.SetGlobalBuffer((__gm__ uint32_t*)deq_scale2);
             dequantScale2 = deqScale2Fp32Gm(0);
         } else {
@@ -555,8 +567,10 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::InitQuant(_
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::InitMsd(__gm__ uint8_t* key_antiquant_scale, __gm__ uint8_t* key_antiquant_offset, 
-                                                                             __gm__ uint8_t* value_antiquant_scale, __gm__ uint8_t* value_antiquant_offset){
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::InitMsd(__gm__ uint8_t* key_antiquant_scale,
+                                                                            __gm__ uint8_t* key_antiquant_offset, 
+                                                                            __gm__ uint8_t* value_antiquant_scale,
+                                                                            __gm__ uint8_t* value_antiquant_offset){
     return;
 }
    
@@ -611,8 +625,8 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::InitTensorS
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::ElewiseCompute(LocalTensor<mmOutputType>& mmResUb,
-                                                                                    uint32_t computeSize, uint32_t type) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::ElewiseCompute(
+    LocalTensor<mmOutputType>& mmResUb, uint32_t computeSize, uint32_t type) {
     if (useMask) {
         if (maskTypeByteNum == BOOLBYTENUM) {
             LocalTensor<U> attenMaskUb = attenMaskQueue.DeQue<U>();
@@ -634,8 +648,9 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::ElewiseComp
                 SelectWithBytesMask(mmResUb, mmResUb, static_cast<mmOutputType>(scalar), attenMaskUb, selectSpace,
                                 selectWithBytesMaskShapeInfo);
             } else if(type == 1) {
+                // swape param 2 and param 3 of SelectWithBytesMask to compute attenMaskPre for band mode
                 SelectWithBytesMask(mmResUb, static_cast<mmOutputType>(scalar), mmResUb, attenMaskUb, selectSpace,
-                                selectWithBytesMaskShapeInfo); // swape param 2 and param 3 of SelectWithBytesMask to compute attenMaskPre for band mode
+                                selectWithBytesMaskShapeInfo);
             }
 
             pipe_barrier(PIPE_V);
@@ -651,14 +666,16 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::ElewiseComp
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxBasicComputeFirst(LocalTensor<mmOutputType>& mmResUb,
-                                        LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb, SoftMaxShapeInfo& shapeInfo) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxBasicComputeFirst(
+    LocalTensor<mmOutputType>& mmResUb, LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
+    SoftMaxShapeInfo& shapeInfo) {
     SoftMax<softmaxType, true, true> (mmResUb, softmaxSumUb, softmaxMaxUb, mmResUb, softmaxTilingData, shapeInfo);
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxComputeFirst(LocalTensor<mmOutputType>& mmResUb,
-                                        LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb, SoftMaxShapeInfo& shapeInfo) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxComputeFirst(
+    LocalTensor<mmOutputType>& mmResUb, LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
+    SoftMaxShapeInfo& shapeInfo) {
     SoftMax<softmaxType, true> (mmResUb, softmaxSumUb, softmaxMaxUb, mmResUb, softmaxTilingData, shapeInfo);
 }
 
@@ -668,9 +685,9 @@ __aicore__ inline bool BlockSparseAttentionBase<T, U, FORMAT, O, M>::IsSoftmaxBa
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxBasicCompute(LocalTensor<mmOutputType>& mmResUb,
-                                        LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
-                                        LocalTensor<softmaxType>& softmaxExpUb, SoftMaxShapeInfo& shapeInfo) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxBasicCompute(
+    LocalTensor<mmOutputType>& mmResUb, LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
+    LocalTensor<softmaxType>& softmaxExpUb, SoftMaxShapeInfo& shapeInfo) {
     SoftmaxFlash<softmaxType, true, true> (mmResUb, softmaxSumUb, softmaxMaxUb,
                                 mmResUb, softmaxExpUb, softmaxSumUb,
                                 softmaxMaxUb, softmaxFlashTilingData, true, shapeInfo);
@@ -686,53 +703,53 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxComp
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxBasicComputeFirstNoTail(LocalTensor<mmOutputType>& mmResUb,
-                                                        LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
-                                                        LocalTensor<softmaxType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
-                                                        SoftMaxShapeInfo& shapeInfo) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxBasicComputeFirstNoTail(
+    LocalTensor<mmOutputType>& mmResUb, LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
+    LocalTensor<softmaxType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
+    SoftMaxShapeInfo& shapeInfo) {
     SoftmaxFlashV2<softmaxType, false, true, true, true>(mmResUb, softmaxSumUb, softmaxMaxUb,
-                                         mmResUb, softmaxExpUb, softmaxSumUb, softmaxMaxUb, sharedTmpUb, softmaxFlashTilingData, shapeInfo);
-                                                        }
+        mmResUb, softmaxExpUb, softmaxSumUb, softmaxMaxUb, sharedTmpUb, softmaxFlashTilingData, shapeInfo);
+}
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxBasicComputeNoTail(LocalTensor<mmOutputType>& mmResUb,
-                                                    LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
-                                                    LocalTensor<softmaxType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
-                                                    SoftMaxShapeInfo& shapeInfo) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxBasicComputeNoTail(
+    LocalTensor<mmOutputType>& mmResUb, LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
+    LocalTensor<softmaxType>& softmaxExpUb, LocalTensor<uint8_t>& sharedTmpUb,
+    SoftMaxShapeInfo& shapeInfo) {
     SoftmaxFlashV2<softmaxType, true, true, true, true>(mmResUb, softmaxSumUb, softmaxMaxUb,
-                                        mmResUb, softmaxExpUb, softmaxSumUb, softmaxMaxUb, sharedTmpUb, softmaxFlashTilingData, shapeInfo);
-                                                    }
+        mmResUb, softmaxExpUb, softmaxSumUb, softmaxMaxUb, sharedTmpUb, softmaxFlashTilingData, shapeInfo);
+}
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxBasicComputeFirstNoTail(LocalTensor<mmOutputType>& mmResUb,
-                                            LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
-                                            LocalTensor<softmaxType>& softmaxExpUb, SoftMaxShapeInfo& shapeInfo) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxBasicComputeFirstNoTail(
+    LocalTensor<mmOutputType>& mmResUb, LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
+    LocalTensor<softmaxType>& softmaxExpUb, SoftMaxShapeInfo& shapeInfo) {
     SoftmaxFlashV2<softmaxType, false, true, true>(mmResUb, softmaxSumUb, softmaxMaxUb,
-                                         mmResUb, softmaxExpUb, softmaxSumUb, softmaxMaxUb, softmaxFlashTilingData, shapeInfo);
+        mmResUb, softmaxExpUb, softmaxSumUb, softmaxMaxUb, softmaxFlashTilingData, shapeInfo);
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxBasicComputeNoTail(LocalTensor<mmOutputType>& mmResUb,
-                                            LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
-                                            LocalTensor<softmaxType>& softmaxExpUb, SoftMaxShapeInfo& shapeInfo) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxBasicComputeNoTail(
+    LocalTensor<mmOutputType>& mmResUb, LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
+    LocalTensor<softmaxType>& softmaxExpUb, SoftMaxShapeInfo& shapeInfo) {
     SoftmaxFlashV2<softmaxType, true, true, true>(mmResUb, softmaxSumUb, softmaxMaxUb,
-                                        mmResUb, softmaxExpUb, softmaxSumUb, softmaxMaxUb, softmaxFlashTilingData, shapeInfo);
+        mmResUb, softmaxExpUb, softmaxSumUb, softmaxMaxUb, softmaxFlashTilingData, shapeInfo);
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxComputeFirstTail(LocalTensor<mmOutputType>& mmResUb,
-                                            LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
-                                            LocalTensor<softmaxType>& softmaxExpUb, SoftMaxShapeInfo& shapeInfo) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxComputeFirstTail(
+    LocalTensor<mmOutputType>& mmResUb, LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
+    LocalTensor<softmaxType>& softmaxExpUb, SoftMaxShapeInfo& shapeInfo) {
     SoftmaxFlashV2<softmaxType, false, true, false>(mmResUb, softmaxSumUb, softmaxMaxUb,
-                                          mmResUb, softmaxExpUb, softmaxSumUb, softmaxMaxUb, softmaxFlashTilingData, shapeInfo);
+        mmResUb, softmaxExpUb, softmaxSumUb, softmaxMaxUb, softmaxFlashTilingData, shapeInfo);
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxComputeTail(LocalTensor<mmOutputType>& mmResUb,
-                                            LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
-                                            LocalTensor<softmaxType>& softmaxExpUb, SoftMaxShapeInfo& shapeInfo) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::SoftmaxComputeTail(
+    LocalTensor<mmOutputType>& mmResUb, LocalTensor<float>& softmaxMaxUb, LocalTensor<float>& softmaxSumUb,
+    LocalTensor<softmaxType>& softmaxExpUb, SoftMaxShapeInfo& shapeInfo) {
     SoftmaxFlashV2<softmaxType, true, true, false>(mmResUb, softmaxSumUb, softmaxMaxUb,
-                                         mmResUb, softmaxExpUb, softmaxSumUb, softmaxMaxUb, softmaxFlashTilingData, shapeInfo);
+        mmResUb, softmaxExpUb, softmaxSumUb, softmaxMaxUb, softmaxFlashTilingData, shapeInfo);
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
@@ -742,15 +759,16 @@ __aicore__ inline bool BlockSparseAttentionBase<T, U, FORMAT, O, M>::IsSoftmaxFl
 
 // quant: add quant functions
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::QuantCompute(LocalTensor<int8_t> quantResUb, LocalTensor<mmOutputType> mmResUb,
-                                                                                    float scale, float offset, uint32_t computeSize) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::QuantCompute(
+    LocalTensor<int8_t> quantResUb, LocalTensor<mmOutputType> mmResUb,
+    float scale, float offset, uint32_t computeSize) {
     AscendQuant(quantResUb, mmResUb, scale, offset, computeSize);
 }
 
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::Bmm2UpdateDivNoTail(LocalTensor<mmOutputType>& bmm2ResPreUb,
-                                            LocalTensor<float>& softmaxSumUb, LocalTensor<softmaxType>& softmaxExpUb) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::Bmm2UpdateDivNoTail(
+    LocalTensor<mmOutputType>& bmm2ResPreUb, LocalTensor<float>& softmaxSumUb, LocalTensor<softmaxType>& softmaxExpUb) {
     int32_t headLoop = (tilingData->promptAttentionBaseParams.headSize + softmaxTypeByteNum - 1) / softmaxTypeByteNum;
     constexpr int32_t REPEAT_DATA_NUM = 256 / sizeof(softmaxType);
 
@@ -799,7 +817,8 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::Bmm2UpdateD
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O, Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::Bmm2Compute(uint32_t offset, LocalTensor<mmOutputType>& bmm2ResL1) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::Bmm2Compute(
+    uint32_t offset, LocalTensor<mmOutputType>& bmm2ResL1) {
 #if (__CCE_AICORE__ > 200)
     if constexpr (IsSameType<mmInputType, bfloat16_t>::value ||
                   (IsSameType<mmInputType, half>::value &&
@@ -830,7 +849,8 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::Bmm2Compute
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::UpdateVmul(LocalTensor<softmaxType>& softmaxExpUb) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::UpdateVmul(
+    LocalTensor<softmaxType>& softmaxExpUb) {
     LocalTensor<mmOutputType> bmm2ResPreUb = tempBmm2Ub.Get<mmOutputType>(bmm2ResUbSize);
 
     BinaryRepeatParams repeatParams;
@@ -868,7 +888,8 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::ComputePseS
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
 __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::ComputeAttenMaskOffset(int sInnerOffsetDataSize) {
     int32_t delta;
-    if (attentionMaskType == 2 || attentionMaskType == 3 || attentionMaskType == 4) { // 2:leftUp mode of sparseMode, 3:rightdown mode of sparseMode, 4:band mode of sparseMode
+    // 2:leftUp mode of sparseMode, 3:rightdown mode of sparseMode, 4:band mode of sparseMode
+    if (attentionMaskType == 2 || attentionMaskType == 3 || attentionMaskType == 4) {
         if (attentionMaskType == 2) {
             delta = sOuterOffset - sInnerOffsetDataSize + tilingData->promptAttentionBaseParams.nextTokens;
         } else {
@@ -876,10 +897,12 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::ComputeAtte
         }
 
         if (delta < 0) {
-            attenMaskOffset = ((int32_t)singleProcessSOuterSizeWhole + delta) > 0 ? (-delta) : singleProcessSOuterSizeWhole;
+            attenMaskOffset = (
+                (int32_t)singleProcessSOuterSizeWhole + delta) > 0 ? (-delta) : singleProcessSOuterSizeWhole;
         }
         else {
-            attenMaskOffset = (((int32_t)singleProcessSInnerSize - delta) > 0 ? delta : singleProcessSInnerSize) * attentionMaskStride;
+            attenMaskOffset = (
+                ((int32_t)singleProcessSInnerSize - delta) > 0 ? delta : singleProcessSInnerSize) * attentionMaskStride;
         }
     } else {
         attenMaskOffset = attenMaskCoreOffset + (uint64_t)sInnerOffsetDataSize;
@@ -887,17 +910,20 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::ComputeAtte
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::ComputeAttenMaskOffsetPre(int sInnerOffsetDataSize) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::ComputeAttenMaskOffsetPre(
+    int sInnerOffsetDataSize) {
     if (attentionMaskType == 0 || attentionMaskType == 1) {
         return;
     }
     int32_t delta;
     delta = sOuterOffset - sInnerOffsetDataSize - preTokensPerBatch -1;
     if (delta < 0) {
-        attenMaskOffsetPre = ((int32_t)singleProcessSOuterSizeWhole + delta) > 0 ? (-delta) : singleProcessSOuterSizeWhole;
+        attenMaskOffsetPre = (
+            (int32_t)singleProcessSOuterSizeWhole + delta) > 0 ? (-delta) : singleProcessSOuterSizeWhole;
     }
     else {
-        attenMaskOffsetPre = (((int32_t)singleProcessSInnerSize - delta) > 0 ? delta : singleProcessSInnerSize) * attentionMaskStride;
+        attenMaskOffsetPre = (
+            ((int32_t)singleProcessSInnerSize - delta) > 0 ? delta : singleProcessSInnerSize) * attentionMaskStride;
     }
 }
 
@@ -922,7 +948,8 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::ComputeOffs
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::DataCopyTransposeOut(LocalTensor<mmOutputType>& bmm2ResUb) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::DataCopyTransposeOut(
+    LocalTensor<mmOutputType>& bmm2ResUb) {
     TransposeParams transposeParams;
     transposeParams.bIndex = 0;
     transposeParams.nIndex = batchNOffset;
@@ -946,12 +973,14 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::DataCopyTra
         SetFlag<HardEvent::V_MTE3>(enQueEvtID);
         WaitFlag<HardEvent::V_MTE3>(enQueEvtID);
         if (tilingData->promptAttentionBaseParams.headSize == tilingData->promptAttentionBaseParams.alignedHeadSize) {
-            DataCopyTranspose2<O> (attentionOutGm, bmm2ResUb[nextTokensOffset * tilingData->promptAttentionBaseParams.headSize],
-                                   CopyTransposeType::TRANSPOSE_ND_UB_GM, transposeParams, transposeTilingData22, multiSeqOffset);
+            DataCopyTranspose2<O> (attentionOutGm,
+                bmm2ResUb[nextTokensOffset * tilingData->promptAttentionBaseParams.headSize],
+                CopyTransposeType::TRANSPOSE_ND_UB_GM, transposeParams, transposeTilingData22, multiSeqOffset);
         } else {
             DataCopyParams intriParams;
             intriParams.blockCount = 1;
-            intriParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // This should be unaligned
+            // This should be unaligned
+            intriParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O);
             intriParams.srcStride = 0;
             intriParams.dstStride = 0;
             int startAddr = multiSeqOffset + transposeParams.nIndex * transposeTilingData22.dstShapeHN +
@@ -983,12 +1012,14 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::DataCopyTra
             event_t enQueEvtID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
             SetFlag<HardEvent::V_MTE3>(enQueEvtID);
             WaitFlag<HardEvent::V_MTE3>(enQueEvtID);
-            DataCopyTranspose2<O> (attentionOutGm, tmpBmm2ResCastTensor[nextTokensOffset * tilingData->promptAttentionBaseParams.headSize],
-                                   CopyTransposeType::TRANSPOSE_ND_UB_GM, transposeParams, transposeTilingData22, multiSeqOffset);
+            DataCopyTranspose2<O> (attentionOutGm,
+                tmpBmm2ResCastTensor[nextTokensOffset * tilingData->promptAttentionBaseParams.headSize],
+                CopyTransposeType::TRANSPOSE_ND_UB_GM, transposeParams, transposeTilingData22, multiSeqOffset);
         } else {
             DataCopyParams intriParams;
             intriParams.blockCount = 1;
-            intriParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // This should be unaligned
+            // This should be unaligned
+            intriParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O);
             intriParams.srcStride = 0;
             intriParams.dstStride = 0;
 
@@ -1002,12 +1033,12 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::DataCopyTra
             repeatParams.dstBlkStride = 1;
             repeatParams.dstRepStride = (tilingData->promptAttentionBaseParams.headSize * 2 + 32 -1) / 32;
             for (int i = 0; i < loop; i++) {
-                Cast(tmpBmm2ResCastTensor[i * REPEAT_DATA_NUM], bmm2ResUb[i * REPEAT_DATA_NUM], RoundMode::CAST_ROUND, REPEAT_DATA_NUM,
-                    this->singleProcessSOuterSize, repeatParams);
+                Cast(tmpBmm2ResCastTensor[i * REPEAT_DATA_NUM], bmm2ResUb[i * REPEAT_DATA_NUM],
+                    RoundMode::CAST_ROUND, REPEAT_DATA_NUM, this->singleProcessSOuterSize, repeatParams);
             }
             if (remain) {
-                Cast(tmpBmm2ResCastTensor[loop * REPEAT_DATA_NUM], bmm2ResUb[loop * REPEAT_DATA_NUM], RoundMode::CAST_ROUND, remain,
-                    this->singleProcessSOuterSize, repeatParams);
+                Cast(tmpBmm2ResCastTensor[loop * REPEAT_DATA_NUM], bmm2ResUb[loop * REPEAT_DATA_NUM],
+                    RoundMode::CAST_ROUND, remain, this->singleProcessSOuterSize, repeatParams);
             }
             event_t enQueEvtID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
             SetFlag<HardEvent::V_MTE3>(enQueEvtID);
@@ -1038,14 +1069,17 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::DataCopyTra
         event_t enQueEvtID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
         SetFlag<HardEvent::V_MTE3>(enQueEvtID);
         WaitFlag<HardEvent::V_MTE3>(enQueEvtID);
-        DataCopyTranspose2<O> (attentionOutGm, outputQuantRes[nextTokensOffset * tilingData->promptAttentionBaseParams.headSize],
-                               CopyTransposeType::TRANSPOSE_ND_UB_GM, transposeParams, transposeTilingData22, multiSeqOffset);
+        DataCopyTranspose2<O> (
+            attentionOutGm, outputQuantRes[nextTokensOffset * tilingData->promptAttentionBaseParams.headSize],
+            CopyTransposeType::TRANSPOSE_ND_UB_GM, transposeParams, transposeTilingData22, multiSeqOffset);
     }
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::DataCopyOutWithBNSD(LocalTensor<mmOutputType>& bmm2ResUb) {
-    uint32_t copySize = (this->singleProcessSOuterSize - nextTokensOffset) * tilingData->promptAttentionBaseParams.headSize;
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::DataCopyOutWithBNSD(
+    LocalTensor<mmOutputType>& bmm2ResUb) {
+    uint32_t copySize = (this->singleProcessSOuterSize - nextTokensOffset) *
+        tilingData->promptAttentionBaseParams.headSize;
     if (preTokensPerBatch < 0) {
         int32_t preTokenLength = actualSeqLengthKVPerBatch + preTokensPerBatch;
         if (sOuterOffset < preTokenLength && (sOuterOffset + this->singleProcessSOuterSize) > preTokenLength) {
@@ -1070,7 +1104,8 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::DataCopyOut
                      bmm2ResUb[nextTokensOffset * tilingData->promptAttentionBaseParams.headSize], dataCopyParams);
         } else {
             dataCopyParams.blockCount = this->singleProcessSOuterSize - preTokensOffset;
-            dataCopyParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // This should be unaligned
+            // This should be unaligned
+            dataCopyParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O);
             dataCopyParams.srcStride = 0;
             dataCopyParams.dstStride = 0;
             DataCopyPad(attentionOutGm[attentionOutOffset],
@@ -1091,7 +1126,8 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::DataCopyOut
             SetFlag<HardEvent::V_MTE3>(enQueEvtID);
             WaitFlag<HardEvent::V_MTE3>(enQueEvtID);
             DataCopy(attentionOutGm[attentionOutOffset],
-                     tmpBmm2ResCastTensor[nextTokensOffset * tilingData->promptAttentionBaseParams.headSize], dataCopyParams);
+                    tmpBmm2ResCastTensor[nextTokensOffset * tilingData->promptAttentionBaseParams.headSize],
+                        dataCopyParams);
         } else {
             int32_t headLoop = tilingData->promptAttentionBaseParams.alignedHeadSize / outputTypeByteNum;
             constexpr int32_t REPEAT_DATA_NUM = 256 / sizeof(outputTypeByteNum);
@@ -1103,23 +1139,25 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::DataCopyOut
             repeatParams.dstBlkStride = 1;
             repeatParams.dstRepStride = (tilingData->promptAttentionBaseParams.headSize * 2 + 32 -1) / 32;
             for (int i = 0; i < loop; i++) {
-                Cast(tmpBmm2ResCastTensor[i * REPEAT_DATA_NUM], bmm2ResUb[i * REPEAT_DATA_NUM], RoundMode::CAST_ROUND, REPEAT_DATA_NUM,
-                    this->singleProcessSOuterSize, repeatParams);
+                Cast(tmpBmm2ResCastTensor[i * REPEAT_DATA_NUM], bmm2ResUb[i * REPEAT_DATA_NUM],
+                    RoundMode::CAST_ROUND, REPEAT_DATA_NUM, this->singleProcessSOuterSize, repeatParams);
             }
             if (remain) {
-                Cast(tmpBmm2ResCastTensor[loop * REPEAT_DATA_NUM], bmm2ResUb[loop * REPEAT_DATA_NUM], RoundMode::CAST_ROUND, remain,
-                    this->singleProcessSOuterSize, repeatParams);
+                Cast(tmpBmm2ResCastTensor[loop * REPEAT_DATA_NUM], bmm2ResUb[loop * REPEAT_DATA_NUM],
+                    RoundMode::CAST_ROUND, remain, this->singleProcessSOuterSize, repeatParams);
             }
             event_t enQueEvtID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE3));
             SetFlag<HardEvent::V_MTE3>(enQueEvtID);
             WaitFlag<HardEvent::V_MTE3>(enQueEvtID);
 
             dataCopyParams.blockCount = this->singleProcessSOuterSize;
-            dataCopyParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O); // This should be unaligned
+            // This should be unaligned
+            dataCopyParams.blockLen = tilingData->promptAttentionBaseParams.headSize * sizeof(O);
             dataCopyParams.srcStride = 0;
             dataCopyParams.dstStride = 0;
             DataCopyPad(attentionOutGm[attentionOutOffset],
-                        tmpBmm2ResCastTensor[nextTokensOffset * tilingData->promptAttentionBaseParams.headSize], dataCopyParams);
+                        tmpBmm2ResCastTensor[nextTokensOffset * tilingData->promptAttentionBaseParams.headSize],
+                        dataCopyParams);
         }
     }
 #endif
@@ -1157,7 +1195,8 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::CalPseShift
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::LoopSOuterOffsetInit(uint32_t seqListOffsetSize, int sIdx) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::LoopSOuterOffsetInit(
+    uint32_t seqListOffsetSize, int sIdx) {
     uint64_t attenMaskBatchOffset = 0;
     if (attenMaskBatch != 1) {
         attenMaskBatchOffset = (uint64_t)sIdx * (uint64_t)tilingData->promptAttentionBaseParams.maskKVsSize *
@@ -1165,7 +1204,8 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::LoopSOuterO
     }
 
     // mask offset of core
-    attenMaskCoreOffset = (uint64_t)sOuterOffset * (uint64_t)tilingData->promptAttentionBaseParams.maskKVsSize + attenMaskBatchOffset;
+    attenMaskCoreOffset =
+        (uint64_t)sOuterOffset * (uint64_t)tilingData->promptAttentionBaseParams.maskKVsSize + attenMaskBatchOffset;
 
     CalPseShiftOffset(sIdx);
 
@@ -1183,14 +1223,15 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::LoopSOuterO
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::LoopSOuterOffsetInitWithBNSD(uint32_t seqListOffsetSize,
-                                                                                    int sIdx) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::LoopSOuterOffsetInitWithBNSD(
+    uint32_t seqListOffsetSize, int sIdx) {
     uint64_t attenMaskBatchOffset = 0;
     if (attenMaskBatch != 1) {
         attenMaskBatchOffset = (uint64_t)sIdx * (uint64_t)tilingData->promptAttentionBaseParams.maskKVsSize *
                                (uint64_t)tilingData->promptAttentionBaseParams.maskQsSize;
     }
-    attenMaskCoreOffset = (uint64_t)sOuterOffset * (uint64_t)tilingData->promptAttentionBaseParams.maskKVsSize + attenMaskBatchOffset;
+    attenMaskCoreOffset =
+        (uint64_t)sOuterOffset * (uint64_t)tilingData->promptAttentionBaseParams.maskKVsSize + attenMaskBatchOffset;
    
     uint32_t head_stride_q = tilingData->promptAttentionBaseParams.headSize *
                              tilingData->promptAttentionBaseParams.seqSize;
@@ -1211,11 +1252,13 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::LoopSOuterO
 
     valueCoreOffset = tensorBCoreOffset;
 
-    attentionOutOffset = seqListOffsetSize + batchNOffset * head_stride_q + (sOuterOffset + nextTokensOffset) * seq_stride;
+    attentionOutOffset =
+        seqListOffsetSize + batchNOffset * head_stride_q + (sOuterOffset + nextTokensOffset) * seq_stride;
 }
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
-__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::Bmm2UpdateAdd(LocalTensor<mmOutputType>& bmm2ResUb) {
+__aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::Bmm2UpdateAdd(
+    LocalTensor<mmOutputType>& bmm2ResUb) {
     LocalTensor<mmOutputType> bmm2ResPreUb = tempBmm2Ub.Get<mmOutputType>(bmm2ResUbSize);
     Add(bmm2ResPreUb, bmm2ResUb, bmm2ResPreUb, bmm2ResUbSize);
 }
@@ -1234,11 +1277,12 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::GetSingleCo
 
     actualSeqLengthPerBatch = ((int64_t)actualSeqLengthPerBatch >
                             (int64_t)tilingData->promptAttentionBaseParams.seqInnerSize +
-                            (int64_t)tilingData->promptAttentionBaseParams.preTokens) && (attentionMaskType != 4)?
-                            tilingData->promptAttentionBaseParams.seqInnerSize + tilingData->promptAttentionBaseParams.preTokens :
+                            (int64_t)tilingData->promptAttentionBaseParams.preTokens) &&
+                            (attentionMaskType != 4) ? tilingData->promptAttentionBaseParams.seqInnerSize +
+                            tilingData->promptAttentionBaseParams.preTokens :
                             actualSeqLengthPerBatch;
     singleProcessSOuterSizeTail = (actualSeqLengthPerBatch % singleProcessSOuterSizeWhole != 0) ?
-                                   actualSeqLengthPerBatch % singleProcessSOuterSizeWhole : singleProcessSOuterSizeWhole;
+        actualSeqLengthPerBatch % singleProcessSOuterSizeWhole : singleProcessSOuterSizeWhole;
     unalignSInner = (actualSeqLengthKVPerBatch % singleProcessSInnerSize != 0) ?
                      actualSeqLengthKVPerBatch % singleProcessSInnerSize : singleProcessSInnerSize;
     maxInnerLoopTimes = (actualSeqLengthKVPerBatch + singleProcessSInnerSize - 1) / singleProcessSInnerSize;
@@ -1263,8 +1307,10 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::GetSparsePa
         *nextTokens = actualSeqLengthKVPerBatch - actualSeqLengthPerBatch;
     }
     if (attentionMaskType == 4) {
-        *preTokens = (int32_t)tilingData->promptAttentionBaseParams.preTokens - actualSeqLengthKVPerBatch + actualSeqLengthPerBatch;
-        *nextTokens = (int32_t)tilingData->promptAttentionBaseParams.nextTokens + actualSeqLengthKVPerBatch - actualSeqLengthPerBatch;
+        *preTokens = (int32_t)tilingData->promptAttentionBaseParams.preTokens - actualSeqLengthKVPerBatch
+                    + actualSeqLengthPerBatch;
+        *nextTokens = (int32_t)tilingData->promptAttentionBaseParams.nextTokens + actualSeqLengthKVPerBatch
+                    - actualSeqLengthPerBatch;
     }
     preTokensPerBatch = *preTokens;
     nextTokensPerBatch = *nextTokens;

@@ -1,17 +1,16 @@
 /**
- * Copyright (c) Huawei Technologies Co., Ltd. 2024. All rights reserved.
- * This file is a part of the CANN Open Software.
- * Licensed under CANN Open Software License Agreement Version 1.0 (the "License").
- * Please refer to the License for details. You may not use this file except in compliance with the License.
- * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND, EITHER EXPRESS OR IMPLIED,
- * INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT, MERCHANTABILITY, OR FITNESS FOR A PARTICULAR PURPOSE.
- * See LICENSE in the root of the software repository for the full text of the License. 
+ * Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+ * MindIE is licensed under Mulan PSL v2.
+ * You can use this software according to the terms and conditions of the Mulan PSL v2.
+ * You may obtain a copy of Mulan PSL v2 at:
+ *          http://license.coscl.org.cn/MulanPSL2
+ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+ * See the Mulan PSL v2 for more details.
  */
 
-/*!
- * \file block_sparse_attention_s1s2_bns1_x910.h
- * \brief
- */
+
 #ifndef BLOCK_SPARSE_ATTENTION_S1S2_BNS1_X910_H
 #define BLOCK_SPARSE_ATTENTION_S1S2_BNS1_X910_H
 
@@ -26,13 +25,14 @@ public:
     using KV_T = typename BSAT::kvInputType;
     using U = typename BSAT::maskType;
     using O = typename BSAT::outputType;
-    using mmOutputTypeTmp = typename BlockSparseAttentionTypeTraits<T,BSAT::calcMode>::mmOutputType;
-    using computeType = typename BlockSparseAttentionTypeTraits<T,BSAT::calcMode>::softmaxType;
-    using pseShiftType = typename BlockSparseAttentionTypeTraits<T,BSAT::calcMode>::pseShiftType;
-    using pseShiftCastType = typename BlockSparseAttentionTypeTraits<T,BSAT::calcMode>::pseShiftCastType;
+    using mmOutputTypeTmp = typename BlockSparseAttentionTypeTraits<T, BSAT::calcMode>::mmOutputType;
+    using computeType = typename BlockSparseAttentionTypeTraits<T, BSAT::calcMode>::softmaxType;
+    using pseShiftType = typename BlockSparseAttentionTypeTraits<T, BSAT::calcMode>::pseShiftType;
+    using pseShiftCastType = typename BlockSparseAttentionTypeTraits<T, BSAT::calcMode>::pseShiftCastType;
     using MM_IN_T = typename AscendC::Conditional<BSAT::msdMode == MsdMode::MSD_ON, KV_T, T>::type;
-    using mmOutputType = typename AscendC::Conditional<BSAT::msdMode == MsdMode::MSD_ON, int32_t, mmOutputTypeTmp>::type;
-    static constexpr FT BOOL_ATTEN_MASK_SCALAR_VALUE = -1000000000000.0f; 
+    using mmOutputType =
+        typename AscendC::Conditional<BSAT::msdMode == MsdMode::MSD_ON, int32_t, mmOutputTypeTmp>::type;
+    static constexpr FT BOOL_ATTEN_MASK_SCALAR_VALUE = -1000000000000.0f;
     constexpr static bool USE_BLOCK_SPARE = BSAT::MM_TYPE == MatMulType::MM_SP;
     static constexpr int32_t BSA_PARAMS_QUEUE_CAPBABILITY = 4;
 
@@ -48,14 +48,18 @@ protected:
 
     __aicore__ inline void ComputeEachCoreSInnerLoop();
 
-    __aicore__ inline void SInnerLoopFunc(int curBatch, int32_t sparseBlockCount, uint32_t sparseMaskIdRowOffset, int32_t lastSparseBlockId);
+    __aicore__ inline void SInnerLoopFunc(int curBatch, int32_t sparseBlockCount, uint32_t sparseMaskIdRowOffset,
+        int32_t lastSparseBlockId);
     __aicore__ inline void ComputeEachCore(int32_t coreIdx);
     __aicore__ inline void  GetTaskCost(uint64_t sparseBlockCountOffsetBase, uint32_t sOuterBlockNum);
-    __aicore__ inline int TaskAlloc(const int32_t coreIdx, int &allocatedQtaskAllCore, const int sOuterBlockNum, const int coreNum, uint32_t bid, uint32_t nid);
+    __aicore__ inline int TaskAlloc(const int32_t coreIdx, int &allocatedQtaskAllCore, const int sOuterBlockNum,
+        const int coreNum, uint32_t bid, uint32_t nid);
     __aicore__ inline void InitEachCoreWorkspace(uint32_t coreIdx, int32_t blockNum);
-    __aicore__ inline void CalcSparsePos(TBuf<>& tbuf, uint32_t srcOffset, uint32_t s1Count, uint32_t s2, uint32_t realS2);
+    __aicore__ inline void CalcSparsePos(TBuf<>& tbuf, uint32_t srcOffset, uint32_t s1Count, uint32_t s2,
+        uint32_t realS2);
 
-    __aicore__ inline void ProcessLastSouterLoopFinalRes(const LocalTensor<computeType>& bmm2tmpUb) {
+    __aicore__ inline void ProcessLastSouterLoopFinalRes(const LocalTensor<computeType>& bmm2tmpUb)
+    {
         if (!this->copyOutPrevIter) {
             return;
         }
@@ -65,7 +69,7 @@ protected:
             Duplicate(bmm2ResPreUb, static_cast<computeType>(0), this->bmm2ResUbSize);
             pipe_barrier(PIPE_V);
         }
-        this->bmm2.WaitIterateAll();  
+        this->bmm2.WaitIterateAll();
 
         DataCopy(bmm2tmpUb, this->bmm2ResGmDb[this->preHeadParams->gmPingpong], souterSize * this->headSize);
         SetFlag<HardEvent::MTE2_V>(this->bmm2ResCopyInEvent[this->preHeadParams->gmPingpong]);
@@ -80,37 +84,41 @@ protected:
             this->DataCopyTransposeOutBSH(bmm2ResPreUb);
         } else {
             this->DataCopyTransposeOutBNSD(bmm2ResPreUb);
-        }             
+        }
         this->copyOutPrevIter = false;
     }
 
-    static __aicore__ inline void Mask2Pos(const LocalTensor<int32_t>& sparseId, const LocalTensor<int32_t>& index, const LocalTensor<bool> sparseMask, uint32_t count, LocalTensor<uint8_t>& tmpUb) {
+    static __aicore__ inline void Mask2Pos(const LocalTensor<int32_t>& sparseId, const LocalTensor<int32_t>& index,
+        const LocalTensor<bool> sparseMask, uint32_t count, LocalTensor<uint8_t>& tmpUb)
+    {
         auto alignCount = ((count + 32 - 1) / 32) * 32;
-        auto maskHalf = tmpUb.template ReinterpretCast<half>(); //2
-        Cast(maskHalf, sparseMask.template ReinterpretCast<int8_t>(), RoundMode::CAST_NONE, alignCount);//11
+        auto maskHalf = tmpUb.template ReinterpretCast<half>(); // 2
+        Cast(maskHalf, sparseMask.template ReinterpretCast<int8_t>(), RoundMode::CAST_NONE, alignCount); // 11
         pipe_barrier(PIPE_V);
-        auto maskFloat = maskHalf[alignCount].template ReinterpretCast<float>(); //4
+        auto maskFloat = maskHalf[alignCount].template ReinterpretCast<float>(); // 4
         Cast(maskFloat, maskHalf, RoundMode::CAST_NONE, alignCount);
         pipe_barrier(PIPE_V);
-        auto sortedLocal = maskFloat[alignCount];// 8
+        auto sortedLocal = maskFloat[alignCount]; // 8
         auto sortTmpLocal = sortedLocal[alignCount * 2];
-        AscendC::Sort<float, true>(sortedLocal, maskFloat, index.template ReinterpretCast<uint32_t>(), sortTmpLocal, alignCount / 32);
+        AscendC::Sort<float, true>(sortedLocal, maskFloat, index.template ReinterpretCast<uint32_t>(),
+            sortTmpLocal, alignCount / 32);
         pipe_barrier(PIPE_V);
         auto dstIndexLocal = sparseId.template ReinterpretCast<uint32_t>();
         AscendC::Extract<float>(maskFloat, dstIndexLocal, sortedLocal, alignCount / 32);
         pipe_barrier(PIPE_V);
     }
 
-    __aicore__ inline void Bmm1ComputeIterate(BSAComputeParam *params) {
+    __aicore__ inline void Bmm1ComputeIterate(BSAComputeParam *params)
+    {
         if (this->mm1SingleCoreNPrev != params->mm1SingleCoreN || this->isGlobalFirstCompute) {
             this->mm.SetOrgShape(params->singleProcessSOuterSize, params->mm1SingleCoreN,
-                                    this->tilingData->bmm1TilingDataRect.Ka, this->tilingData->bmm1TilingDataRect.Kb,
-                                    params->mm1SingleCoreN);
+                                this->tilingData->bmm1TilingDataRect.Ka, this->tilingData->bmm1TilingDataRect.Kb,
+                                params->mm1SingleCoreN);
             this->mm1SingleCoreNPrev = params->mm1SingleCoreN;
         }
         // * for the begin of each row, sparseMaskPosOffset = sparsePosOffset
-        // auto copyOnceBlockCount = (params->singleProcessSInnerBmmTail + this->sparseBlockSize - 1) /  this->sparseBlockSize;
-        //* mm datacopy  from pos.getvalue(sparseMaskPosOffset) to pos.getvalue(sparseMaskPosOffset + copyOnceBlockCount - 1) kv中的第几个block 
+        // * mm datacopy  from pos.getvalue(sparseMaskPosOffset)
+        // to pos.getvalue(sparseMaskPosOffset + copyOnceBlockCount - 1) kv中的第几个block
         // * tensorBcoreOffset + 第几个block  * blocksize * h or d
         // * sparsePos_ptr 是global的ptr
         if constexpr (USE_BLOCK_SPARE) {
@@ -125,33 +133,36 @@ protected:
                 this->bmm1LocalInfo.SetValue(ii++, static_cast<uint32_t>(this->tilingData->bmm1TilingDataRect.Kb));
                 this->bmm1LocalInfo.SetValue(ii++, static_cast<uint32_t>(this->tilingData->bmm2TilingDataRect.N));
             }
-            for (int j=0; j<8; j++) {
+            for (int j = 0; j < 8; j++) {
                 this->bmm1LocalInfo.SetValue(8+j, params->pos[j]);
             }
 
             event_t eventIDSToMTE3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_MTE3));
             SetFlag<HardEvent::S_MTE3>(eventIDSToMTE3);
             WaitFlag<HardEvent::S_MTE3>(eventIDSToMTE3);
-            DataCopy(this->bmm1CBDataGm[params->gmPingpong], this->bmm1LocalInfo, 16); 
+            DataCopy(this->bmm1CBDataGm[params->gmPingpong], this->bmm1LocalInfo, 16);
 
             event_t eventIDMTE3ToS = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_S));
             SetFlag<HardEvent::MTE3_S>(eventIDMTE3ToS);
             WaitFlag<HardEvent::MTE3_S>(eventIDMTE3ToS);
             this->mm.SetSelfDefineData(reinterpret_cast<int64_t>(this->bmm1CBDataPtr[params->gmPingpong]));
-        } 
+        }
 
         this->mm.SetTail(params->singleProcessSOuterSize, params->singleProcessSInnerBmmTail);
         this->mm.SetTensorA(this->queryGm[params->tensorAOffset]);
         this->mm.SetTensorB(this->keyGm[params->tensorBCoreOffset], true);
 
-        this->mm.template IterateAll<false>(this->bmm1ResGmDb[params->gmPingpong], false, false, true, params->singleProcessSOuterSize == 0);
+        this->mm.template IterateAll<false>(this->bmm1ResGmDb[params->gmPingpong], false, false, true,
+            params->singleProcessSOuterSize == 0);
     }
 
     template <bool nonFirst>
     __aicore__ inline  void  SoftmaxCompute(const LocalTensor<computeType>& mmResUb,
-                                            const LocalTensor<float>& softmaxMaxUb, const LocalTensor<float>& softmaxSumUb,
-                                            const LocalTensor<computeType>& softmaxExpMaxUb, const LocalTensor<uint8_t>& tmpUb, 
-                                            uint32_t souterSize, uint32_t colCount, uint32_t actColCount)
+                                            const LocalTensor<float>& softmaxMaxUb,
+                                            const LocalTensor<float>& softmaxSumUb,
+                                            const LocalTensor<computeType>& softmaxExpMaxUb,
+                                            const LocalTensor<uint8_t>& tmpUb, uint32_t souterSize, uint32_t colCount,
+                                            uint32_t actColCount)
     {
         SoftMaxShapeInfo softmaxShapeInfo {
             static_cast<uint32_t>(souterSize),
@@ -159,12 +170,14 @@ protected:
             static_cast<uint32_t>(souterSize),
             static_cast<uint32_t>(actColCount)
         };
-        SoftMaxTiling& softmaxFlashTilingData = this->softmaxSouterStepLen == this->softmaxFlashTilingData.srcM ? this->softmaxFlashTilingData : this->softmaxFlashTilingDataNew;
+        SoftMaxTiling& softmaxFlashTilingData = this->softmaxSouterStepLen == this->softmaxFlashTilingData.srcM ?
+            this->softmaxFlashTilingData : this->softmaxFlashTilingDataNew;
         SoftmaxFlashV2<computeType, nonFirst, true, false>(mmResUb, softmaxSumUb, softmaxMaxUb,
             mmResUb, softmaxExpMaxUb, softmaxSumUb, softmaxMaxUb, tmpUb, softmaxFlashTilingData, softmaxShapeInfo);
     }
 
-    __aicore__ inline uint64_t CalcSparseMaskOffset(int bIdx) {
+    __aicore__ inline uint64_t CalcSparseMaskOffset(int bIdx)
+    {
         auto s1 = this->sparseMaskS1Size;
         auto s2 = this->sparseMaskS2Size;
         auto N =  this->headNumSize;
@@ -172,14 +185,16 @@ protected:
         return batchOffset + this->tailParams->batchNOffset * s1 * s2;
     }
 
-    __aicore__ inline uint64_t CalcSparseMaskCountOffset(int bIdx) {
+    __aicore__ inline uint64_t CalcSparseMaskCountOffset(int bIdx)
+    {
         auto s1 = this->sparseMaskS1Size;
         auto N =  this->headNumSize;
         uint64_t batchOffset = bIdx * N * s1;
         return batchOffset + this->tailParams->batchNOffset * s1 ;
     }
 
-    __aicore__ inline void Res1VecCompute(BSAComputeParam *params) {
+    __aicore__ inline void Res1VecCompute(BSAComputeParam *params)
+    {
         constexpr uint16_t byteNum = BYTE_BLOCK_BSA / sizeof(computeType);
         uint32_t actColCount = params->singleProcessSInnerBmmTail;
         auto colCount = params->mm1SingleCoreN; // ! for isLastBlockCausalDiag
@@ -196,29 +211,36 @@ protected:
                 static_cast<uint32_t>(this->softmaxSouterStepLen),
                 static_cast<uint32_t>(actColCount)
             };
-            constexpr uint32_t tmpBuffSize = sizeof(computeType) == 2 ? BSA_TEMP_BUFFER_SIZE_BYTE: BSA_TEMP_BUFFER_SIZE_BYTE /2;
-            this->softmaxFlashTilingDataNew = 
-                SoftMaxFlashV2TilingFunc(softmaxShapeInfo, sizeof(computeType), sizeof(float), tmpBuffSize, true, false);
+            constexpr uint32_t tmpBuffSize = sizeof(computeType) == 2 ? BSA_TEMP_BUFFER_SIZE_BYTE :
+                BSA_TEMP_BUFFER_SIZE_BYTE / 2;
+            this->softmaxFlashTilingDataNew =
+                SoftMaxFlashV2TilingFunc(softmaxShapeInfo, sizeof(computeType), sizeof(float),
+                    tmpBuffSize, true, false);
         }
-        auto maskValue = static_cast<computeType>(sizeof(computeType) == sizeof(float) ? BOOL_ATTEN_MASK_SCALAR_VALUE : -10000.0f);
+        auto maskValue = static_cast<computeType>(sizeof(computeType) == sizeof(float) ?
+            BOOL_ATTEN_MASK_SCALAR_VALUE : -10000.0f);
 
         int ubPingpong = 0;
-        for (int64_t souterOffset = 0, mm1ResGmOffset = 0, nextSouterOffset=0; souterOffset < singleProcessSOuterSize; souterOffset = nextSouterOffset) {     // Pending rectification
+        for (int64_t souterOffset = 0, mm1ResGmOffset = 0, nextSouterOffset = 0; souterOffset < singleProcessSOuterSize;
+            souterOffset = nextSouterOffset) {     // Pending rectification
             int64_t remainSouterSize = singleProcessSOuterSize - souterOffset;
-            int64_t souterSize = (remainSouterSize >= this->softmaxSouterStepLen) ? this->softmaxSouterStepLen : remainSouterSize;
+            int64_t souterSize = (remainSouterSize >= this->softmaxSouterStepLen) ? this->softmaxSouterStepLen :
+                remainSouterSize;
             nextSouterOffset = souterOffset + this->softmaxSouterStepLen;
             int64_t nextLeftSouterSize = singleProcessSOuterSize - nextSouterOffset;
-            int64_t nextSouterSize = (nextLeftSouterSize >= this->softmaxSouterStepLen) ? this->softmaxSouterStepLen : nextLeftSouterSize;
+            int64_t nextSouterSize = (nextLeftSouterSize >= this->softmaxSouterStepLen) ? this->softmaxSouterStepLen :
+                nextLeftSouterSize;
             auto nextMm1ResGmOffset = mm1ResGmOffset + souterSize * colCount;
             uint32_t computeSize = souterSize * colCount;
 
-            auto softmaxMaxUb_ = this->softmaxMaxUb[souterOffset * 8];  
-            auto softmaxSumUb_ = this->softmaxSumUb[souterOffset * 8];   
+            auto softmaxMaxUb_ = this->softmaxMaxUb[souterOffset * 8];
+            auto softmaxSumUb_ = this->softmaxSumUb[souterOffset * 8];
             auto softmaxExpUb_ = this->softmaxExpUb[souterOffset * byteNum];
 
-            WaitFlag<HardEvent::MTE2_V>(this->bmm1ResCopyInEvent[ubPingpong]);   
-            Muls(this->mmResUb[ubPingpong], this->mmResUb[ubPingpong], static_cast<computeType>(this->tilingData->promptAttentionBaseParams.scaleValue), computeSize);
-            pipe_barrier(PIPE_V); 
+            WaitFlag<HardEvent::MTE2_V>(this->bmm1ResCopyInEvent[ubPingpong]);
+            Muls(this->mmResUb[ubPingpong], this->mmResUb[ubPingpong],
+                static_cast<computeType>(this->tilingData->promptAttentionBaseParams.scaleValue), computeSize);
+            pipe_barrier(PIPE_V);
 
             if (isLastBlockCausalDiag) {
                 auto &dst = this->mmResUb[ubPingpong];
@@ -227,24 +249,26 @@ protected:
                     auto i = j + souterOffset;
                     auto ubOffset = (j+1) * colCount - this->sparseBlockSize;
                     Duplicate(maskTensor, maskValue, this->sparseBlockSize);
-                    pipe_barrier(PIPE_V); 
+                    pipe_barrier(PIPE_V);
                     Duplicate(maskTensor, static_cast<computeType>(0.0f), i+1);
-                    pipe_barrier(PIPE_V); 
+                    pipe_barrier(PIPE_V);
                     Add(maskTensor, maskTensor, dst[ubOffset], i+1);
-                    pipe_barrier(PIPE_V); 
+                    pipe_barrier(PIPE_V);
                     DataCopy(dst[ubOffset], maskTensor, this->sparseBlockSize);
                     pipe_barrier(PIPE_V);
                 }
-            } 
-            if (isFirstInnerIter) { 
-                SoftmaxCompute<false>(this->mmResUb[ubPingpong], softmaxMaxUb_,  softmaxSumUb_, softmaxExpUb_, this->tmpBuff.template Get<uint8_t>(), souterSize, colCount, actColCount);
-            } else { 
-                SoftmaxCompute<true >(this->mmResUb[ubPingpong], softmaxMaxUb_,  softmaxSumUb_, softmaxExpUb_, this->tmpBuff.template Get<uint8_t>(), souterSize, colCount, actColCount);
             }
-            if (nextSouterOffset < singleProcessSOuterSize) { //noLastSoftmaxLoop
+            if (isFirstInnerIter) {
+                SoftmaxCompute<false>(this->mmResUb[ubPingpong], softmaxMaxUb_,  softmaxSumUb_, softmaxExpUb_,
+                    this->tmpBuff.template Get<uint8_t>(), souterSize, colCount, actColCount);
+            } else {
+                SoftmaxCompute<true >(this->mmResUb[ubPingpong], softmaxMaxUb_,  softmaxSumUb_, softmaxExpUb_,
+                    this->tmpBuff.template Get<uint8_t>(), souterSize, colCount, actColCount);
+            }
+            if (nextSouterOffset < singleProcessSOuterSize) { // noLastSoftmaxLoop
                 auto &srcGm = this->bmm1ResGmDb[gmPingpong];
                 WaitFlag<HardEvent::MTE3_MTE2>(this->bmm1ResCopyOutEvent[ubPingpong^1]);
-                DataCopy(this->mmResUb[ubPingpong^1], srcGm[nextMm1ResGmOffset],  nextSouterSize * colCount);  
+                DataCopy(this->mmResUb[ubPingpong^1], srcGm[nextMm1ResGmOffset],  nextSouterSize * colCount);
                 SetFlag<HardEvent::MTE2_V>(this->bmm1ResCopyInEvent[ubPingpong^1]);
             }
             auto mmResUbOut = this->mmResUb[ubPingpong].template ReinterpretCast<T>();
@@ -255,15 +279,16 @@ protected:
             this->Bmm1Queue.EnQue(this->mmResUb[ubPingpong]);
             this->Bmm1Queue.template DeQue<computeType>();
 
-            //!todo ： bf16 to check 
+            // !todo ： bf16 to check 
             if constexpr (sizeof(computeType) == 2) {
-                DataCopy(this->bmm1ResGmDb[gmPingpong][mm1ResGmOffset], this->mmResUb[ubPingpong], souterSize * colCount);
+                DataCopy(this->bmm1ResGmDb[gmPingpong][mm1ResGmOffset],
+                    this->mmResUb[ubPingpong], souterSize * colCount);
             } else {
                 DataCopy(this->softmaxResGmDb[gmPingpong][mm1ResGmOffset], mmResUbOut, souterSize * colCount);
             }
             SetFlag<HardEvent::MTE3_MTE2>(this->bmm1ResCopyOutEvent[ubPingpong]);
             mm1ResGmOffset = nextMm1ResGmOffset;
-            ubPingpong ^= 1;  
+            ubPingpong ^= 1;
         }
         // ! from dcci // maybe?
         // ? why 
@@ -272,32 +297,38 @@ protected:
         WaitFlag<HardEvent::MTE3_S>(eventIDMTE3ToS);
     }
 
-    __aicore__ inline void  Bmm1VecInputCopyIn() {
+    __aicore__ inline void  Bmm1VecInputCopyIn()
+    {
         BSAComputeParam *params = this->headParams;
         auto softmaxColCount = params->mm1SingleCoreN;
         this->softmaxSouterStepLen = this->tilingData->promptAttentionBaseParams.softmaxOuterSize;
         if (this->softmaxFlashTilingData.srcK != softmaxColCount) {
-            uint32_t minSoftmaxSouterStepLen = this->softmaxFlashTilingData.srcSize / softmaxColCount / 8 * 8; // 8 alignment
-            this->softmaxSouterStepLen = ((minSoftmaxSouterStepLen > params->singleProcessSOuterSize) ||  (minSoftmaxSouterStepLen == 0)
-                                             ?  params->singleProcessSOuterSize : minSoftmaxSouterStepLen);
+            // 8 alignment
+            uint32_t minSoftmaxSouterStepLen = this->softmaxFlashTilingData.srcSize / softmaxColCount / 8 * 8;
+            this->softmaxSouterStepLen = ((minSoftmaxSouterStepLen > params->singleProcessSOuterSize) ||
+                (minSoftmaxSouterStepLen == 0) ? params->singleProcessSOuterSize : minSoftmaxSouterStepLen);
         }
         WaitFlag<HardEvent::MTE3_MTE2>(this->bmm1ResCopyOutEvent[0]);
-        DataCopy(this->mmResUb[0], this->bmm1ResGmDb[params->gmPingpong],  this->softmaxSouterStepLen * softmaxColCount); 
+        DataCopy(this->mmResUb[0], this->bmm1ResGmDb[params->gmPingpong],
+            this->softmaxSouterStepLen * softmaxColCount);
         SetFlag<HardEvent::MTE2_V>(this->bmm1ResCopyInEvent[0]);
     }
 
-    __aicore__ inline void Bmm2ComputeIterate() {
+    __aicore__ inline void Bmm2ComputeIterate()
+    {
         BSAComputeParam *params = this->headParams;
         uint32_t mm2KaStride = params->mm1SingleCoreN;
 
-        if ((this->mm2MStridePrev != params->singleProcessSOuterSize) || (this->mm2KaStridePrev != mm2KaStride) || this->isGlobalFirstCompute) {
-             this->bmm2.SetOrgShape(params->singleProcessSOuterSize, this->headSize,  mm2KaStride,   this->tilingData->bmm2TilingDataRect.Kb,    
-                this->headSize);  
+        if ((this->mm2MStridePrev != params->singleProcessSOuterSize) || (this->mm2KaStridePrev != mm2KaStride) ||
+            this->isGlobalFirstCompute) {
+            this->bmm2.SetOrgShape(params->singleProcessSOuterSize, this->headSize,  mm2KaStride,
+                this->tilingData->bmm2TilingDataRect.Kb, this->headSize);
             this->mm2MStridePrev = params->singleProcessSOuterSize;
             this->mm2KaStridePrev = mm2KaStride;
         }
 
-        // *mm datacopy  from pos.getvalue(sparseMaskPosOffset) to pos.getvalue(sparseMaskPosOffset + copyOnceBlockCount - 1) kv中的第几个block 
+        // *mm datacopy  from pos.getvalue(sparseMaskPosOffset)
+        // to pos.getvalue(sparseMaskPosOffset + copyOnceBlockCount - 1) kv中的第几个block 
         // *tensorBcoreOffset + 第几个block  * blocksize * h or d
         //* sparsePos_ptr 是global的ptr
 
@@ -320,7 +351,7 @@ protected:
             event_t eventIDSToMTE3 = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_MTE3));
             SetFlag<HardEvent::S_MTE3>(eventIDSToMTE3);
             WaitFlag<HardEvent::S_MTE3>(eventIDSToMTE3);
-            DataCopy(this->bmm2CBDataGm[params->gmPingpong], this->bmm2LocalInfo, 16);  
+            DataCopy(this->bmm2CBDataGm[params->gmPingpong], this->bmm2LocalInfo, 16);
             event_t eventIDMTE3ToS = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE3_S));
             SetFlag<HardEvent::MTE3_S>(eventIDMTE3ToS);
             WaitFlag<HardEvent::MTE3_S>(eventIDMTE3ToS);
@@ -334,11 +365,13 @@ protected:
             this->bmm2.SetTensorA(this->softmaxResGmDb[params->gmPingpong]);
         }        
         this->bmm2.SetTensorB(this->valueGm[params->tensorBCoreOffset]);
-        this->bmm2.template IterateAll<false>(this->bmm2ResGmDb[params->gmPingpong], false, false, true, params->singleProcessSOuterSize == 0);
+        this->bmm2.template IterateAll<false>(this->bmm2ResGmDb[params->gmPingpong], false, false, true,
+            params->singleProcessSOuterSize == 0);
     }
 
 
-    __aicore__ inline void CopyParamsAttrOutOfInnerLoop(BSAComputeParam *dst, BSAComputeParam *src) {
+    __aicore__ inline void CopyParamsAttrOutOfInnerLoop(BSAComputeParam *dst, BSAComputeParam *src)
+    {
         dst->sInnerLoopIdx = src->sInnerLoopIdx; //* debug 专用 可以删掉
         dst->isFirstInnerIter = src->isFirstInnerIter;
         dst->isSecondInnerIter = src->isSecondInnerIter;
@@ -360,7 +393,6 @@ protected:
 
         dst->actualSeqLengthPerBatch = src->actualSeqLengthPerBatch;
         dst->actualSeqLengthKVPerBatch = src->actualSeqLengthKVPerBatch;
-        // dst->sparseMaskPosOffset = src->sparseMaskPosOffset;
         dst->sparseBlockCount = src->sparseBlockCount;
         for (auto i=0; i < 8;i++) {
             dst->pos[i] = src->pos[i];
@@ -369,7 +401,8 @@ protected:
 };
 
 template<typename BSAT>
-__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::AllocGlobalResources() {
+__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::AllocGlobalResources()
+{
     for (int i = 0; i < 2; ++i) {
         this->mmResUb[i] = this->Bmm1Queue.template AllocTensor<computeType>(); // enque deque 仅仅用于SoftmaxResCopyOut
     }
@@ -385,7 +418,8 @@ __aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::AllocGlobalResour
 }
 
 template<typename BSAT>
-__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::FreeGlobalResources() {
+__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::FreeGlobalResources()
+{
     this->softmaxOutQueue.FreeTensor(this->softmaxMaxUb);
 
     for (int i = 0; i < 2; ++i) {
@@ -403,7 +437,8 @@ __aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::FreeGlobalResourc
 // * QK0	QK1	PV0	QK2	PV1	QK3	PV2	PV3	
 // *	SM0	SM1	UO0	SM2	UO1	SM3	UO2	UO3
 template<typename BSAT>
-__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::Process() {
+__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::Process()
+{
     this->isGlobalFirstCompute = true;
     AllocGlobalResources();
     ComputeEachCore(static_cast<int32_t>(this->tmp_block_idx));
@@ -421,46 +456,54 @@ __aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::Process() {
 }
 
 template<typename BSAT>
-__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::Bmm1ResDoVecBmm2Compute() {
+__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::Bmm1ResDoVecBmm2Compute()
+{
     BSAComputeParam *params = this->headParams;
     uint32_t resShapeSize = params->singleProcessSOuterSize * this->headSize;
     auto& bmm2tmpUb = this->mmResUb[0];
     LocalTensor<computeType> bmm2ResPreUb = this->preBmm2Buf.template Get<computeType>();
-    this->Res1VecCompute(params);  
-    if (params->isFirstInnerIter) { 
-        ProcessLastSouterLoopFinalRes(bmm2tmpUb);   
-        if (this->queSize >= 0) this->Bmm2ComputeIterate();  
-    } else { 
+    this->Res1VecCompute(params);
+    if (params->isFirstInnerIter) {
+        ProcessLastSouterLoopFinalRes(bmm2tmpUb);
+        if (this->queSize >= 0) {
+            this->Bmm2ComputeIterate();
+        }
+    } else {
         //! dealing last innerloop 
         if (params->isSecondInnerIter) {
             //! so clear bmm2ResPreUb 
             Duplicate(bmm2ResPreUb, static_cast<computeType>(0), this->bmm2ResUbSize);
-            pipe_barrier(PIPE_V); 
+            pipe_barrier(PIPE_V);
         }
-        this->bmm2.WaitIterateAll(); 
-        DataCopy(bmm2tmpUb, this->bmm2ResGmDb[params->gmPingpong ^ 1], resShapeSize);    
-        SetFlag<HardEvent::MTE2_V>(this->bmm2ResCopyInEvent[params->gmPingpong ^ 1]); 
-        WaitFlag<HardEvent::MTE2_V>(this->bmm2ResCopyInEvent[params->gmPingpong ^ 1]); 
-        Add(bmm2ResPreUb, bmm2tmpUb, bmm2ResPreUb, this->bmm2ResUbSize); 
-        pipe_barrier(PIPE_V); 
-        if (this->queSize >= 0) this->Bmm2ComputeIterate();  
-        this->UpdateVmul(this->softmaxExpUb); 
+        this->bmm2.WaitIterateAll();
+        DataCopy(bmm2tmpUb, this->bmm2ResGmDb[params->gmPingpong ^ 1], resShapeSize);
+        SetFlag<HardEvent::MTE2_V>(this->bmm2ResCopyInEvent[params->gmPingpong ^ 1]);
+        WaitFlag<HardEvent::MTE2_V>(this->bmm2ResCopyInEvent[params->gmPingpong ^ 1]);
+        Add(bmm2ResPreUb, bmm2tmpUb, bmm2ResPreUb, this->bmm2ResUbSize);
+        pipe_barrier(PIPE_V);
+        if (this->queSize >= 0) {
+            this->Bmm2ComputeIterate();
+        }
+        this->UpdateVmul(this->softmaxExpUb);
     } 
-    if (params->isLastInnerIter) { 
-        LocalTensor<float> softmaxSumTmp = this->softmaxExpBuf.template Get<float>(this->softmaxSumSize); 
-        DataCopy(softmaxSumTmp, this->softmaxSumUb, this->softmaxSumSize); 
-        pipe_barrier(PIPE_V); 
-        this->copyOutPrevIter = true; 
+    if (params->isLastInnerIter) {
+        LocalTensor<float> softmaxSumTmp = this->softmaxExpBuf.template Get<float>(this->softmaxSumSize);
+        DataCopy(softmaxSumTmp, this->softmaxSumUb, this->softmaxSumSize);
+        pipe_barrier(PIPE_V);
+        this->copyOutPrevIter = true;
     } 
 }
 
 
 template<typename BSAT>
-__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::SInnerLoopFunc(int curBatch, int32_t sparseBlockCount, uint32_t sparseMaskIdRowOffset, int32_t lastSparseBlockId) {
+__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::SInnerLoopFunc(int curBatch, int32_t sparseBlockCount,
+    uint32_t sparseMaskIdRowOffset, int32_t lastSparseBlockId)
+{
 	constexpr uint32_t softmaxInnerBasicSize = 64;
     BSAComputeParam *&params = this->tailParams;                
     auto basicSInnerSize = params->singleProcessSInnerSize; // 1024
-    int32_t exceedKvSize = static_cast<int32_t>((lastSparseBlockId + 1) * this->sparseBlockSize) - static_cast<int32_t>(params->actualSeqLengthKVPerBatch);
+    int32_t exceedKvSize = static_cast<int32_t>((lastSparseBlockId + 1) * this->sparseBlockSize) -
+        static_cast<int32_t>(params->actualSeqLengthKVPerBatch);
     exceedKvSize = exceedKvSize <= 0 ? 0: exceedKvSize; // 此block行的尾块block超过kvlen的长度
     int32_t computeSize = static_cast<int32_t>(sparseBlockCount * this->sparseBlockSize) - exceedKvSize; // important
     auto innerLoopTimes = (computeSize + basicSInnerSize - 1) / basicSInnerSize;
@@ -468,60 +511,66 @@ __aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::SInnerLoopFunc(in
     params->tensorBCoreOffset = this->tensorBCoreOffset;
     params->sparseBlockCount = sparseBlockCount;
     for (auto sInnerLoopIdx = 0; sInnerLoopIdx < innerLoopTimes; sInnerLoopIdx++) {
-        params->isLastBlockCausalDiag = this->causal && (lastSparseBlockId * this->sparseBlockSize == params->sOuterOffset) && (sInnerLoopIdx == innerLoopTimes - 1);  //是否被对角线穿过
+        params->isLastBlockCausalDiag = this->causal &&
+            (lastSparseBlockId * this->sparseBlockSize == params->sOuterOffset) &&
+            (sInnerLoopIdx == innerLoopTimes - 1);  // 是否被对角线穿过
         params->sInnerLoopIdx = sInnerLoopIdx;
         params->isFirstInnerIter = (sInnerLoopIdx == 0);
         params->isSecondInnerIter = (sInnerLoopIdx == 1);
         params->isLastInnerIter = (sInnerLoopIdx == innerLoopTimes - 1);
         //* actualsingleProcessSInnerSize
-        params->singleProcessSInnerBmmTail = params->isLastInnerIter ? computeSize - sInnerLoopIdx * basicSInnerSize : basicSInnerSize;
+        params->singleProcessSInnerBmmTail = params->isLastInnerIter ? computeSize - sInnerLoopIdx * basicSInnerSize :
+            basicSInnerSize;
         //* actualsingleProcessSInnerSizeAlign
         params->mm1SingleCoreN = Align(params->singleProcessSInnerBmmTail, this->sparseBlockSize);
 
         auto sparseMaskPosOffset =  sInnerLoopIdx * basicSInnerSize / this->sparseBlockSize; // + sparseMaskIdRowOffset
-        auto copyOnceBlockCount = (params->singleProcessSInnerBmmTail + this->sparseBlockSize - 1) /  this->sparseBlockSize;
-        //* mm datacopy  from pos.getvalue(sparseMaskPosOffset) to pos.getvalue(sparseMaskPosOffset + copyOnceBlockCount - 1)
+        auto copyOnceBlockCount = (params->singleProcessSInnerBmmTail + this->sparseBlockSize - 1) /
+            this->sparseBlockSize;
+        // * mm datacopy  from pos.getvalue(sparseMaskPosOffset)
+        // to pos.getvalue(sparseMaskPosOffset + copyOnceBlockCount - 1)
         auto eid_vs = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_S));
         SetFlag<HardEvent::V_S>(eid_vs);
         WaitFlag<HardEvent::V_S>(eid_vs);
         for (auto j=0; j < 8; j++) {
             params->pos[j] = this->blockIdUb.GetValue(sparseMaskPosOffset + j);
         }
-        if (this->queSize >= this->queSizeLimit) { 
-            ComputeEachCoreSInnerLoop(); 
-            this->preHeadParams = this->headParams; 
-            this->headId = (this->headId + 1) % BSA_PARAMS_QUEUE_CAPBABILITY; 
-            this->headParams = &this->bsaParamsQueue[this->headId]; 
+        if (this->queSize >= this->queSizeLimit) {
+            ComputeEachCoreSInnerLoop();
+            this->preHeadParams = this->headParams;
+            this->headId = (this->headId + 1) % BSA_PARAMS_QUEUE_CAPBABILITY;
+            this->headParams = &this->bsaParamsQueue[this->headId];
            
             // tail join the queue 
-            this->tailId = (this->tailId + 1) % BSA_PARAMS_QUEUE_CAPBABILITY; 
-            BSAComputeParam *nextTailParams = &this->bsaParamsQueue[this->tailId]; 
-            if (sInnerLoopIdx < BSA_PARAMS_QUEUE_CAPBABILITY - 1) { 
-                this->CopyParamsAttrOutOfInnerLoop(nextTailParams, this->tailParams); 
+            this->tailId = (this->tailId + 1) % BSA_PARAMS_QUEUE_CAPBABILITY;
+            BSAComputeParam *nextTailParams = &this->bsaParamsQueue[this->tailId];
+            if (sInnerLoopIdx < BSA_PARAMS_QUEUE_CAPBABILITY - 1) {
+                this->CopyParamsAttrOutOfInnerLoop(nextTailParams, this->tailParams);
             } 
-            nextTailParams->gmPingpong = this->tailParams->gmPingpong ^ 1; 
+            nextTailParams->gmPingpong = this->tailParams->gmPingpong ^ 1;
             this->tailParams = nextTailParams; //!  this->tailParams  isnot fixed
-        } else {// tail join the queue 
-            this->tailId = (this->tailId + 1) % BSA_PARAMS_QUEUE_CAPBABILITY; 
-            BSAComputeParam *nextTailParams = &this->bsaParamsQueue[this->tailId]; 
-            this->CopyParamsAttrOutOfInnerLoop(nextTailParams, this->tailParams); 
-            nextTailParams->gmPingpong = this->tailParams->gmPingpong ^ 1; 
+        } else { // tail join the queue 
+            this->tailId = (this->tailId + 1) % BSA_PARAMS_QUEUE_CAPBABILITY;
+            BSAComputeParam *nextTailParams = &this->bsaParamsQueue[this->tailId];
+            this->CopyParamsAttrOutOfInnerLoop(nextTailParams, this->tailParams);
+            nextTailParams->gmPingpong = this->tailParams->gmPingpong ^ 1;
             this->tailParams = nextTailParams; //!  this->tailParams  isnot fixed
-            this->queSize++; 
+            this->queSize++;
         } 
     }
 }
 
 template<typename BSAT>
-__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::ComputeEachCoreSInnerLoop() {
+__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::ComputeEachCoreSInnerLoop()
+{
     BSAComputeParam *params = this->headParams;
     BSAComputeParam *nextParams = &(this->bsaParamsQueue[(this->headId + 1) % BSA_PARAMS_QUEUE_CAPBABILITY]);
-    if (this->isGlobalFirstCompute) {                            
-        this->Bmm1ComputeIterate(params); 
+    if (this->isGlobalFirstCompute) {                           
+        this->Bmm1ComputeIterate(params);
     }
     this->mm.WaitIterateAll();
     Bmm1VecInputCopyIn();
-    if (this->queSize > 0) {                            
+    if (this->queSize > 0) {                           
         this->Bmm1ComputeIterate(nextParams);
     }           
     Bmm1ResDoVecBmm2Compute();
@@ -529,7 +578,8 @@ __aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::ComputeEachCoreSI
 }
 
 template<typename BSAT>
-__aicore__ inline int BlockSparseAttentionS1s2Bns1X910<BSAT>::TaskAlloc(const int32_t coreIdx, int &allocatedQtaskAllCore, const int sOuterBlockNum, const int coreNum, uint32_t bid, uint32_t nid) 
+__aicore__ inline int BlockSparseAttentionS1s2Bns1X910<BSAT>::TaskAlloc(const int32_t coreIdx,
+    int &allocatedQtaskAllCore, const int sOuterBlockNum, const int coreNum, uint32_t bid, uint32_t nid) 
 {
     const int onceAlloc = coreNum; //* Align<int>(coreNum/2, 8);
     int taskId = -1;
@@ -540,7 +590,7 @@ __aicore__ inline int BlockSparseAttentionS1s2Bns1X910<BSAT>::TaskAlloc(const in
     AscendC::Extract<float>(this->loads, this->cores.template ReinterpretCast<uint32_t>(), dstSort, 2);
     pipe_barrier(PIPE_V);
 
-    auto n = onceAlloc < sOuterBlockNum - allocatedQtaskAllCore ? onceAlloc: sOuterBlockNum - allocatedQtaskAllCore;
+    auto n = onceAlloc < sOuterBlockNum - allocatedQtaskAllCore ? onceAlloc : sOuterBlockNum - allocatedQtaskAllCore;
     constexpr auto FP16BYTENUM = BYTE_BLOCK_BSA / sizeof(half);
     auto calcStart = allocatedQtaskAllCore / FP16BYTENUM * FP16BYTENUM; //! allocatedQtaskAllCore is 8 aligned
     Cast(dstSort, this->taskCost[calcStart], AscendC::RoundMode::CAST_NONE, allocatedQtaskAllCore + n - calcStart);
@@ -551,10 +601,12 @@ __aicore__ inline int BlockSparseAttentionS1s2Bns1X910<BSAT>::TaskAlloc(const in
 
     //* good impl
     auto cmpRes = this->cores[64].template ReinterpretCast<uint64_t>();
-    AscendC::CompareScalar(this->cores[64].template ReinterpretCast<uint8_t>(), this->cores, coreIdx, CMPMODE::EQ, 64); // * 64*sizeof(int) == 256
+    // * 64*sizeof(int) == 256
+    AscendC::CompareScalar(this->cores[64].template ReinterpretCast<uint8_t>(), this->cores, coreIdx, CMPMODE::EQ, 64);
     auto eid_vs = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_S));
-    SetFlag<HardEvent::V_S>(eid_vs);   WaitFlag<HardEvent::V_S>(eid_vs);
-    auto pos = ScalarGetSFFValue<1>(cmpRes.GetValue(0)); 
+    SetFlag<HardEvent::V_S>(eid_vs);
+    WaitFlag<HardEvent::V_S>(eid_vs);
+    auto pos = ScalarGetSFFValue<1>(cmpRes.GetValue(0));
     if ((pos >= 0) && (pos < n)) {taskId = this->taskQid.GetValue(allocatedQtaskAllCore + pos);}
 
     allocatedQtaskAllCore += n;
@@ -562,15 +614,17 @@ __aicore__ inline int BlockSparseAttentionS1s2Bns1X910<BSAT>::TaskAlloc(const in
 }
 
 template<typename BSAT>
-__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::GetTaskCost(uint64_t sparseBlockCountOffsetBase, uint32_t sOuterBlockNum) {
+__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::GetTaskCost(uint64_t sparseBlockCountOffsetBase,
+    uint32_t sOuterBlockNum)
+{
     auto cntUb = this->tmpBuff.template Get<int32_t>();
     auto colCount = Align<uint32_t>(sOuterBlockNum, BYTE_BLOCK_BSA / sizeof(int32_t)); // for corenum
-    auto colCount64 = Align<uint32_t>(sOuterBlockNum, 64); 
+    auto colCount64 = Align<uint32_t>(sOuterBlockNum, 64);
     DataCopyExtParams ext {1, static_cast<uint32_t>(sOuterBlockNum * sizeof(int32_t)), 0, 0, 0};  // * byte num 
     DataCopyPadExtParams pad {true, 0, static_cast<uint8_t>(colCount - sOuterBlockNum), 0}; //* element num
     DataCopyPad(cntUb, this->sparseBlockCountGm[sparseBlockCountOffsetBase], ext, pad); //* pad to 64 align
     auto costUb = cntUb.template ReinterpretCast<half>();
-    auto tmp = cntUb.template ReinterpretCast<int16_t>(); 
+    auto tmp = cntUb.template ReinterpretCast<int16_t>();
     auto index = cntUb[colCount64];
     auto sortedLocal = index[colCount64].template ReinterpretCast<half>();
     auto sortTmpLocal = sortedLocal[8 * colCount64 / sizeof(half)];
@@ -588,11 +642,12 @@ __aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::GetTaskCost(uint6
     pipe_barrier(PIPE_V);
     Cast(costUb, tmp,  AscendC::RoundMode::CAST_NONE, colCount); // int16 -> half
     pipe_barrier(PIPE_V);
-    AscendC::Sort<half, true>(sortedLocal, costUb, index.template ReinterpretCast<uint32_t>(), sortTmpLocal, colCount / 32);
+    AscendC::Sort<half, true>(sortedLocal, costUb, index.template ReinterpretCast<uint32_t>(),
+        sortTmpLocal, colCount / 32);
     pipe_barrier(PIPE_V);
     AscendC::Extract<half>(this->taskCost, index.template ReinterpretCast<uint32_t>(), sortedLocal, colCount / 32);
     pipe_barrier(PIPE_V);
-    Cast(this->taskQid, index, AscendC::RoundMode::CAST_NONE, colCount);// int32->int16
+    Cast(this->taskQid, index, AscendC::RoundMode::CAST_NONE, colCount); // int32->int16
     pipe_barrier(PIPE_V);
 
     eventID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_MTE2));
@@ -601,72 +656,78 @@ __aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::GetTaskCost(uint6
 }
 
 template<typename BSAT>
-__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::ComputeEachCore(int32_t coreIdx) {
+__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::ComputeEachCore(int32_t coreIdx)
+{
     int32_t blockNum = static_cast<int32_t>( GetBlockNum() * GetTaskRation());
     BSAComputeParam *&params = this->tailParams;
 
     ArithProgression<int32_t>(this->cores, static_cast<int32_t>(0), static_cast<int32_t>(1), 64);
-    Duplicate(this->loads, 0.0f, blockNum); 
+    Duplicate(this->loads, 0.0f, blockNum);
     Duplicate(this->loads[blockNum], static_cast<float>(-1e20), 64-blockNum);
     InitEachCoreWorkspace(coreIdx, blockNum);
     pipe_barrier(PIPE_V);
     
     for (uint32_t loopNIdx = 0; loopNIdx < this->headNumSize; loopNIdx++) {
         params->batchNOffset = loopNIdx;
-        for (int bIdx = 0; bIdx < this->batchSize; bIdx++) { 
-            auto sparseBlockCountOffsetBase = CalcSparseMaskCountOffset(bIdx); 
+        for (int bIdx = 0; bIdx < this->batchSize; bIdx++) {
+            auto sparseBlockCountOffsetBase = CalcSparseMaskCountOffset(bIdx);
             auto sparseMaskOffsetBase = CalcSparseMaskOffset(bIdx);
 			this->GetSingleCoreParam(bIdx); // actualSeqLengthKVPerBatch and other tiling data 
             uint32_t sOuterSize = this->singleProcessSOuterSizeWhole;
-            int sOuterBlockNum = (params->actualSeqLengthPerBatch + sOuterSize - 1) / sOuterSize;      
+            int sOuterBlockNum = (params->actualSeqLengthPerBatch + sOuterSize - 1) / sOuterSize;
 
             GetTaskCost(sparseBlockCountOffsetBase, sOuterBlockNum);
             auto realS2 = (params->actualSeqLengthKVPerBatch + this->sparseBlockSize - 1 ) / this->sparseBlockSize;
-            params->multiSeqOffset = this->CalMultiSeqOffset(bIdx);    
+            params->multiSeqOffset = this->CalMultiSeqOffset(bIdx);
             int allocatedQtaskAllCore = 0;
             while (allocatedQtaskAllCore < sOuterBlockNum) {
-                int sOuterLoopIdx = TaskAlloc(coreIdx, allocatedQtaskAllCore, sOuterBlockNum, static_cast<int>(blockNum), bIdx, loopNIdx);
+                int sOuterLoopIdx = TaskAlloc(coreIdx, allocatedQtaskAllCore, sOuterBlockNum,
+                    static_cast<int>(blockNum), bIdx, loopNIdx);
                 auto eid_vs = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::S_V));
-                SetFlag<HardEvent::S_V>(eid_vs); WaitFlag<HardEvent::S_V>(eid_vs);         
-                // printf("BlockId: %d, allocatedQtaskAllCore = %d, b, n, s1Id = %d, %d, %d\n", coreIdx, allocatedQtaskAllCore, bIdx, loopNIdx, sOuterLoopIdx);
+                SetFlag<HardEvent::S_V>(eid_vs); WaitFlag<HardEvent::S_V>(eid_vs);
                 if (sOuterLoopIdx < 0) {continue;}
 
-                CalcSparsePos(this->tmpBuff, sparseMaskOffsetBase + sOuterLoopIdx * this->sparseMaskS2Size, 1, this->sparseMaskS2Size, realS2); 
-				params->singleProcessSOuterSize = sOuterLoopIdx == sOuterBlockNum - 1 ? this->singleProcessSOuterSizeTail : sOuterSize;
-				params->sOuterOffset = sOuterLoopIdx * sOuterSize;  
-                this->LoopSOuterOffsetInit(params->multiSeqOffset, bIdx);  
+                CalcSparsePos(this->tmpBuff, sparseMaskOffsetBase + sOuterLoopIdx * this->sparseMaskS2Size, 1,
+                    this->sparseMaskS2Size, realS2);
+				params->singleProcessSOuterSize = sOuterLoopIdx == sOuterBlockNum - 1 ?
+                    this->singleProcessSOuterSizeTail : sOuterSize;
+				params->sOuterOffset = sOuterLoopIdx * sOuterSize;
+                this->LoopSOuterOffsetInit(params->multiSeqOffset, bIdx);
                 auto qBlockOffset = params->sOuterOffset / this->sparseBlockSize; //*  = sOuterLoopIdx 
-                auto sparseMaskIdRowOffset = sparseMaskOffsetBase + qBlockOffset * this->sparseMaskS2Size;  
+                auto sparseMaskIdRowOffset = sparseMaskOffsetBase + qBlockOffset * this->sparseMaskS2Size;
                 //* id的行起始地址 id  in [sparseMaskIdRowOffset, sparseMaskIdRowOffset + currowblockcount]
-                auto sparseBlockCount = this->sparseBlockCountGm.GetValue(qBlockOffset + sparseBlockCountOffsetBase);  // sparseMaskIdRowOffset / s2align32     
+                // sparseMaskIdRowOffset / s2align32   
+                auto sparseBlockCount = this->sparseBlockCountGm.GetValue(qBlockOffset + sparseBlockCountOffsetBase);
                 eid_vs = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::V_S));
                 SetFlag<HardEvent::V_S>(eid_vs);
                 WaitFlag<HardEvent::V_S>(eid_vs);
-                auto lastSparseBlockId = this->blockIdUb.GetValue(sparseBlockCount - 1);   
-                SInnerLoopFunc(bIdx, sparseBlockCount, sparseMaskIdRowOffset, lastSparseBlockId);                           
+                auto lastSparseBlockId = this->blockIdUb.GetValue(sparseBlockCount - 1);
+                SInnerLoopFunc(bIdx, sparseBlockCount, sparseMaskIdRowOffset, lastSparseBlockId);
             } 
         }
     }
 }
 
 template<typename BSAT>
-__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::CalcSparsePos(TBuf<>& tbuf, uint32_t srcOffset, uint32_t s1Count, uint32_t s2, uint32_t realS2)  
+__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::CalcSparsePos(TBuf<>& tbuf, uint32_t srcOffset,
+    uint32_t s1Count, uint32_t s2, uint32_t realS2)  
 {
     auto mask = tbuf.Get<bool>();
     auto computeSize = s1Count * s2;
-    DataCopy(mask, this->sparseMaskGm[srcOffset], computeSize); //1
+    DataCopy(mask, this->sparseMaskGm[srcOffset], computeSize); // 1
     auto index = mask[computeSize].template ReinterpretCast<int32_t>();
-    ArithProgression<int32_t>(index, static_cast<int32_t>(0), static_cast<int32_t>(1), s2); //5
+    ArithProgression<int32_t>(index, static_cast<int32_t>(0), static_cast<int32_t>(1), s2); // 5
     auto eventID = static_cast<event_t>(GetTPipePtr()->FetchEventID(HardEvent::MTE2_V));
     SetFlag<HardEvent::MTE2_V>(eventID);
     WaitFlag<HardEvent::MTE2_V>(eventID);
     pipe_barrier(PIPE_V);
 
-    if(s1Count > 1) { 
-        DataCopy(index[s2], index, {(uint16_t)(s1Count-1), static_cast<uint16_t>(s2 * sizeof(int32_t) / BYTE_BLOCK_BSA), 0, 0}); 
+    if (s1Count > 1) {
+        DataCopy(index[s2], index, {(uint16_t)(s1Count-1),
+            static_cast<uint16_t>(s2 * sizeof(int32_t) / BYTE_BLOCK_BSA), 0, 0});
         pipe_barrier(PIPE_V);
     }
-    auto sparseId = index[computeSize];// 9
+    auto sparseId = index[computeSize]; // 9
     auto tmpUb = sparseId[computeSize].template ReinterpretCast<uint8_t>();
     for (auto i=0; i<s1Count; i++) {
         Mask2Pos(sparseId[i*s2], index, mask[i*s2], realS2, tmpUb);
@@ -680,7 +741,9 @@ __aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::CalcSparsePos(TBu
 
 
 template<typename BSAT>
-__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::InitEachCoreWorkspace(uint32_t coreIdx, int32_t blockNum) {
+__aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::InitEachCoreWorkspace(uint32_t coreIdx,
+    int32_t blockNum)
+{
     this->spmTmpSize = this->tilingData->promptAttentionTensorSizeRect.spmTmpSize;
     this->mmResUbSize = this->tilingData->promptAttentionTensorSizeRect.mmResUbSize;
     this->bmm2ResUbSize = this->tilingData->promptAttentionTensorSizeRect.bmm2ResUbSize;
@@ -712,7 +775,8 @@ __aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::InitEachCoreWorks
 
     buff_offset += blockNum * mm2ResSize * reuseWorkspaceRatio;
 
-    // After placing the four structures of the first kernel, place the four structures of the second kernel，When IFA, After placing the first structure of all kernel, place the second one.
+    // After placing the four structures of the first kernel, place the four structures of the second kernel
+    // When IFA, After placing the first structure of all kernel, place the second one.
     if constexpr (USE_BLOCK_SPARE) {  // If compute type is different，the offset size here is different.
         GlobalTensor<uint32_t> workspaceGmPA;  //  storage PA callback structure data
         workspaceGmPA.SetGlobalBuffer((__gm__ uint32_t*)this->workspaceGm[buff_offset].GetPhyAddr());
@@ -721,14 +785,20 @@ __aicore__ inline void BlockSparseAttentionS1s2Bns1X910<BSAT>::InitEachCoreWorks
         int64_t baseCBDataOffset = coreIdx * paStructSize * NumOfBmm * reuseWorkspaceRatio;
         this->bmm1CBDataGm[0].SetGlobalBuffer((__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset].GetPhyAddr());
         this->bmm1CBDataPtr[0] = (__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset].GetPhyAddr();
-        this->bmm1CBDataGm[1].SetGlobalBuffer((__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + paStructSize].GetPhyAddr());
+        this->bmm1CBDataGm[1].SetGlobalBuffer((__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset +
+            paStructSize].GetPhyAddr());
         this->bmm1CBDataPtr[1] = (__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + paStructSize].GetPhyAddr();
 
-        this->bmm2CBDataGm[0].SetGlobalBuffer((__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + paStructSize * reuseWorkspaceRatio].GetPhyAddr());
-        this->bmm2CBDataPtr[0] = (__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + paStructSize * reuseWorkspaceRatio].GetPhyAddr();
-        this->bmm2CBDataGm[1].SetGlobalBuffer((__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + paStructSize * reuseWorkspaceRatio + paStructSize].GetPhyAddr());
-        this->bmm2CBDataPtr[1] = (__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + paStructSize * reuseWorkspaceRatio + paStructSize].GetPhyAddr();
-        buff_offset += blockNum * baseCBDataOffset + paStructSize * reuseWorkspaceRatio + paStructSize * reuseWorkspaceRatio;
+        this->bmm2CBDataGm[0].SetGlobalBuffer((__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + paStructSize *
+            reuseWorkspaceRatio].GetPhyAddr());
+        this->bmm2CBDataPtr[0] = (__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + paStructSize *
+            reuseWorkspaceRatio].GetPhyAddr();
+        this->bmm2CBDataGm[1].SetGlobalBuffer((__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + paStructSize *
+            reuseWorkspaceRatio + paStructSize].GetPhyAddr());
+        this->bmm2CBDataPtr[1] = (__gm__ uint32_t*)workspaceGmPA[baseCBDataOffset + paStructSize *
+            reuseWorkspaceRatio + paStructSize].GetPhyAddr();
+        buff_offset += blockNum * baseCBDataOffset + paStructSize * reuseWorkspaceRatio + paStructSize *
+            reuseWorkspaceRatio;
     }
 }
 

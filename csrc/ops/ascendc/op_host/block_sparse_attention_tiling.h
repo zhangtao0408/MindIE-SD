@@ -521,19 +521,24 @@ public:
     bool CheckNonEmptyShapeExceptions(ContextParamsForBSATiling& contextKeyParams, const gert::StorageShape* shape,
                                       const std::string &sName);
     bool fromBSA_ = true;
-    bool CheckBaseApiNonEmptyShapeExceptions(ContextParamsForBSATiling& contextKeyParams, const gert::StorageShape* shape,
-                                      const std::string &sName);
+    bool CheckBaseApiNonEmptyShapeExceptions(ContextParamsForBSATiling& contextKeyParams,
+        const gert::StorageShape* shape, const std::string &sName);
 protected:
-    ge::graphStatus ConvertContextToBSAParams(gert::TilingContext* context, ContextParamsForBSATiling& contextKeyParams, BlockSparseAttentionTilingData& tilingData);
+    ge::graphStatus ConvertContextToBSAParams(gert::TilingContext* context, ContextParamsForBSATiling& contextKeyParams,
+        BlockSparseAttentionTilingData& tilingData);
     ge::graphStatus TilingGetTilingKeyAttentionAscendC(uint64_t& tilingKey, ContextParamsForBSATiling& contextKeyParams,
                                                        bool useNewTiling, BlockSparseAttentionTilingData& tilingData);
-    void BlockSparseAttentionSplitNS(ContextParamsForBSATiling& contextKeyParams, BlockSparseAttentionTilingData& tilingData, uint32_t curCoreNum, std::vector<int64_t>& actualSeqLengths);
-    void BlockSparseAttentionSplitNSTable(ContextParamsForBSATiling& contextKeyParams, BlockSparseAttentionTilingData& tilingData, uint32_t curCoreNum, std::vector<int64_t>& actualSeqLengths,
-                                                    std::vector<int64_t>& actualSeqLengthsKV, int64_t actualSharedPrefixLen, bool useBalanceTiling);
+    void BlockSparseAttentionSplitNS(ContextParamsForBSATiling& contextKeyParams,
+        BlockSparseAttentionTilingData& tilingData, uint32_t curCoreNum, std::vector<int64_t>& actualSeqLengths);
+    void BlockSparseAttentionSplitNSTable(ContextParamsForBSATiling& contextKeyParams,
+        BlockSparseAttentionTilingData& tilingData, uint32_t curCoreNum, std::vector<int64_t>& actualSeqLengths,
+        std::vector<int64_t>& actualSeqLengthsKV, int64_t actualSharedPrefixLen, bool useBalanceTiling);
 
-    void GetPreNextTokensLeftUp(BlockSparseAttentionTilingData& tilingData, uint32_t actualSeqLength, uint32_t actualSeqLengthKV, int64_t& preTokensLeftUp, int64_t& nextTokensLeftUp);
+    void GetPreNextTokensLeftUp(BlockSparseAttentionTilingData& tilingData, uint32_t actualSeqLength,
+        uint32_t actualSeqLengthKV, int64_t& preTokensLeftUp, int64_t& nextTokensLeftUp);
     void SetSplitCoreMode(BlockSparseAttentionTilingData& tilingData, uint32_t sOuterFactor);
-    void BlockSparseAttentionSplitSeqOneN(BlockSparseAttentionTilingData& tilingData, uint32_t curCoreNum, bool isVectorCore);
+    void BlockSparseAttentionSplitSeqOneN(BlockSparseAttentionTilingData& tilingData, uint32_t curCoreNum,
+        bool isVectorCore);
     bool EnableMTE2BmmPipe(BlockSparseAttentionTilingData& tilingData, matmul_tiling::MatmulApiTiling& bmm,
                            TCubeTiling& bmmTilingData, uint32_t sOuterFactor, uint32_t sInnerFactor);
     void EnableBmmDoubleBuffer(TCubeTiling& bmmTilingData);
@@ -551,10 +556,12 @@ protected:
                         PromptAttentionSingleCoreTensorSize& tensorSize, uint32_t sOuterFactor, uint32_t sInnerFactor);
     bool BlockSparseAttentionCheckArgsLegal(BlockSparseAttentionTilingData& tilingData, int64_t ubSize, int64_t l1Size,
                                             int64_t l0CSize, uint32_t typeByteSize, uint32_t& sOuterFactor,
-                                            uint32_t sInnerFactor, bool& updateDiv, uint32_t maskTypeSize, uint32_t dSplitFactor);
+                                            uint32_t sInnerFactor, bool& updateDiv, uint32_t maskTypeSize,
+                                            uint32_t dSplitFactor);
     ge::graphStatus AdjustBasicBlock(BlockSparseAttentionTilingData& tilingData, uint32_t& sOuterFactor);
     ge::graphStatus BlockSparseAttentionApiTiling(BlockSparseAttentionTilingData& tilingData, uint32_t typeSize,
-                                                  uint32_t sOuterFactor, uint32_t softmaxSInnerFactor, uint32_t softmaxSOuterFactor);
+                                                  uint32_t sOuterFactor, uint32_t softmaxSInnerFactor,
+                                                  uint32_t softmaxSOuterFactor);
     ge::graphStatus GetRectangleFactor(uint32_t seqSplit, std::queue<uint32_t>& sQueue, int32_t threshold = 16);
     ge::graphStatus SetInputLayout(const char* layout);
     bool GetApiTmpSize(const uint32_t sOuterFactor, const uint32_t sInnerFactor,
@@ -568,27 +575,31 @@ protected:
     void BlockSparseAttentionInitSoftmaxLseOutputSplit(uint64_t totalSize, BlockSparseAttentionTilingData &tilingData);
     void Align(uint32_t &num);
     ge::graphStatus GetBasicShape(uint32_t &b, uint32_t &s, uint32_t &h, uint32_t &seqInnerSize,
-                                const gert::StorageShape *queryShape, const gert::StorageShape *keyShape, const uint32_t n);
+                                const gert::StorageShape *queryShape, const gert::StorageShape *keyShape,
+                                const uint32_t n);
     ge::graphStatus GetBasicShape310P(uint32_t &b, uint32_t &bKV, uint32_t &s, uint32_t &h, uint32_t &seqInnerSize,
-                                      const gert::StorageShape *queryShape, const gert::StorageShape *keyShape, const uint32_t n,
-                                      size_t actualLenDims, size_t actualLenDimsKV);
+                                      const gert::StorageShape *queryShape, const gert::StorageShape *keyShape,
+                                      const uint32_t n, size_t actualLenDims, size_t actualLenDimsKV);
     ge::graphStatus GetBasicShape910B(uint32_t &b, uint32_t &s, uint32_t &h, uint32_t &seqInnerSize,
-                                      const gert::StorageShape *queryShape, const gert::StorageShape *keyShape, const uint32_t n);
+                                      const gert::StorageShape *queryShape, const gert::StorageShape *keyShape,
+                                      const uint32_t n);
     size_t GetBSAWorkSpaceSize(BlockSparseAttentionTilingData& tilingData);
     void GetMatMulType(matmul_tiling::DataType &mmInputType, matmul_tiling::DataType &mmOutputType);
     ge::graphStatus CheckKeyValueParamsConsistency(const ContextParamsForBSATiling& contextKeyParams);
     bool CheckActualSeqLength(ContextParamsForBSATiling& contextKeyParams, uint32_t b, uint32_t sQ, uint32_t sKV,
-                              const gert::Tensor* actualSeqLenQ, const gert::Tensor* actualSeqLenKV, InputLayout inLayout, BlockSparseAttentionTilingData& tilingData);
+                              const gert::Tensor* actualSeqLenQ, const gert::Tensor* actualSeqLenKV,
+                              InputLayout inLayout, BlockSparseAttentionTilingData& tilingData);
     bool CheckPseShiftTypeAndShape(ContextParamsForBSATiling& contextKeyParams, const gert::StorageShape *pseShiftShape,
                                    uint32_t b, uint32_t n, uint32_t s1, uint32_t s2);
     bool CheckPATypeAndShape(ContextParamsForBSATiling& contextKeyParams, const gert::Tensor* actualSeqLenKV,
                                    int32_t b, int32_t n, int32_t h, int32_t headNumRatio);
-    bool CheckAttenMaskShape(ContextParamsForBSATiling& contextKeyParams, const int32_t* sparseMode, const gert::StorageShape* attenMaskShape,
-                             uint32_t sQ, uint32_t sK, uint32_t batchSize);
-    bool CheckAntiquantParamsShape(ContextParamsForBSATiling& contextKeyParams, const gert::StorageShape* antiquantScaleShape,
-                                   const gert::StorageShape* antiquantOffsetShape, const uint32_t n, const uint32_t d, const uint32_t h,
-                                   BlockSparseAttentionTilingData& tilingData);
-    ge::graphStatus CheckPostQuantParams(const ContextParamsForBSATiling& contextKeyParams, uint32_t h, uint32_t n) const;
+    bool CheckAttenMaskShape(ContextParamsForBSATiling& contextKeyParams, const int32_t* sparseMode,
+        const gert::StorageShape* attenMaskShape, uint32_t sQ, uint32_t sK, uint32_t batchSize);
+    bool CheckAntiquantParamsShape(ContextParamsForBSATiling& contextKeyParams,
+        const gert::StorageShape* antiquantScaleShape, const gert::StorageShape* antiquantOffsetShape,
+        const uint32_t n, const uint32_t d, const uint32_t h, BlockSparseAttentionTilingData& tilingData);
+    ge::graphStatus CheckPostQuantParams(const ContextParamsForBSATiling& contextKeyParams,
+        uint32_t h, uint32_t n) const;
     ge::graphStatus BlockSparseAttentionCVDiffSetTensorSize(BlockSparseAttentionTilingData& tilingData,
         PromptAttentionSingleCoreTensorSize& tensorSize, uint32_t sOuterFactor,
         uint32_t sInnerFactor, uint32_t softmaxSOuterFactor);
@@ -601,33 +612,40 @@ protected:
     bool FindOptimalTilingSouter(BlockSparseAttentionTilingData& tilingData,
         uint32_t& sOuterFactor, uint32_t &sInnerFactor, uint32_t &softmaxSOuterFactor,
         int64_t ubSize, uint32_t typeByteSize, uint32_t maskTypeSize);
-    void InferTilingMod(const ContextParamsForBSATiling& contextKeyParams, const std::vector<int64_t>& actualSeqLengths, const std::vector<int64_t>& actualSeqLengthsKV,
-        uint32_t actualSeqArrayLen, uint32_t hDivN, uint32_t seqInnerSize, int32_t sparseModeVal);
+    void InferTilingMod(const ContextParamsForBSATiling& contextKeyParams, const std::vector<int64_t>& actualSeqLengths,
+        const std::vector<int64_t>& actualSeqLengthsKV, uint32_t actualSeqArrayLen, uint32_t hDivN,
+        uint32_t seqInnerSize, int32_t sparseModeVal);
     ge::graphStatus AdjustCVTiling(uint32_t hDivN, uint32_t n, int64_t middle_actualSeqLengths,
         int64_t ubSize, int64_t l1Size, int64_t l0CSize, uint32_t maskElemSize,
         uint32_t& sOuterFactor, uint32_t& sInnerFactor, BlockSparseAttentionTilingData& tilingData);
     ge::graphStatus AdjustCVTilingCVDiff(int64_t ubSize, int64_t l1Size, int64_t l0CSize,
         uint32_t maskElemSize, uint32_t& sOuterFactor, uint32_t& sInnerFactor, uint32_t& softmaxSOuterFactor,
         BlockSparseAttentionTilingData& tilingData);
-    bool CheckSparseModeRightDown(ContextParamsForBSATiling& contextKeyParams, const std::vector<int64_t>& actualSeqLengths,
-                                  const std::vector<int64_t>& actualSeqLengthsKV, size_t lenDims);
-    ge::graphStatus GetAndCheckEmptyQueryShape(ContextParamsForBSATiling& contextKeyParams, const gert::StorageShape *queryShape) const;
+    bool CheckSparseModeRightDown(ContextParamsForBSATiling& contextKeyParams,
+        const std::vector<int64_t>& actualSeqLengths, const std::vector<int64_t>& actualSeqLengthsKV, size_t lenDims);
+    ge::graphStatus GetAndCheckEmptyQueryShape(ContextParamsForBSATiling& contextKeyParams,
+        const gert::StorageShape *queryShape) const;
     void UpdateTilingKeyFlag(ContextParamsForBSATiling& contextKeyParams, uint64_t& tilingKey);
-    int64_t BlockSparseAttentionSetMsdUbSize(BlockSparseAttentionTilingData& tilingData, PromptAttentionSingleCoreTensorSize& tensorSize, int32_t sInnerFactorTmp) const;
-    ge::graphStatus CheckIOType(ContextParamsForBSATiling& contextKeyParams, BlockSparseAttentionTilingData& tilingData, int32_t& outputDataTypeSize);
+    int64_t BlockSparseAttentionSetMsdUbSize(BlockSparseAttentionTilingData& tilingData,
+        PromptAttentionSingleCoreTensorSize& tensorSize, int32_t sInnerFactorTmp) const;
+    ge::graphStatus CheckIOType(ContextParamsForBSATiling& contextKeyParams, BlockSparseAttentionTilingData& tilingData,
+        int32_t& outputDataTypeSize);
     ge::graphStatus CheckD(ContextParamsForBSATiling& contextKeyParams);
     ge::graphStatus CheckDimNums(ContextParamsForBSATiling& contextKeyParams);
-    ge::graphStatus CheckMaskType(ContextParamsForBSATiling& contextKeyParams, BlockSparseAttentionTilingData& tilingData, uint32_t& maskElemSize);
+    ge::graphStatus CheckMaskType(ContextParamsForBSATiling& contextKeyParams,
+        BlockSparseAttentionTilingData& tilingData, uint32_t& maskElemSize);
     void SetMaskSize(const gert::StorageShape* attenMaskShape, BlockSparseAttentionTilingData& tilingData);
-    ge::graphStatus CheckShape(ContextParamsForBSATiling& contextKeyParams, const gert::StorageShape* queryShape, const gert::StorageShape* keyShape,
-                               const gert::StorageShape* valueShape, const gert::StorageShape* outShape, const gert::StorageShape* pseShiftShape,
-                               const gert::StorageShape* attenMaskShape);
+    ge::graphStatus CheckShape(ContextParamsForBSATiling& contextKeyParams, const gert::StorageShape* queryShape,
+        const gert::StorageShape* keyShape, const gert::StorageShape* valueShape, const gert::StorageShape* outShape,
+        const gert::StorageShape* pseShiftShape, const gert::StorageShape* attenMaskShape);
     ge::graphStatus CheckBaseAPISupportScenarios(ContextParamsForBSATiling& contextKeyParams);
     size_t GetBSABaseApiWorkSpaceSize(uint32_t& blockDimToBeSet);
-    ge::graphStatus TilingGetBaseApiTilingKeyAttentionAscendC(uint64_t& tilingKey, ContextParamsForBSATiling& contextKeyParams);
+    ge::graphStatus TilingGetBaseApiTilingKeyAttentionAscendC(uint64_t& tilingKey,
+        ContextParamsForBSATiling& contextKeyParams);
     ge::graphStatus CheckBaseApiRequiredInput(ContextParamsForBSATiling& contextKeyParams);
     ge::graphStatus CheckBaseApiOptionalInput(ContextParamsForBSATiling& contextKeyParams);
-    ge::graphStatus CheckBaseApiPse(ContextParamsForBSATiling& contextKeyParams, const gert::StorageShape* pseShiftShape);
+    ge::graphStatus CheckBaseApiPse(ContextParamsForBSATiling& contextKeyParams,
+        const gert::StorageShape* pseShiftShape);
     void SetBaseApiTilingData(ContextParamsForBSATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths,
                             std::vector<int64_t>& actualSeqLengthsKV);
     void SetBaseApiSeqTilingData(ContextParamsForBSATiling& contextKeyParams, std::vector<int64_t>& actualSeqLengths,
@@ -726,7 +744,9 @@ protected:
     uint32_t pseShiftS1 = 0;
     uint32_t pseShiftS2 = 0;
     uint32_t usePseShift = 0;
-    uint32_t tmpS2 = 0;  // In the PA scenario, there is no S2 axis. Use the change amount to normalize the S2 length in both PA and non PA scenarios
+    // In the PA scenario, there is no S2 axis. Use the change amount to
+    // normalize the S2 length in both PA and non PA scenarios
+    uint32_t tmpS2 = 0;
     int32_t blockTableDim2 = 1;
     int32_t PABlockNumSum = 1;
     uint32_t maskTypeByteNum;
