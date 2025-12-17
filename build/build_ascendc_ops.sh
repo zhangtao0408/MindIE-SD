@@ -71,6 +71,12 @@ function release_op_kernel(){
         VectorForward.h
         la_preprocess.cpp
         la_preprocess.h
+        block_sparse_attention.cpp 
+        block_sparse_attention_base.h
+        block_sparse_attention_empty_tensor.h
+        block_sparse_attention_s1s2_bns1_x910_base.h
+        block_sparse_attention_s1s2_bns1_x910.h
+        kernel_data_copy_transpose.h
     )
     cp ${files[@]} ${dst}/op_kernel
 }
