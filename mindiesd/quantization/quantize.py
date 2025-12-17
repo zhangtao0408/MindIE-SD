@@ -20,16 +20,10 @@ import torch.nn as nn
 import safetensors
 from .mode import QuantAlgorithm
 from .config import QuantConfig, LayerQuantConfig, TimestepPolicyConfig
-from .mode import W8A8_LIST
-from .mode import W4A8_MXFP4_LIST
-from .mode import W4A4_MXFP4_LIST
+from .mode import W8A8_LIST, W4A8_MXFP4_LIST, W4A4_MXFP4_LIST
 from .utils import replace_rank_suffix, get_quant_weight, extract_constructor_args, MAX_WEIGHT_SIZE
-from .layer import W8A8QuantLinear, W8A8TimeStepQuantLinear, WeightQuantLinear, QuantFA
-from .layer import W4A8MXFP4QuantLinear
-from .layer import W4A4MXFP4QuantLinear
-from .layer import W8A8FPDynQuantLinear
-from .layer import FPWeightQuantLinear
-from .layer import W8A8MXFP8QuantLinear
+from .layer import W8A8QuantLinear, W8A8TimeStepQuantLinear, WeightQuantLinear, QuantFA, W4A8MXFP4QuantLinear, \
+        W4A4MXFP4QuantLinear, W8A8FPDynQuantLinear, FPWeightQuantLinear, W8A8MXFP8QuantLinear
 from ..utils import ParametersInvalid, ConfigError
 from ..utils import file_utils
 from ..utils.logs.logging import logger
@@ -98,7 +92,7 @@ def w8a16_quantize(name, layer, cfg, quant_weights, **kwargs):
     return quant_layer, True
 
 
-def fp_a16_quantize(name, layer, cfg, quant_weights, **kwargs):
+def fp_weight_a16_quantize(name, layer, cfg, quant_weights, **kwargs):
     quant_map = OrderedDict([
         (nn.Linear, FPWeightQuantLinear)
     ])
@@ -194,50 +188,11 @@ def smooth_quantize_w8a8(name, layer, cfg, quant_weights, **kwargs):
 
     return quant_layer, True
 
-
-def smooth_quantize_w4a8_mxfp4(name, layer, cfg, quant_weights, **kwargs):
-    quant_map = OrderedDict([(nn.Linear, W4A8MXFP4QuantLinear)])
-
-    # 如果模型指定了类的匹配规则，优先匹配模型指定的
-    user_dict = kwargs.get('map', None)
-    if user_dict:
-        for key, value in user_dict.items():
-            quant_map[key] = value
-        for key in user_dict.keys():
-            quant_map.move_to_end(key, last=False)
-
-    # 寻找匹配的规则
-    quant_cls = next((quant_map[cls] for cls in quant_map if isinstance(layer, cls)), None)
-
-    if quant_cls is None:
-        return layer, False
-
-    # 获取浮点类的入参
-    init_params = extract_constructor_args(layer, quant_cls)
-    bias = 'bias'
-    if bias in init_params and isinstance(init_params[bias], nn.Parameter):
-        init_params[bias] = True
-    else:
-        init_params[bias] = False
-
-    init_params['weights'] = quant_weights
-    init_params['prefix'] = name
-    # 抑制算法需要的属性
-    if f'{name}.div.mul_scale' in quant_weights.keys():
-        init_params['mul_scale'] = get_quant_weight(quant_weights, f'{name}.div.mul_scale')
-        init_params['prefix'] = f'{name}.linear'
-
-    del layer.weight
-    if hasattr(layer, 'bias'):
-        del layer.bias
-
-    quant_layer = quant_cls(**init_params, **kwargs)
-
-    return quant_layer, True
-
-
-def smooth_quantize_w4a4_mxfp4(name, layer, cfg, quant_weights, **kwargs):
-    quant_map = OrderedDict([(nn.Linear, W4A4MXFP4QuantLinear)])
+def smooth_quantize_mxfp4(name, layer, cfg, quant_weights, **kwargs):
+    if cfg.quant_algo == QuantAlgorithm.W4A8_MXFP4:
+        quant_map = OrderedDict([(nn.Linear, W4A8MXFP4QuantLinear)])
+    elif cfg.quant_algo == QuantAlgorithm.W4A4_MXFP4:
+        quant_map = OrderedDict([(nn.Linear, W4A4MXFP4QuantLinear)])
 
     # 如果模型指定了类的匹配规则，优先匹配模型指定的
     user_dict = kwargs.get('map', None)
@@ -280,10 +235,8 @@ def smooth_quantize_w4a4_mxfp4(name, layer, cfg, quant_weights, **kwargs):
 def smooth_quantize(name, layer, cfg, quant_weights, **kwargs):
     if cfg.quant_algo in W8A8_LIST:
         return smooth_quantize_w8a8(name, layer, cfg, quant_weights, **kwargs)
-    elif cfg.quant_algo in W4A8_MXFP4_LIST:
-        return smooth_quantize_w4a8_mxfp4(name, layer, cfg, quant_weights, **kwargs)
-    elif cfg.quant_algo in W4A4_MXFP4_LIST:
-        return smooth_quantize_w4a4_mxfp4(name, layer, cfg, quant_weights, **kwargs)
+    elif cfg.quant_algo in W4A8_MXFP4_LIST or cfg.quan_algo in W4A4_MXFP4_LIST:
+        return smooth_quantize_mxfp4(name, layer, cfg, quant_weights, **kwargs)
     else:
         return layer, False
 

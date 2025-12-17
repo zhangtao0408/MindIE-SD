@@ -27,11 +27,7 @@ def extract_constructor_args(instance, base_class=None):
     init_params = signature(cls.__init__).parameters
     if not init_params:
         raise ParametersInvalid(f"init_params is none!")
-    param_names = [
-        k
-        for k, v in init_params.items()
-        if v.kind == Parameter.POSITIONAL_OR_KEYWORD and k != INSTANCE_METHOD_DEFAULT_PARAM
-    ]
+    param_names = [k for k, v in init_params.items() if v.kind == Parameter.POSITIONAL_OR_KEYWORD and k != INSTANCE_METHOD_DEFAULT_PARAM]
 
     from ..quantization.layer import W4A8MXFP4QuantLinear
     from ..quantization.layer import W4A4MXFP4QuantLinear
@@ -39,15 +35,17 @@ def extract_constructor_args(instance, base_class=None):
     from ..quantization.layer import FPWeightQuantLinear
     from ..quantization.layer import W8A8MXFP8QuantLinear
 
-    # 不影响原先功能，只对新创建的Linear类 做特殊处理
+    # 不同量化线性层的构造函数参数格式不同
     if base_class in [
                     W4A8MXFP4QuantLinear, W4A4MXFP4QuantLinear, \
                     W8A8FPDynQuantLinear, FPWeightQuantLinear, \
                     W8A8MXFP8QuantLinear, \
                     ]:
+        # 直接复用base_class的__init__参数（排除self）
         base_params = signature(base_class.__init__).parameters
         param_names = [k for k in base_params if k != INSTANCE_METHOD_DEFAULT_PARAM]
     elif base_class is not None:
+        # 当实例类参数是base_class的超集，取实例类与base_class参数的交集
         base_params = signature(base_class.__init__).parameters
         base_param_names = {k for k in base_params if k != INSTANCE_METHOD_DEFAULT_PARAM}
         param_names = [n for n in param_names if n in base_param_names]
