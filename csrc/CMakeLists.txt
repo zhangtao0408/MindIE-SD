@@ -128,3 +128,4 @@ target_link_libraries(PTAExtensionOPS PUBLIC
   ${ASCEND_PATH}/lib64/libnnopbase.so
   ${ASCEND_PATH}/lib64/libopapi.so
   )
+  
