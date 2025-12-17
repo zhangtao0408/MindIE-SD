@@ -1,13 +1,23 @@
 cmake_minimum_required(VERSION 3.10)
 
-project(PTAExtensionOPS)
+project(CSRC_EXTENSIONS)
 
 execute_process(
   COMMAND python3 -c "import site; print(site.getsitepackages()[0])"
   OUTPUT_VARIABLE python_site_packages_path
 )
 string(STRIP "${python_site_packages_path}" python_site_packages_path)
+
+set(PYTHON_PATH ${python_site_packages_path})
+
+
+if (NOT DEFINED ENV{ASCEND_HOME_PATH})
+    MESSAGE(FATAL_ERROR "Not defined ASCEND_HOME_PATH")
+endif()
+
 set(CMAKE_SKIP_RPATH TRUE)
+set(CMAKE_CXX_FLAGS_DEBUG "-fPIC -O0 -g -Wall")
+set(CMAKE_CXX_FLAGS_RELEASE "-fPIC -O2 -Wall")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-conversion-null")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-deprecated-declarations")
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -pipe -fstack-protector-strong")
@@ -30,6 +40,10 @@ set(CMAKE_EXE_LINKER_FLAGS "${CMAKE_EXE_LINKER_FLAGS} ${LD_FLAGS_GLOBAL} \
 link_directories(${PYTORCH_INSTALL_PATH}/lib)
 link_directories(${PYTORCH_NPU_INSTALL_PATH}/lib)
 link_directories($ENV{ASCEND_HOME_PATH}/lib64)
+link_directories(
+    ${PYTHON_PATH}/torch/lib/
+    ${PYTHON_PATH}/torch_npu/lib/
+)
 
 if(NOT "$ENV{ASCEND_CUSTOM_PATH}" STREQUAL "")
     set(ASCEND_PATH $ENV{ASCEND_CUSTOM_PATH})
@@ -38,9 +52,14 @@ else()
 endif()
 set(ACL_INCLUDE_DIRS ${ASCEND_PATH}/include)
 include_directories(
-  ${ACL_INCLUDE_DIRS}
-  ${ACL_INCLUDE_DIRS}/aclnn
-  )
+    ${PYTHON_PATH}/torch/include/torch/csrc/api/include
+    ${PYTHON_PATH}/torch/include
+    $ENV{ASCEND_HOME_PATH}/include/
+    ${PYTHON_PATH}/torch_npu/include/
+    ./
+    ${ACL_INCLUDE_DIRS}
+    ${ACL_INCLUDE_DIRS}/aclnn
+)
 
 add_library(PTAExtensionOPS SHARED
     ./plugin/register_ops.cpp
@@ -127,4 +146,15 @@ target_link_libraries(PTAExtensionOPS PUBLIC
   ${ASCEND_PATH}/lib64/libascendcl.so
   ${ASCEND_PATH}/lib64/libnnopbase.so
   ${ASCEND_PATH}/lib64/libopapi.so
-  )
+)
+
+find_package(PythonInterp REQUIRED)
+set(pybind11_DIR ${PYTHON_PATH}/pybind11/share/cmake/pybind11)
+find_package(pybind11 CONFIG REQUIRED)
+
+pybind11_add_module(share_memory ./share_memory/share_memory.cpp)
+target_compile_options(share_memory PRIVATE -D_GLIBCXX_USE_CXX11_ABI=${ABI})
+target_compile_features(share_memory PRIVATE cxx_std_17)
+target_link_libraries(share_memory PRIVATE
+    ascendcl stdc++ c10 torch_cpu torch_python torch_npu ${PYTHON_LIBRARIES}
+)
