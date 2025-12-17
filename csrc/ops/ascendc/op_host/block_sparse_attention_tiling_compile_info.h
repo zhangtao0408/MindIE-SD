@@ -26,7 +26,7 @@
 
 #include "register/op_def_registry.h"
 
-namespace optiling { 
+namespace optiling {
 
 struct BlockSparseAttentionCompileInfo {
     uint32_t aivNum;
