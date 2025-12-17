@@ -476,6 +476,10 @@ def eplb_greedy(responese, algorithm_type='A2A', device_to_expert = None, world_
         device_to_expert (dict): 每张卡上部署的专家列表
                           格式: {device_id: np.array([...])}
         algorithm_type (str): 根据不同场景分为 []
+        world_size (int): ep_size
+        expert_num (int): 全局专家个数
+        max_move (int): EX模式下最大移动专家数量
+        redundant (int): 冗余专家个数
     Returns:
         bool: 是否触发更新
         dict: 设备token转发路由
@@ -483,37 +487,32 @@ def eplb_greedy(responese, algorithm_type='A2A', device_to_expert = None, world_
         list: 每个设备上部署的最新专家列表
         tensor: 在EX(专家交换)场景下生成的专家交换张量，可与原专家分布张量做矩阵乘法后得到最新的专家分布
     """
+    LOAD_BALANCE_THRESHOLD = 100
+    COST_LOCAL = 1
+    COST_REMOTE = 10
     current_pattern = process_expert_num(responese, expert_num)
 
     update = True
     if (responese[0] == 0).all():
         update = False
 
-    MAX_MOVE_NUMBER = max_move
-    LOAD_BALANCE_THRESHOLD = 100
-
-    COST_LOCAL = 1
-    COST_REMOTE = 10
-
-    NUM_DEVICES = world_size
-    NUM_EXPERTS = expert_num
     expert_per_rank = (expert_num // world_size) + redundant
 
     # 2. 成本和资源约束
-    EXPERT_MEMS = {i: 1.0 for i in range(NUM_EXPERTS)}
-    DEVICE_MEMS = {i: expert_per_rank for i in range(NUM_DEVICES)}
+    expert_mems = {i: 1.0 for i in range(expert_num)}
+    device_mems = {i: expert_per_rank for i in range(world_size)}
 
     # 定义每个场景关联的算法服务
     HANDLERS = {
-        'A2A': A2ARedundantExpertService(NUM_DEVICES, NUM_EXPERTS, EXPERT_MEMS, DEVICE_MEMS, COST_LOCAL, COST_REMOTE,
-                                         MAX_MOVE_NUMBER, LOAD_BALANCE_THRESHOLD),
-        'AG': AGRedundantExpertService(NUM_DEVICES, NUM_EXPERTS, EXPERT_MEMS, DEVICE_MEMS, COST_LOCAL, COST_REMOTE,
-                                       MAX_MOVE_NUMBER, LOAD_BALANCE_THRESHOLD),
-        'EX': ExpertExchangeService(NUM_DEVICES, NUM_EXPERTS, EXPERT_MEMS, DEVICE_MEMS, COST_LOCAL, COST_REMOTE,
-                                       MAX_MOVE_NUMBER, LOAD_BALANCE_THRESHOLD)
+        'A2A': A2ARedundantExpertService(world_size, expert_num, expert_mems, device_mems, COST_LOCAL, COST_REMOTE,
+                                         max_move, LOAD_BALANCE_THRESHOLD),
+        'AG': AGRedundantExpertService(world_size, expert_num, expert_mems, device_mems, COST_LOCAL, COST_REMOTE,
+                                       max_move, LOAD_BALANCE_THRESHOLD),
+        'EX': ExpertExchangeService(world_size, expert_num, expert_mems, device_mems, COST_LOCAL, COST_REMOTE,
+                                       max_move, LOAD_BALANCE_THRESHOLD)
     }
     algorithm_service = HANDLERS.get(algorithm_type)
     result = algorithm_service.placement_greedy(current_pattern, device_to_expert)
-    device_indices, local_expert_indices, local_expert_list, expert_trans_tensor = process_final_placement(result, NUM_EXPERTS)
+    device_indices, local_expert_indices, local_expert_list, expert_trans_tensor = process_final_placement(result, expert_num)
     print(f"current_placement:{local_expert_list}")
     return update, device_indices, local_expert_indices, local_expert_list, expert_trans_tensor
