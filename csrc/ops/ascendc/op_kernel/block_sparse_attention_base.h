@@ -1263,8 +1263,10 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::GetSparsePa
         *nextTokens = actualSeqLengthKVPerBatch - actualSeqLengthPerBatch;
     }
     if (attentionMaskType == 4) {
-        *preTokens = (int32_t)tilingData->promptAttentionBaseParams.preTokens - actualSeqLengthKVPerBatch + actualSeqLengthPerBatch;
-        *nextTokens = (int32_t)tilingData->promptAttentionBaseParams.nextTokens + actualSeqLengthKVPerBatch - actualSeqLengthPerBatch;
+        *preTokens = (int32_t)tilingData->promptAttentionBaseParams.preTokens - actualSeqLengthKVPerBatch
+                    + actualSeqLengthPerBatch;
+        *nextTokens = (int32_t)tilingData->promptAttentionBaseParams.nextTokens + actualSeqLengthKVPerBatch
+                    - actualSeqLengthPerBatch;
     }
     preTokensPerBatch = *preTokens;
     nextTokensPerBatch = *nextTokens;

@@ -10,6 +10,9 @@
  * See the Mulan PSL v2 for more details.
  */
 
+#ifndef OPS_ERROR_H
+#define OPS_ERROR_H
+
 #pragma once
 
 #include "error_manager.h"
@@ -32,11 +35,12 @@
 #define OPS_REPORT_CUBE_INNER_ERR(OPS_DESC, ...) OPS_INNER_ERR_STUB("E69999", OPS_DESC, __VA_ARGS__)
 
 /* 条件报错 */
-// #define OPS_ERR_IF(COND, LOG_FUNC, EXPR) OPS_LOG_STUB_IF(COND, LOG_FUNC, EXPR)
-#define OPS_ERR_IF(COND, LOG_FUNC, EXPR){}
+#define OPS_ERR_IF(COND, LOG_FUNC, EXPR) {}
 #define OPS_LOG_I(OPS_DESC, ...) OPS_INNER_ERR_STUB("EZ9999", OPS_DESC, __VA_ARGS__)
 #define OPS_LOG_D(OPS_DESC, ...) OPS_INNER_ERR_STUB("EZ9999", OPS_DESC, __VA_ARGS__)
 #define OPS_LOG_W(OPS_DESC, ...) OPS_INNER_ERR_STUB("EZ9999", OPS_DESC, __VA_ARGS__)
 #define OPS_LOG_E(OPS_DESC, ...) OPS_INNER_ERR_STUB("EZ9999", OPS_DESC, __VA_ARGS__)
 #define OPS_LOG_E_WITHOUT_REPORT(OPS_DESC, ...) OPS_INNER_ERR_STUB(OPS_DESC, __VA_ARGS__)
 #define OPS_LOG_EVENT(OPS_DESC, ...) OPS_INNER_ERR_STUB(OPS_DESC, __VA_ARGS__)
+
+#endif  // OPS_ERROR_H

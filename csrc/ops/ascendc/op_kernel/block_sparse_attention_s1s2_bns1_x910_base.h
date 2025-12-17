@@ -91,17 +91,21 @@ struct GetMatmulConfig<MatMulType::MM_IBSHARE_NORM> {
 
 template <>
 struct GetMatmulConfig<MatMulType::MM_PA> {
-    static constexpr MatmulConfig mmcfg_value = GetNormalConfig(false, false, false, BatchMode::BATCH_LESS_THAN_L1, false);
+    static constexpr MatmulConfig mmcfg_value = GetNormalConfig(false, false, false,
+        BatchMode::BATCH_LESS_THAN_L1, false);
     static constexpr bool ibshare_value = false;
 };
 
 template <>
 struct GetMatmulConfig<MatMulType::MM_SP> {
-    static constexpr MatmulConfig mmcfg_value = GetNormalConfig(false, false, false, BatchMode::BATCH_LESS_THAN_L1, false);
+    static constexpr MatmulConfig mmcfg_value = GetNormalConfig(false, false, false,
+        BatchMode::BATCH_LESS_THAN_L1, false);
     static constexpr bool ibshare_value = false;
 };
 
-template <BSALayout L, typename T, typename U, typename O = T, typename KV_T = T, Mode M = Mode::HighPerformance, const MatMulType MM_TYPE_TMP = MatMulType::MM_SP, const bool F = false,  const MsdMode MSD_MODE = MsdMode::MSD_OFF, typename...Args>
+template <BSALayout L, typename T, typename U, typename O = T, typename KV_T = T, Mode M = Mode::HighPerformance,
+    const MatMulType MM_TYPE_TMP = MatMulType::MM_SP, const bool F = false,  const MsdMode MSD_MODE = MsdMode::MSD_OFF,
+    typename...Args>
 struct BSAType {
     using inputType = T;
     using maskType = U;
@@ -137,7 +141,7 @@ constexpr static uint32_t BSA_TEMP_BUFFER_SIZE_BYTE = 64 * 1024;
 
 
 struct BSAComputeParam {
-    uint32_t sInnerLoopIdx; //for debug
+    uint32_t sInnerLoopIdx; // for debug
     bool isFirstInnerIter;
     bool isSecondInnerIter;
     bool isLastInnerIter;
@@ -171,9 +175,10 @@ public:
     __aicore__ inline void Init(__gm__ uint8_t* query, __gm__ uint8_t* key,
                                 __gm__ uint8_t* value, __gm__ uint8_t* sparseMask,  __gm__ uint8_t* sparseCount,
                                 __gm__ uint8_t* pseShift, __gm__ uint8_t* attenMask,
-                                __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV, __gm__ uint8_t* blocktable,
-                                __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
-                                __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
+                                __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV,
+                                __gm__ uint8_t* blocktable, __gm__ uint8_t* queryPaddingSize,
+                                __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* keySharedPrefix,
+                                __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
                                 __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
                                 const BlockSparseAttentionTilingData* __restrict tiling,
                                 __gm__ uint8_t* gmTiling, TPipe* tPipe);
@@ -191,7 +196,8 @@ public:
     using pseShiftType = typename BlockSparseAttentionTypeTraits<T,BSAT::calcMode>::pseShiftType;
     using pseShiftCastType = typename BlockSparseAttentionTypeTraits<T,BSAT::calcMode>::pseShiftCastType;
 
-    using mmOutputType = typename AscendC::Conditional<BSAT::msdMode == MsdMode::MSD_ON, int32_t, mmOutputTypeTmp>::type;
+    using mmOutputType =
+        typename AscendC::Conditional<BSAT::msdMode == MsdMode::MSD_ON, int32_t, mmOutputTypeTmp>::type;
 
     static constexpr int32_t softmaxTypeByteNum = BYTE_BLOCK_BSA / sizeof(computeType);
     static constexpr FT BOOL_ATTEN_MASK_SCALAR_VALUE = -1000000000000.0f; 
@@ -199,9 +205,10 @@ public:
     static constexpr int32_t BSA_PARAMS_QUEUE_CAPBABILITY = 4;
 
     template <class SRC_T>
-    static __aicore__ void CopyND2NZ(const LocalTensor<SRC_T>& dst, const GlobalTensor<SRC_T>& src, const int row, const int col, const int height,
-                                    const int width, const int gCol, const int ndNum = 1, const int srcNdMatrixStride = 0,
-                                    const int dstNzMatrixStride = 1, const bool kAlignToC0Size = false, const int dstNzC0Stride = 0) {  // The minimum range of parameter values is 1.
+    static __aicore__ void CopyND2NZ(const LocalTensor<SRC_T>& dst, const GlobalTensor<SRC_T>& src, const int row,
+        const int col, const int height, const int width, const int gCol, const int ndNum = 1,
+        const int srcNdMatrixStride = 0, const int dstNzMatrixStride = 1, const bool kAlignToC0Size = false,
+        const int dstNzC0Stride = 0) {  // The minimum range of parameter values is 1.
         int64_t srcOffset = (int64_t)row * (int64_t)gCol + (int64_t)col;
         int32_t alignNum = 16;
         Nd2NzParams nd2nzParams;
@@ -224,14 +231,14 @@ public:
     }
 
     template <bool isLayoutBSH>
-    static __aicore__ void bmm1CopyB1Sparse(const LocalTensor<int8_t> &bMatrix, const __gm__ void *gm, int row, int col, int useK, int useN,
-                                        const uint64_t tilingPtr, const uint64_t dataPtr)
+    static __aicore__ void bmm1CopyB1Sparse(const LocalTensor<int8_t> &bMatrix, const __gm__ void *gm, int row,
+        int col, int useK, int useN, const uint64_t tilingPtr, const uint64_t dataPtr)
     {
         //* let kvconcat be torch.tensor([kvblock needcompute])
         //* [TILE]  : row=0, col=0, useK=64, useN=256 // [TILE] 256: row=1, col=0, useK=64, useN=256
         GlobalTensor<uint32_t> bmmLocalInfo;
         bmmLocalInfo.SetGlobalBuffer((__gm__ uint32_t *)dataPtr,  16);  // Align to 8
-       uint32_t ii = 0;
+        uint32_t ii = 0;
         // tilingData
         uint32_t sparseBlockSize = bmmLocalInfo.GetValue(ii++);  
         uint32_t kvHeadNum       = bmmLocalInfo.GetValue(ii++);  
@@ -267,7 +274,8 @@ public:
 
             baseRowOffsetInSingle = 0; 
             baseColOffsetInSingle = row * baseK; // headDim
-            CopyND2NZ(dst[copyFinishRowCnt * colElementCnt], src[curKvOffset], baseRowOffsetInSingle, baseColOffsetInSingle, copyRowCnt, useK, Kb, 1, 0, 1, true, useN);
+            CopyND2NZ(dst[copyFinishRowCnt * colElementCnt], src[curKvOffset], baseRowOffsetInSingle,
+                baseColOffsetInSingle, copyRowCnt, useK, Kb, 1, 0, 1, true, useN);
  
             copyFinishRowCnt += copyRowCnt;
             copyXthRowOfKvConcat += copyRowCnt;
@@ -275,8 +283,8 @@ public:
     }
 
     template <bool isLayoutBSH>
-    static __aicore__ void bmm2CopyB1Sparse(const LocalTensor<int8_t> &bMatrix, const __gm__ void *gm, int row, int col, int useK, int useN,
-                                        const uint64_t tilingPtr, const uint64_t dataPtr)
+    static __aicore__ void bmm2CopyB1Sparse(const LocalTensor<int8_t> &bMatrix, const __gm__ void *gm, int row,
+        int col, int useK, int useN, const uint64_t tilingPtr, const uint64_t dataPtr)
     {
         GlobalTensor<uint32_t> bmmLocalInfo;
         bmmLocalInfo.SetGlobalBuffer((__gm__ uint32_t *)dataPtr,  16); 
@@ -316,7 +324,8 @@ public:
 
             baseRowOffsetInSingle = 0;  // The offset of the current base starting point in single.
             baseColOffsetInSingle = col * baseN;
-            CopyND2NZ(dst[copyFinishRowCnt * colElementCnt], src[curKvOffset], baseRowOffsetInSingle, baseColOffsetInSingle, copyRowCnt, useN, N, 1, 0, 1, true, useK);
+            CopyND2NZ(dst[copyFinishRowCnt * colElementCnt], src[curKvOffset], baseRowOffsetInSingle,
+                baseColOffsetInSingle, copyRowCnt, useN, N, 1, 0, 1, true, useK);
 
             copyFinishRowCnt += copyRowCnt;
             copyXthRowOfKvConcat += copyRowCnt;
@@ -330,7 +339,8 @@ public:
     using bias1Type = MatmulType<TPosition::GM, CubeFormat::ND, mmBiasType>;
     using c1Type = MatmulType<TPosition::GM, CubeFormat::ND_ALIGN, mmOutputType>;
     static constexpr bool isBSH = (BSAT::layout == BSALayout::BSH); 
-    using PACBmm1 = Matmul<a1Type, b1Type, c1Type, bias1Type, BSAT::mmCFG, matmul::MatmulCallBackFunc<nullptr, nullptr, bmm1CopyB1Sparse<isBSH> >>;
+    using PACBmm1 = Matmul<a1Type, b1Type, c1Type, bias1Type, BSAT::mmCFG, matmul::MatmulCallBackFunc<nullptr,
+        nullptr, bmm1CopyB1Sparse<isBSH> >>;
      // PA doesn't need to carry in large packages temporarily.
     PACBmm1 mm;
     // define batchmatmul
@@ -338,7 +348,8 @@ public:
     using b2Type = MatmulType<TPosition::GM, CubeFormat::ND, MM_IN_T, false, LayoutMode::NONE, BSAT::ibShare>;
     using bias2Type = MatmulType<TPosition::GM, CubeFormat::ND, mmBiasType>;
     using c2Type = MatmulType<TPosition::GM, CubeFormat::ND, mmOutputType>;
-    using PACBmm2 = Matmul<a2Type, b2Type, c2Type, bias2Type, BSAT::mmCFG, matmul::MatmulCallBackFunc<nullptr, nullptr, bmm2CopyB1Sparse<isBSH> > >;
+    using PACBmm2 = Matmul<a2Type, b2Type, c2Type, bias2Type, BSAT::mmCFG, matmul::MatmulCallBackFunc<nullptr,
+        nullptr, bmm2CopyB1Sparse<isBSH> > >;
     PACBmm2 bmm2;
 
 protected:
@@ -465,7 +476,8 @@ protected:
     bool isActualLenDimsKVNull;
     uint32_t isKvContinuous = 0;
 
-    __aicore__ inline void Bmm2UpdateDivNoTail(LocalTensor<computeType>& bmm2ResPreUb, LocalTensor<float>& softmaxSumUb);
+    __aicore__ inline void Bmm2UpdateDivNoTail(LocalTensor<computeType>& bmm2ResPreUb,
+        LocalTensor<float>& softmaxSumUb);
 
     __aicore__ inline void UpdateVmul(LocalTensor<computeType>& softmaxExpUb);
 
@@ -475,7 +487,7 @@ protected:
 
         uint64_t copySize = this->preHeadParams->singleProcessSOuterSize * this->headSize;
 
-        int64_t attentionOutTokenOffset = 0;// nextTokensOffset * this->headSize;
+        int64_t attentionOutTokenOffset = 0; // nextTokensOffset * this->headSize;
 
         struct DataCopyParams dataCopyParams;
         dataCopyParams.blockCount = 1;
@@ -513,7 +525,8 @@ protected:
         int64_t nextTokensOffset = 0;
 
         CopyTransposeTiling transposeTilingData22 = tilingData->transposeTilingDataRect;
-        transposeTilingData22.srcShapeS = this->preHeadParams->singleProcessSOuterSize - preTokensOffset - nextTokensOffset;
+        transposeTilingData22.srcShapeS =
+            this->preHeadParams->singleProcessSOuterSize - preTokensOffset - nextTokensOffset;
         transposeTilingData22.invalidParamCopyTransposeTiling = 0;
         transposeParams.sIndex = transposeParams.sIndex + nextTokensOffset;
 
@@ -544,16 +557,17 @@ protected:
         int64_t multiSeqOffset = 0;
         int64_t queryLeftpaddingSize = 0; // this->GetQueryLeftPaddingSize(sIdx);
         if constexpr (BSAT::layout == BSALayout::BNSD) {
-            multiSeqOffset = (int64_t)sIdx * this->tilingData->promptAttentionBaseParams.seqSize * (int64_t)this->MultiHeadQ +
-                queryLeftpaddingSize * (int64_t)this->headSize; // BNSD
+            multiSeqOffset = (int64_t)sIdx * this->tilingData->promptAttentionBaseParams.seqSize *
+                (int64_t)this->MultiHeadQ + queryLeftpaddingSize * (int64_t)this->headSize; // BNSD
         } else {
-            multiSeqOffset = (int64_t)sIdx * this->tilingData->promptAttentionBaseParams.seqSize * (int64_t)this->MultiHeadQ +
-                queryLeftpaddingSize * (int64_t)this->MultiHeadQ; // BSH
+            multiSeqOffset = (int64_t)sIdx * this->tilingData->promptAttentionBaseParams.seqSize *
+                (int64_t)this->MultiHeadQ + queryLeftpaddingSize * (int64_t)this->MultiHeadQ; // BSH
         }
 
         if (this->tilingData->promptAttentionBaseParams.isBSNDOut) {
-            this->tailParams->multiSeqOffsetBSNDOut = (int64_t)sIdx * (int64_t)this->tilingData->promptAttentionBaseParams.seqSize *
-                (int64_t)this->MultiHeadQ + queryLeftpaddingSize * (int64_t)this->MultiHeadQ;
+            this->tailParams->multiSeqOffsetBSNDOut = (int64_t)sIdx *
+            (int64_t)this->tilingData->promptAttentionBaseParams.seqSize *
+            (int64_t)this->MultiHeadQ + queryLeftpaddingSize * (int64_t)this->MultiHeadQ;
         }
 
         return multiSeqOffset;
@@ -563,19 +577,21 @@ protected:
    __aicore__ inline TYPENAME_BSH_VOID LoopSOuterOffsetInit(int64_t seqListOffsetSize, int sIdx) {
 
         int64_t queryLeftpaddingSize = 0; // GetQueryLeftPaddingSize(sIdx);
-        int64_t kvLeftPaddingSize = 0; //GetKVLeftPaddingSize(sIdx);
+        int64_t kvLeftPaddingSize = 0; // GetKVLeftPaddingSize(sIdx);
 
         tensorACoreOffset = (int64_t)seqListOffsetSize +
                             (int64_t)this->tailParams->sOuterOffset * (int64_t)MultiHeadQ +
                             (int64_t)this->tailParams->batchNOffset * (int64_t)this->headSize;
         int64_t seqInnerOffsetSize;
         if (this->tilingData->promptAttentionBaseParams.isKVHasLeftPadding) {
-            seqInnerOffsetSize = ((int64_t)sIdx * (int64_t)tilingData->promptAttentionBaseParams.seqInnerSize + kvLeftPaddingSize) * (int64_t)MultiHeadKV;
+            seqInnerOffsetSize = ((int64_t)sIdx * (int64_t)tilingData->promptAttentionBaseParams.seqInnerSize +
+                                kvLeftPaddingSize) * (int64_t)MultiHeadKV;
         } else if (this->isKvContinuous == 1) {
             // This is the offset required from the GM of KV to the starting address of each batch. Each batch needs to be offset by the length of the entire previous batch.
             seqInnerOffsetSize =
                 tilingData->promptAttentionBaseParams.seqSize == tilingData->promptAttentionBaseParams.seqInnerSize ?
-                (seqListOffsetSize - (queryLeftpaddingSize * (int64_t)MultiHeadQ)) / headNumRatio : (int64_t)sIdx * (int64_t)tilingData->promptAttentionBaseParams.seqInnerSize * (int64_t)MultiHeadKV;
+                (seqListOffsetSize - (queryLeftpaddingSize * (int64_t)MultiHeadQ)) / headNumRatio : (int64_t)sIdx *
+                (int64_t)tilingData->promptAttentionBaseParams.seqInnerSize * (int64_t)MultiHeadKV;
         } else {
             // In the KV Tensorist scenario, we can directly set the GM of KV to the start address of the current batch, so the offset is always 0.
             seqInnerOffsetSize = 0;
@@ -597,27 +613,29 @@ protected:
         }
         uint32_t seq_stride = this->headSize;
 
-        int64_t queryLeftpaddingSize = 0;// GetQueryLeftPaddingSize(sIdx);
-        int64_t kvLeftPaddingSize = 0; //GetKVLeftPaddingSize(sIdx);
+        int64_t queryLeftpaddingSize = 0; // GetQueryLeftPaddingSize(sIdx);
+        int64_t kvLeftPaddingSize = 0; // GetKVLeftPaddingSize(sIdx);
         tensorACoreOffset = (int64_t)seqListOffsetSize + \
             (int64_t)this->tailParams->batchNOffset * (int64_t)head_stride_q + \
             (int64_t)this->tailParams->sOuterOffset * (int64_t)seq_stride;
         int64_t seqInnerOffsetSize;
         if (this->tilingData->promptAttentionBaseParams.isKVHasLeftPadding) {
-            seqInnerOffsetSize = (int64_t)sIdx * (int64_t)this->tilingData->promptAttentionBaseParams.seqInnerSize * (int64_t)MultiHeadKV +
-                (int64_t)kvLeftPaddingSize * (int64_t)this->headSize;
+            seqInnerOffsetSize = (int64_t)sIdx * (int64_t)this->tilingData->promptAttentionBaseParams.seqInnerSize *
+                (int64_t)MultiHeadKV + (int64_t)kvLeftPaddingSize * (int64_t)this->headSize;
         } else if (this->isKvContinuous == 1) {
             seqInnerOffsetSize =
                 tilingData->promptAttentionBaseParams.seqSize == tilingData->promptAttentionBaseParams.seqInnerSize ?
-                (seqListOffsetSize - (queryLeftpaddingSize * (int64_t)seq_stride)) / (int64_t)headNumRatio : (int64_t)sIdx * (int64_t)head_stride_kv *
-                (int64_t)tilingData->promptAttentionBaseParams.headNumSize / (int64_t)headNumRatio;
+                (seqListOffsetSize - (queryLeftpaddingSize * (int64_t)seq_stride)) / (int64_t)headNumRatio :
+                (int64_t)sIdx * (int64_t)head_stride_kv * (int64_t)tilingData->promptAttentionBaseParams.headNumSize /
+                (int64_t)headNumRatio;
         } else {
             seqInnerOffsetSize = 0;
         }
         tensorBCoreOffset = (int64_t)seqInnerOffsetSize + \
             (int64_t)this->tailParams->batchNOffset / (int64_t)headNumRatio * (int64_t)head_stride_kv;
         this->tailParams->attentionOutOffset = (int64_t)seqListOffsetSize + \
-            (int64_t)this->tailParams->batchNOffset * (int64_t)head_stride_q + (int64_t)this->tailParams->sOuterOffset * (int64_t)seq_stride;
+            (int64_t)this->tailParams->batchNOffset * (int64_t)head_stride_q +
+            (int64_t)this->tailParams->sOuterOffset * (int64_t)seq_stride;
 
     }
 
@@ -627,7 +645,7 @@ protected:
 
     __aicore__ inline void InitUb() {
         BSA_InitQueue(softmaxOutQueue, 1, 2 * tilingData->promptAttentionTensorSizeRect.softmaxMaxSize * sizeof(float));  // ! 128 * 4 * 8 * 2   = 8k
-        BSA_InitBuffer(softmaxExpBuf, tilingData->promptAttentionTensorSizeRect.softmaxExpSize * sizeof(computeType));//! 128 * 4 * 8  = 4k
+        BSA_InitBuffer(softmaxExpBuf, tilingData->promptAttentionTensorSizeRect.softmaxExpSize * sizeof(computeType)); //! 128 * 4 * 8  = 4k
         softmaxExpUb = softmaxExpBuf.Get<computeType>();
 
         auto bmm2ByteSize = tilingData->promptAttentionTensorSizeRect.bmm2ResUbSize * sizeof(mmOutputType);
@@ -636,8 +654,8 @@ protected:
         BSA_InitQueue(Bmm1Queue, 2, 32*1024); // ! 16 * 1024 * 2 * 2 = 64k
         BSA_InitBuffer(preBmm2Buf, bmm2ByteSize); 
         BSA_InitBuffer(causalBuf, this->sparseBlockSize * this->sparseBlockSize / 8); // ! 128*128 / 8 = 2k 
-        BSA_InitBuffer(sparseIdBuf, sizeof(int32_t) * 1024);  //!4k tot 18k
-        BSA_InitBuffer(taskBuf, sizeof(int32_t) * 1024);  //!4k tot 22k 
+        BSA_InitBuffer(sparseIdBuf, sizeof(int32_t) * 1024);  // !4k tot 18k
+        BSA_InitBuffer(taskBuf, sizeof(int32_t) * 1024);  // !4k tot 22k 
 
         blockIdUb = sparseIdBuf.Get<int32_t>();
         taskQid = taskBuf.Get<int16_t>();
@@ -655,10 +673,12 @@ template<typename BSAT>
 __aicore__ inline void BlockSparseAttentionS1s2Bns1X910Base<BSAT>::Init(__gm__ uint8_t* query, __gm__ uint8_t* key,
                                         __gm__ uint8_t* value, __gm__ uint8_t* sparseMask,  __gm__ uint8_t* sparseCount,
                                         __gm__ uint8_t* pseShift, __gm__ uint8_t* attenMask,
-                                        __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV, __gm__ uint8_t* blocktable,
-                                        __gm__ uint8_t* queryPaddingSize, __gm__ uint8_t* kvPaddingSize,
-                                        __gm__ uint8_t* keySharedPrefix, __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
-                                        __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse, __gm__ uint8_t* workspace,
+                                        __gm__ uint8_t* actualSeqLengths, __gm__ uint8_t* actualSeqLengthsKV,
+                                        __gm__ uint8_t* blocktable, __gm__ uint8_t* queryPaddingSize,
+                                        __gm__ uint8_t* kvPaddingSize, __gm__ uint8_t* keySharedPrefix,
+                                        __gm__ uint8_t* valueSharedPrefix, __gm__ uint8_t* actualSharedPrefixLen,
+                                        __gm__ uint8_t* attentionOut, __gm__ uint8_t* softmaxLse,
+                                        __gm__ uint8_t* workspace,
                                         const BlockSparseAttentionTilingData* __restrict tiling,
                                         __gm__ uint8_t* gmTiling, TPipe* tPipe) {
     tmp_block_idx = GetBlockIdx();
@@ -702,11 +722,13 @@ __aicore__ inline void BlockSparseAttentionS1s2Bns1X910Base<BSAT>::Init(__gm__ u
     isActualLenDimsNull = true;
     isActualLenDimsKVNull = true;
     if (!tilingData->promptAttentionBaseParams.isActualSeqLengthsNull) {
-        actualSeqLengthsGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengths, tilingData->promptAttentionBaseParams.batchSize);
+        actualSeqLengthsGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengths,
+        tilingData->promptAttentionBaseParams.batchSize);
         isActualLenDimsNull = false;
     }
     if (!tilingData->promptAttentionBaseParams.isActualSeqLengthsKVNull) {
-        actualSeqLengthsKVGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengthsKV, tilingData->promptAttentionBaseParams.batchSize);
+        actualSeqLengthsKVGm.SetGlobalBuffer((__gm__ int64_t*)actualSeqLengthsKV,
+        tilingData->promptAttentionBaseParams.batchSize);
         isActualLenDimsKVNull = false;
     }
 
@@ -779,7 +801,8 @@ __aicore__ inline void BlockSparseAttentionS1s2Bns1X910Base<BSAT>::Bmm2UpdateDiv
         bmm2DivUb = bmm2ResPreUb;
     }
     for (int i = 0; i < loop; i++) {
-        Div(bmm2DivUb[i * REPEAT_DATA_NUM], bmm2DivUb[i * REPEAT_DATA_NUM], softmaxSumUb, REPEAT_DATA_NUM, params->singleProcessSOuterSize, repeatParams);
+        Div(bmm2DivUb[i * REPEAT_DATA_NUM], bmm2DivUb[i * REPEAT_DATA_NUM], softmaxSumUb, REPEAT_DATA_NUM,
+            params->singleProcessSOuterSize, repeatParams);
     }
     if (remain) {
         Div(bmm2DivUb[loop * REPEAT_DATA_NUM], bmm2DivUb[loop * REPEAT_DATA_NUM], softmaxSumUb,
@@ -837,8 +860,8 @@ __aicore__ inline void BlockSparseAttentionS1s2Bns1X910Base<BSAT>::GetSingleCore
 
         this->tailParams->singleProcessSInnerSize = tilingData->promptAttentionSingleCoreParams.singleProcessSInnerSize;
         singleProcessSOuterSizeWhole = tilingData->promptAttentionSingleCoreParams.singleProcessSOuterSize;
-        MultiHeadQ = this->headSize * tilingData->promptAttentionBaseParams.headNumSize;// qH
-        MultiHeadKV = MultiHeadQ / headNumRatio;// kvH
+        MultiHeadQ = this->headSize * tilingData->promptAttentionBaseParams.headNumSize; // qH
+        MultiHeadKV = MultiHeadQ / headNumRatio; // kvH
         singleProcessSOuterSizeTail = (actualSeqLengthPerBatch % singleProcessSOuterSizeWhole != 0) ?  actualSeqLengthPerBatch % singleProcessSOuterSizeWhole : singleProcessSOuterSizeWhole;
 
         this->tailParams->actualSeqLengthPerBatch = actualSeqLengthPerBatch;

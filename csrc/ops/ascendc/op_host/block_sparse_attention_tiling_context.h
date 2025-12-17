@@ -123,7 +123,8 @@ struct ContextParamsForBSATiling {
     uint32_t isBSNDOut = 0;
     const bool *softmaxLseFlag = nullptr;
     bool isSoftMaxLseEnable = false;
-    uint32_t fromTilingSink = 0; // Flag indicating whether it is the step to enter the workspace calculation from tiling sinking
+    // Flag indicating whether it is the step to enter the workspace calculation from tiling sinking
+    uint32_t fromTilingSink = 0;
     bool hasKeyAntiquantScale = 0;
     bool hasValueAntiquantScale = 0;
     uint32_t isMsd = 0;
