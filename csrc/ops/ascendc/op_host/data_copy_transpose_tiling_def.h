@@ -10,8 +10,10 @@
  * See the Mulan PSL v2 for more details.
  */
 
-#pragma once
+#ifndef DATA_COPY_TRANSPOSE_TILING_DEF_H
+#define DATA_COPY_TRANSPOSE_TILING_DEF_H
 
+#pragma once
 #include <cstdint>
 #include <register/tilingdata_base.h>
 
@@ -38,3 +40,4 @@ END_TILING_DATA_DEF;
 REGISTER_TILING_DATA_CLASS(CopyTransposeTilingOp, CopyTransposeTiling)
 
 } // namespace optiling
+#endif  // DATA_COPY_TRANSPOSE_TILING_DEF_H

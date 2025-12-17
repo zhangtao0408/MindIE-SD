@@ -102,7 +102,8 @@ constexpr uint32_t PSE_SHIFT_DIM = 4;
 constexpr uint32_t ATTENTION_MASK_DIM2 = 2;
 constexpr uint32_t ATTENTION_MASK_DIM3 = 3;
 constexpr uint32_t ATTENTION_MASK_DIM4 = 4;
-constexpr int32_t BLOCK_SIZE_BASE = 128;  // The current requirement is a multiple of 128, and to prevent cross block handling, the mm base is also set to 128.
+// The current requirement is a multiple of 128, and to prevent cross block handling, the mm base is also set to 128.
+constexpr int32_t BLOCK_SIZE_BASE = 128;
 constexpr int32_t BLOCK_SIZE_MAX = 512;
 constexpr int32_t LONG_SEQ_ALIBI_LEN = 256;
 
@@ -303,38 +304,36 @@ unsigned int Align32(unsigned int num) {
 }
 
 BlockSparseAttentionCompileInfo* GetGMMCompileInfoPtr(const gert::TilingContext* context) {
-  static BlockSparseAttentionCompileInfo compileInfo;
-  static bool init = false;
-  if (init) { return &compileInfo; }
-  init = true;
+    static BlockSparseAttentionCompileInfo compileInfo;
+    static bool init = false;
+    if (init) { return &compileInfo; }
+    init = true;
 
-  fe::PlatFormInfos* platformInfoPtr = context->GetPlatformInfo();
-//   OPS_LOG_E_IF_NULL(context, platformInfoPtr, return nullptr);
-  auto compileInfoPtr = &compileInfo;
+    fe::PlatFormInfos* platformInfoPtr = context->GetPlatformInfo();
+    auto compileInfoPtr = &compileInfo;
 
-  auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
-  compileInfoPtr->aicNum = ascendcPlatform.GetCoreNumAic();
-  compileInfoPtr->aivNum = ascendcPlatform.GetCoreNumAiv();
-  compileInfoPtr->socShortName = ascendcPlatform.GetSocVersion();
-  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, compileInfoPtr->ubSize);
-  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, compileInfoPtr->l1Size);
-  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_A, compileInfoPtr->l0ASize);
-  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_B, compileInfoPtr->l0BSize);
-  ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, compileInfoPtr->l0CSize);
-//   ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L2, compileInfoPtr->l2Size);
+    auto ascendcPlatform = platform_ascendc::PlatformAscendC(platformInfoPtr);
+    compileInfoPtr->aicNum = ascendcPlatform.GetCoreNumAic();
+    compileInfoPtr->aivNum = ascendcPlatform.GetCoreNumAiv();
+    compileInfoPtr->socShortName = ascendcPlatform.GetSocVersion();
+    ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::UB, compileInfoPtr->ubSize);
+    ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L1, compileInfoPtr->l1Size);
+    ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_A, compileInfoPtr->l0ASize);
+    ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_B, compileInfoPtr->l0BSize);
+    ascendcPlatform.GetCoreMemSize(platform_ascendc::CoreMemType::L0_C, compileInfoPtr->l0CSize);
 
-  OPS_ERR_IF((compileInfoPtr->aicNum == 0 || compileInfoPtr->aivNum == 0 || compileInfoPtr->ubSize == 0 || \
-             compileInfoPtr->l1Size == 0 || compileInfoPtr->l0CSize == 0 || compileInfoPtr->l0ASize == 0 || \
-             compileInfoPtr->l0BSize == 0),
-             OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
-             "platform info is invalid, aicNum=%u, aivNum=%u, ubSize=%lu, l1Size=%lu, l0CSize=%lu, l0ASize=%lu, l0BSize=%lu",
-             compileInfoPtr->aicNum, compileInfoPtr->aivNum, compileInfoPtr->ubSize, compileInfoPtr->l1Size,
-             compileInfoPtr->l0CSize, compileInfoPtr->l0ASize, compileInfoPtr->l0BSize),
-             return nullptr);
+    OPS_ERR_IF((compileInfoPtr->aicNum == 0 || compileInfoPtr->aivNum == 0 || compileInfoPtr->ubSize == 0 || \
+                compileInfoPtr->l1Size == 0 || compileInfoPtr->l0CSize == 0 || compileInfoPtr->l0ASize == 0 || \
+                compileInfoPtr->l0BSize == 0),
+                OPS_REPORT_VECTOR_INNER_ERR(context->GetNodeName(),
+                "platform info is invalid, aicNum=%u, aivNum=%u, ubSize=%lu, l1Size=%lu, l0CSize=%lu, l0ASize=%lu, l0BSize=%lu",
+                compileInfoPtr->aicNum, compileInfoPtr->aivNum, compileInfoPtr->ubSize, compileInfoPtr->l1Size,
+                compileInfoPtr->l0CSize, compileInfoPtr->l0ASize, compileInfoPtr->l0BSize),
+                return nullptr);
 
-  OPS_LOG_I(context->GetNodeName(), "Parse compile info success, soc: %d",
-            static_cast<int>(compileInfoPtr->socShortName));
-  return compileInfoPtr;
+    OPS_LOG_I(context->GetNodeName(), "Parse compile info success, soc: %d",
+                static_cast<int>(compileInfoPtr->socShortName));
+    return compileInfoPtr;
 }
 
 static uint32_t PromptGcd(uint32_t a, uint32_t b)
@@ -355,13 +354,18 @@ std::string GetPfaDataTypeStr(ge::DataType type) {
     return g_strDataTypePfa.at(findDype);
 }
 
-static ge::graphStatus ConvertContextToBSAParams(gert::TilingContext* context, ContextParamsForBSATiling& contextKeyParams, BlockSparseAttentionTilingData& tilingData)
+static ge::graphStatus ConvertContextToBSAParams(gert::TilingContext* context,
+    ContextParamsForBSATiling& contextKeyParams, BlockSparseAttentionTilingData& tilingData)
 {
     contextKeyParams.opName = context->GetNodeName();
-    bool inputOutputIsNullPtr = (context->GetInputDesc(QUERY_INDEX) == nullptr) || (context->GetInputDesc(KEY_INDEX) == nullptr) ||
-                                (context->GetInputDesc(VALUE_INDEX) == nullptr) || (context->GetOutputDesc(ATTENTION_OUT_INDEX) == nullptr) ||
-                                (context->GetInputShape(QUERY_INDEX) == nullptr) || (context->GetInputShape(KEY_INDEX) == nullptr) ||
-                                (context->GetInputShape(VALUE_INDEX) == nullptr) || (context->GetOutputShape(ATTENTION_OUT_INDEX) == nullptr);
+    bool inputOutputIsNullPtr = (context->GetInputDesc(QUERY_INDEX) == nullptr) ||
+                                (context->GetInputDesc(KEY_INDEX) == nullptr) ||
+                                (context->GetInputDesc(VALUE_INDEX) == nullptr) ||
+                                (context->GetOutputDesc(ATTENTION_OUT_INDEX) == nullptr) ||
+                                (context->GetInputShape(QUERY_INDEX) == nullptr) ||
+                                (context->GetInputShape(KEY_INDEX) == nullptr) ||
+                                (context->GetInputShape(VALUE_INDEX) == nullptr) ||
+                                (context->GetOutputShape(ATTENTION_OUT_INDEX) == nullptr);
     OPS_ERR_IF(inputOutputIsNullPtr,
                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "q, k, v or attenOut is nullptr!"),
                 return ge::GRAPH_FAILED);
@@ -369,12 +373,8 @@ static ge::graphStatus ConvertContextToBSAParams(gert::TilingContext* context, C
     contextKeyParams.isKvContinuous = 1;
     contextKeyParams.emptyTensor = 0;
     contextKeyParams.fromTilingSink = 0;
-    // contextKeyParams.pseShift = context->GetOptionalInputTensor(PSE_SHIFT_INDEX);
-    // contextKeyParams.attentionMask = context->GetOptionalInputTensor(ATTEN_MASK_INDEX);
     contextKeyParams.actualSeqenceLengthQ = context->GetOptionalInputTensor(ACTUAL_SEQ_Q_INDEX);
     contextKeyParams.actualSeqenceLengthKV = context->GetOptionalInputTensor(ACTUAL_SEQ_KV_INDEX);
-    // contextKeyParams.antiquantScale = context->GetOptionalInputTensor(ANTIQUANT_SCALE_INDEX);
-    // contextKeyParams.antiquantOffset = context->GetOptionalInputTensor(ANTIQUANT_OFFSET_INDEX);
     contextKeyParams.sparseMask = context->GetOptionalInputTensor(SPARSE_MASK_INDEX); // sparse_mask
     contextKeyParams.sparseCntTable = context->GetOptionalInputTensor(SPARSE_CNT_TABLE_INDEX); // sparse_cnt_table
 
@@ -393,15 +393,6 @@ static ge::graphStatus ConvertContextToBSAParams(gert::TilingContext* context, C
     contextKeyParams.queryInputShape = context->GetInputShape(QUERY_INDEX);
     contextKeyParams.keyInputShape = context->GetInputShape(KEY_INDEX);
     contextKeyParams.valueInputShape = context->GetInputShape(VALUE_INDEX);
-    // contextKeyParams.pseShiftShape = context->GetOptionalInputShape(PSE_SHIFT_INDEX);
-    // contextKeyParams.attentionMaskShape = context->GetOptionalInputShape(ATTEN_MASK_INDEX);
-    // contextKeyParams.deqScale1Shape = context->GetOptionalInputShape(DEQ_SCALE1_INDEX);
-    // contextKeyParams.scale1Shape = context->GetOptionalInputShape(QUANT_SCALE1_INDEX);
-    // contextKeyParams.deqScale2Shape = context->GetOptionalInputShape(DEQ_SCALE2_INDEX);
-    // contextKeyParams.scale2Shape = context->GetOptionalInputShape(QUANT_SCALE2_INDEX);
-    // contextKeyParams.offset2Shape = context->GetOptionalInputShape(QUANT_OFFSET2_INDEX);
-    // contextKeyParams.antiquantScaleShape = context->GetOptionalInputShape(ANTIQUANT_SCALE_INDEX);
-    // contextKeyParams.antiquantOffsetShape = context->GetOptionalInputShape(ANTIQUANT_OFFSET_INDEX);
     contextKeyParams.sparseMaskShape = context->GetOptionalInputShape(SPARSE_MASK_INDEX);
     contextKeyParams.outputShape = context->GetOutputShape(0);
     auto attrs = context->GetAttrs();
@@ -411,10 +402,10 @@ static ge::graphStatus ConvertContextToBSAParams(gert::TilingContext* context, C
 
     tilingData.promptAttentionBaseParams.set_causal(*contextKeyParams.causal);
     tilingData.promptAttentionBaseParams.set_sparseSize(*contextKeyParams.sparseSize);
-    if (contextKeyParams.sparseMaskShape != nullptr){
+    if (contextKeyParams.sparseMaskShape != nullptr) {
         auto origin_shape2 = contextKeyParams.sparseMaskShape->GetOriginShape();
         auto dim_num = origin_shape2.GetDimNum();
-        if ( dim_num > 3){
+        if ( dim_num > 3) {
             auto s1 = origin_shape2.GetDim(2);
             auto s2 = origin_shape2.GetDim(3);
             tilingData.promptAttentionBaseParams.set_sparseMaskS1(s1);
@@ -459,13 +450,17 @@ void BlockSparseAttentionTiling::UpdateTilingKeyFlag(ContextParamsForBSATiling& 
     auto kvDtype = contextKeyParams.kDataType;
 
     if ((queryDtype == ge::DT_FLOAT16) && (kvDtype == ge::DT_INT8) && !(enableMsd)) {
-        binaryFlag += 8;    // 4bit flag bit, the leftmost side indicates whether to perform inverse quantization operation, with a corresponding value of 2**3 = 8, and the remaining 3bit is reserved
+        // 4bit flag bit, the leftmost side indicates whether to perform inverse quantization operation,
+        // with a corresponding value of 2**3 = 8, and the remaining 3bit is reserved
+        binaryFlag += 8;
     }
-    tilingKey += (binaryFlag * 100000000000); // If inverse quantization is performed, tilingKey should increase by 8*100000000000.
+    // If inverse quantization is performed, tilingKey should increase by 8*100000000000.
+    tilingKey += (binaryFlag * 100000000000);
     return;
 }
 
-bool BlockSparseAttentionTiling::GetApiTmpSize(const uint32_t sOuterFactor, const uint32_t sInnerFactor, const uint32_t typeByteSize)
+bool BlockSparseAttentionTiling::GetApiTmpSize(const uint32_t sOuterFactor, const uint32_t sInnerFactor,
+    const uint32_t typeByteSize)
 {
     auto tmpShape = Shape({sOuterFactor, sInnerFactor});
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
@@ -489,13 +484,13 @@ size_t BlockSparseAttentionTiling::GetBSAWorkSpaceSize(BlockSparseAttentionTilin
     const uint64_t defaultSysWorkspaceSize910B = 16U * 1024U * 1024U;
     uint64_t maxSpmSize = tilingData.promptAttentionTensorSizeRect.get_spmTmpSize();
     sysWorkspaceSize = defaultSysWorkspaceSize910B;  // sys workspace size default value
-    // if (tilingMod == TilingMod::CVDIFF) 
     int64_t mm1ResSize = tilingData.promptAttentionSingleCoreParams.get_singleProcessSOuterSize() * \
                             tilingData.promptAttentionSingleCoreParams.get_singleProcessSInnerSize();
     int64_t mm2ResSize = tilingData.promptAttentionSingleCoreParams.get_singleProcessSOuterSize() * \
                             tilingData.promptAttentionBaseParams.get_headSize();
     workspaceSize = sysWorkspaceSize + coreNum * sizeof(float) * (maxSpmSize + mm1ResSize * NUM_2 + mm2ResSize * NUM_2);
-    workspaceSize += static_cast<uint64_t>(coreNum) * 2 * 2 * 64;  // 2 bmm, db, ensure alignment of each structure 64B, dcci cacheline needs to
+    // 2 bmm, db, ensure alignment of each structure 64B, dcci cacheline needs to
+    workspaceSize += static_cast<uint64_t>(coreNum) * 2 * 2 * 64;
     return workspaceSize;
     
 }
@@ -512,7 +507,8 @@ ge::graphStatus BlockSparseAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
     tilingKey += (tilingMod == TilingMod::CVDIFF) || (isSOuterNoTail && isSInnerNoTail && isDNoTail) ? 0U : 1U;
     tilingKey += inputDataType == ge::DT_BF16 ? 100U : 0U;     // When the input qkv is BF16, add 100.
     tilingKey += inputDataType == ge::DT_INT8 ? 200U : 0U;     // When the input qkv is INT8, add 200.
-    tilingKey += tilingMod == TilingMod::CVDIFF ? 1002U : 0U;   // 1002: Add 1000 when using CV diff; Without distinguishing between tail and no tail, add 2 uniformly.
+    // 1002: Add 1000 when using CV diff; Without distinguishing between tail and no tail, add 2 uniformly.
+    tilingKey += tilingMod == TilingMod::CVDIFF ? 1002U : 0U;
     tilingKey += outputDataType == ge::DT_INT8 ? 20000U : 0U;   // When output is INT8, add 20000.
 
     if (!useNewTiling) {
@@ -525,13 +521,25 @@ ge::graphStatus BlockSparseAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
     // The KV cache inverse quantization for CV diff currently only handles the case where Q in the CV diff template is FP16.
     if ((inputDataType == ge::DT_FLOAT16 || inputDataType == ge::DT_BF16) && (tilingMod == TilingMod::CVDIFF)) {
         tilingKey = 1012;    // 1012：CV diff, +1000; new_tiling, +10; not distinguishing between tail and total, +2.
-        tilingKey += ((inputDataType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) || (enableMsd && contextKeyParams.inputDataType == ge::DT_FLOAT16 && contextKeyParams.kDataType == ge::DT_INT8) ? 600 : 0;  // fp16 high precision mode, regarded as a type 600.
-        tilingKey += (inputDataType == ge::DT_BF16) ? 100 : 0;    // 100: bf16
-        tilingKey += (outputDataType == ge::DT_BF16) ? 10000 : 0; // When the output dtype is bf16, tilingKey should increase by 10000.
-        tilingKey += (outputDataType == ge::DT_INT8) ? 20000 : 0; // 20000: The situation of outputDataType == ge::DT_INT8
-        tilingKey += ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::SH) || (inputLayout == InputLayout::BSND)) ? 100000 : 0;   // When the inputLayout is BSH, SH or BSND, plus 100000.
-        tilingKey += ((splitCoreMode != SplitCoreMode::SPLIT_NBS_CUBE && splitCoreMode != SplitCoreMode::SPLIT_ONEN_CUBE) && enableMatmulNorm ? 1000000 : 0);  // Only enable matmul tiling optimization, do not enable l1reuse, add 1000000, mutually exclusive with the following situation of 2000000.
-        tilingKey += ((splitCoreMode == SplitCoreMode::SPLIT_NBS_CUBE || splitCoreMode == SplitCoreMode::SPLIT_ONEN_CUBE) ? 2000000 : 0);   // l1reuse defaults to enabling matmul tiling optimization, with an additional 2000000, which is mutually exclusive from the 1000000 situation mentioned above.
+        tilingKey += ((inputDataType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) ||
+                    (enableMsd && contextKeyParams.inputDataType == ge::DT_FLOAT16 &&
+                    // fp16 high precision mode, regarded as a type 600.
+                    contextKeyParams.kDataType == ge::DT_INT8) ? 600 : 0;
+        tilingKey += (inputDataType == ge::DT_BF16) ? 100 : 0; // 100: bf16
+        // When the output dtype is bf16, tilingKey should increase by 10000.
+        tilingKey += (outputDataType == ge::DT_BF16) ? 10000 : 0;
+        // 20000: The situation of outputDataType == ge::DT_INT8
+        tilingKey += (outputDataType == ge::DT_INT8) ? 20000 : 0;
+        tilingKey += ((inputLayout == InputLayout::BSH) || (inputLayout == InputLayout::SH) ||
+                    // When the inputLayout is BSH, SH or BSND, plus 100000.
+                    (inputLayout == InputLayout::BSND)) ? 100000 : 0;
+        tilingKey += ((splitCoreMode != SplitCoreMode::SPLIT_NBS_CUBE &&
+                    splitCoreMode != SplitCoreMode::SPLIT_ONEN_CUBE) &&
+                    // Only enable matmul tiling optimization, do not enable l1reuse, add 1000000,
+                    // mutually exclusive with the following situation of 2000000.
+                    enableMatmulNorm ? 1000000 : 0);
+        tilingKey += ((splitCoreMode == SplitCoreMode::SPLIT_NBS_CUBE ||
+                    splitCoreMode == SplitCoreMode::SPLIT_ONEN_CUBE) ? 2000000 : 0);   // l1reuse defaults to enabling matmul tiling optimization, with an additional 2000000, which is mutually exclusive from the 1000000 situation mentioned above.
         UpdateTilingKeyFlag(contextKeyParams, tilingKey);         // Determine whether to perform inverse quantization and generate a binary number by combining it with the remaining reserved bits, and take its decimal representation.
     }
 
@@ -597,15 +605,23 @@ void BlockSparseAttentionTiling::SetSplitCoreMode(BlockSparseAttentionTilingData
     int64_t preTokensLeftUp = 0;
     int64_t nextTokensLeftUp = 0;
 
-    bool enableLeftPadding = ((contextKeyParamsPtr->queryPaddingSize != nullptr) || (contextKeyParamsPtr->kvPaddingSize != nullptr));
+    bool enableLeftPadding = ((contextKeyParamsPtr->queryPaddingSize != nullptr) ||
+                            (contextKeyParamsPtr->kvPaddingSize != nullptr));
     bool enableRingAttention = (contextKeyParamsPtr->isSoftMaxLseEnable == true);
 
     GetPreNextTokensLeftUp(tilingData, actualSeqLength, actualSeqLengthKV, preTokensLeftUp, nextTokensLeftUp);
-    bool inputTypeFp16 = (inputType == ge::DT_FLOAT16) && (contextKeyParamsPtr->kDataType == ge::DT_FLOAT16) && (outputType == ge::DT_FLOAT16);
-    bool inputTypeBf16 = (inputType == ge::DT_BF16) && (contextKeyParamsPtr->kDataType == ge::DT_BF16) && (outputType == ge::DT_BF16);
-    bool baseCond = (d == MATMUL_NORM_MIN_HEADSIZE) && (inputTypeFp16 || inputTypeBf16) && (usePseShift == 0) && !isKVHasPrefix &&
-        !enableLeftPadding && !enableRingAttention && (baseParams->get_isActualSeqLengthsNull() == 1) && (baseParams->get_isActualSeqLengthsKVNull() == 1) &&
-        (contextKeyParamsPtr->isKvContinuous == 1) && (actualSeqLength == actualSeqLengthKV) && (tilingMod == TilingMod::CVDIFF);
+    bool inputTypeFp16 = (inputType == ge::DT_FLOAT16) &&
+                        (contextKeyParamsPtr->kDataType == ge::DT_FLOAT16) &&
+                        (outputType == ge::DT_FLOAT16);
+    bool inputTypeBf16 = (inputType == ge::DT_BF16) &&
+                        (contextKeyParamsPtr->kDataType == ge::DT_BF16) &&
+                        (outputType == ge::DT_BF16);
+    bool baseCond = (d == MATMUL_NORM_MIN_HEADSIZE) && (inputTypeFp16 || inputTypeBf16) &&
+                    (usePseShift == 0) && !isKVHasPrefix && !enableLeftPadding &&
+                    !enableRingAttention && (baseParams->get_isActualSeqLengthsNull() == 1) &&
+                    (baseParams->get_isActualSeqLengthsKVNull() == 1) &&
+                    (contextKeyParamsPtr->isKvContinuous == 1) &&
+                    (actualSeqLength == actualSeqLengthKV) && (tilingMod == TilingMod::CVDIFF);
     bool enableOneNByCubeToken = true;
     bool enableNBSByCubeToken = true;
     if (contextKeyParamsPtr->attentionMask != nullptr) {
@@ -616,7 +632,8 @@ void BlockSparseAttentionTiling::SetSplitCoreMode(BlockSparseAttentionTilingData
     }
     bool enableOneNByCubeSeqMode = actualSeqLength >= seq16K && (b * n >= 12);  // 12 : b * n should be more than 12.
     bool enableNBSByCubeSeqMode = actualSeqLength >= seq3K && (b * n * sOuterLoopByCube >= coreNum);
-    bool noBalance = (baseParams->get_headNumRatio() != 1 || b != 1 || tilingData.promptAttentionInitOutputParams.get_needInit()) ||
+    bool noBalance = (baseParams->get_headNumRatio() != 1 || b != 1 ||
+                     tilingData.promptAttentionInitOutputParams.get_needInit()) ||
                      (actualSeqLength >= seq8K && contextKeyParamsPtr->attentionMask == nullptr);
     if (baseCond && enableOneNByCubeToken && enableOneNByCubeSeqMode) {
         splitCoreMode = SplitCoreMode::SPLIT_ONEN_CUBE;
@@ -741,15 +758,18 @@ ge::graphStatus BlockSparseAttentionTiling::CheckKeyValueParamsConsistency(const
 
     OPS_ERR_IF(contextKeyParams.kDataType != contextKeyParams.vDataType,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "tensor key dtype(%d) must be consistent with tensor value dtype(%d)!", contextKeyParams.kDataType, contextKeyParams.vDataType),
+                    "tensor key dtype(%d) must be consistent with tensor value dtype(%d)!", contextKeyParams.kDataType,
+                    contextKeyParams.vDataType),
                     return ge::GRAPH_FAILED);
     OPS_ERR_IF(keyDimNum != valueDimNum,
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "tensor key shape dimNum(%u) must be consistent with tensor value shape dimNum(%u)!", keyDimNum, valueDimNum),
+                    "tensor key shape dimNum(%u) must be consistent with tensor value shape dimNum(%u)!",
+                    keyDimNum, valueDimNum),
                     return ge::GRAPH_FAILED);
     OPS_ERR_IF((keyDimNum < INPUT_QKV_SHAPE_MIN_DIMS) || (keyDimNum > INPUT_QKV_SHAPE_MAX_DIMS),
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-                    "tensor key shape dimNum(%u) is invalid! Only support range [%u, %u]", keyDimNum, INPUT_QKV_SHAPE_MIN_DIMS, INPUT_QKV_SHAPE_MAX_DIMS),
+                    "tensor key shape dimNum(%u) is invalid! Only support range [%u, %u]", keyDimNum,
+                    INPUT_QKV_SHAPE_MIN_DIMS, INPUT_QKV_SHAPE_MAX_DIMS),
                     return ge::GRAPH_FAILED);
     return ge::GRAPH_SUCCESS;
 }
@@ -759,7 +779,7 @@ bool BlockSparseAttentionTiling::BlockSparseAttentionCheckBmm1(BlockSparseAttent
     uint32_t sOuterFactor, uint32_t sInnerFactor, bool allGM, bool autoBaseMNK) {
     int32_t ret = 0;
     matmul_tiling::MatmulApiTiling bmm1(ascendPlatformInfo);
-      { // 910b
+    { // 910b
         matmul_tiling::DataType bmm1InputType = matmul_tiling::DataType::DT_FLOAT16;
         matmul_tiling::DataType bmm1OutputType = matmul_tiling::DataType::DT_FLOAT16;
         GetMatMulType(bmm1InputType, bmm1OutputType);
@@ -809,48 +829,11 @@ bool BlockSparseAttentionTiling::BlockSparseAttentionCheckBmm1(BlockSparseAttent
 
 
     ret = bmm1.GetTiling(bmm1TilingData);
-    // if (autoBaseMNK) {
-        // if (enableMatmulNorm || splitCoreMode == SplitCoreMode::SPLIT_NBS_CUBE || splitCoreMode == SplitCoreMode::SPLIT_ONEN_CUBE) {
-        //     uint32_t baseM = std::min(uint32_t(128), sOuterFactor);
-        //     uint32_t baseN = std::min(uint32_t(128), sInnerFactor);
-        //     uint32_t baseK = 128U;
-        //     ret = bmm1.SetFixSplit(baseM, baseN, baseK);
-        //     OPS_ERR_IF(ret != 0,
-        //                OPS_REPORT_VECTOR_INNER_ERR("BlockSparseAttention", "bmm1 SetFixSplit failed, ret = %d!", ret),
-        //                return false);
-        //     ret = bmm1.GetTiling(bmm1TilingData);
-        // } else {
-        //     uint32_t baseM = std::min(uint32_t(128), sOuterFactor);
-        //     uint32_t baseN = std::min(uint32_t(256), sInnerFactor);
-        //     uint32_t baseK = 64U;
-        //     if (enablePA) {
-        //         baseN = BLOCK_SIZE_BASE;
-        //     }
-        //     if (ret != 0) {
-        //         ret = bmm1.SetFixSplit(baseM, baseN, baseK);
-        //         OPS_ERR_IF(ret != 0,
-        //                    OPS_REPORT_VECTOR_INNER_ERR("BlockSparseAttention", "bmm1 SetFixSplit failed, ret = %d!", ret),
-        //                    return false);
-        //         ret = bmm1.GetTiling(bmm1TilingData);
-        //     }
-        // }
-    //     ret = bmm1.SetFixSplit(128, 128, 128);
-    // }
-
-    // OPS_ERR_IF(ret != 0, // Get tiling fail for bmm1.
-    //                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParamsPtr->opName, "bmm1 GetTiling failed, l1SizeRemain = %ld, l0CSize = %ld, sOuterFactor = %u, sInnerFactor = %u, autoBaseMNK = %d, ret = %d!",
-    //                 l1SizeRemain, l0CSize, sOuterFactor, sInnerFactor, autoBaseMNK, ret),
-    //                 return false);
-
     bmm1TilingData.set_shareMode(0);
     bmm1TilingData.set_shareL1Size(l1SizeRemain);
     bmm1TilingData.set_shareL0CSize(l0CSize);    
     bmm1TilingData.set_shareUbSize(0);
     EnableBmmDoubleBuffer(bmm1TilingData); // Open the double buffer for BMM1 calculation, and BMM1's MTE2 can be bound.
-    
-
-    // bool res = EnableMTE2BmmPipe(tilingData, bmm1, bmm1TilingData, sOuterFactor, sInnerFactor);  // Open MTE2 Matmul pipeline.
-
     OPS_ERR_IF(res == false,    
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParamsPtr->opName, "EnableMTE2BmmPip failed!"),
                     return false);
@@ -876,7 +859,7 @@ bool BlockSparseAttentionTiling::BlockSparseAttentionCheckBmm2(BlockSparseAttent
     uint32_t sOuterFactor, uint32_t sInnerFactor, uint32_t dSplitFactor, bool allGM, bool autoBaseMNK) {
     int32_t ret = 0;
     matmul_tiling::MatmulApiTiling bmm2(ascendPlatformInfo);
-     { // This is for 910B.
+    { // This is for 910B.
         matmul_tiling::DataType bmm2InputType = matmul_tiling::DataType::DT_FLOAT16;
         matmul_tiling::DataType bmm2OutputType = matmul_tiling::DataType::DT_FLOAT16;
         GetMatMulType(bmm2InputType, bmm2OutputType);
@@ -895,7 +878,8 @@ bool BlockSparseAttentionTiling::BlockSparseAttentionCheckBmm2(BlockSparseAttent
             ret = bmm2.SetShape(sOuterFactor, tilingData.promptAttentionBaseParams.get_headSize(), sInnerFactor);
         }
     OPS_ERR_IF(ret != 0,
-                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParamsPtr->opName, "bmm2 set SetShape failed, sOuterFactor = %u, sInnerFactor = %u, ret = %d!",
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParamsPtr->opName,
+                "bmm2 set SetShape failed, sOuterFactor = %u, sInnerFactor = %u, ret = %d!",
                 sOuterFactor, sInnerFactor, ret),
                 return false);
     int32_t ratio = tilingData.promptAttentionBaseParams.get_headNumRatio();
@@ -917,7 +901,8 @@ bool BlockSparseAttentionTiling::BlockSparseAttentionCheckBmm2(BlockSparseAttent
     bmm2.SetBias(false);
     ret = bmm2.SetBufferSpace(l1SizeRemain, l0CSize);
     OPS_ERR_IF(ret != 0,
-                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParamsPtr->opName, "bmm2 set SetBufferSpace failed, l1SizeRemain = %ld, l0CSize = %ld, sOuterFactor = %u, sInnerFactor = %u, ret = %d!",
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParamsPtr->opName,
+                "bmm2 set SetBufferSpace failed, l1SizeRemain = %ld, l0CSize = %ld, sOuterFactor = %u, sInnerFactor = %u, ret = %d!",
                 l1SizeRemain, l0CSize, sOuterFactor, sInnerFactor, ret),
                 return false);
     if (inputType == ge::DT_INT8) {
@@ -925,7 +910,8 @@ bool BlockSparseAttentionTiling::BlockSparseAttentionCheckBmm2(BlockSparseAttent
     }
 
     if (autoBaseMNK) {
-        if (enableMatmulNorm || splitCoreMode == SplitCoreMode::SPLIT_NBS_CUBE || splitCoreMode == SplitCoreMode::SPLIT_ONEN_CUBE) {
+        if (enableMatmulNorm || splitCoreMode == SplitCoreMode::SPLIT_NBS_CUBE ||
+            splitCoreMode == SplitCoreMode::SPLIT_ONEN_CUBE) {
             uint32_t baseM = std::min(uint32_t(128), sOuterFactor);
             uint32_t baseN = std::min(uint32_t(128), tilingData.promptAttentionBaseParams.get_headSize());
             uint32_t baseK = 128U;
@@ -947,7 +933,8 @@ bool BlockSparseAttentionTiling::BlockSparseAttentionCheckBmm2(BlockSparseAttent
         ret = bmm2.GetTiling(bmm2TilingData);
     }
     OPS_ERR_IF(ret != 0,
-                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParamsPtr->opName, "bmm2 set GetTiling failed, l1SizeRemain = %ld, l0CSize = %ld, sOuterFactor = %u, sInnerFactor = %u, autoBaseMNK = %d, ret = %d!",
+                OPS_REPORT_VECTOR_INNER_ERR(contextKeyParamsPtr->opName,
+                "bmm2 set GetTiling failed, l1SizeRemain = %ld, l0CSize = %ld, sOuterFactor = %u, sInnerFactor = %u, autoBaseMNK = %d, ret = %d!",
                 l1SizeRemain, l0CSize, sOuterFactor, sInnerFactor, autoBaseMNK, ret),
                 return false);
     bmm2TilingData.set_shareMode(0);
@@ -958,7 +945,7 @@ bool BlockSparseAttentionTiling::BlockSparseAttentionCheckBmm2(BlockSparseAttent
                 l1SizeRemain, l0CSize, sOuterFactor, sInnerFactor, autoBaseMNK, ret),
                 return false);
     if (curShortSocName != platform_ascendc::SocVersion::ASCEND310P) {
-         bmm2TilingData.set_shareUbSize(0);
+        bmm2TilingData.set_shareUbSize(0);
     }
     return true;
 }
@@ -981,7 +968,7 @@ void BlockSparseAttentionTiling::BlockSparseAttentionSetTensorSize(
         tensorSize.set_pseShiftUbSize(sOuterFactor * sInnerFactor);
     }
 
-    if (enableMsd){
+    if (enableMsd) {
         if (tilingData.promptAttentionBaseParams.get_headSize() > MSD_BIG_D) {
             tensorSize.set_mmResUbSize(COMPUTELINE_FOR_BIG_D * sInnerFactor * 2); // 2:double buffer
         } else {
@@ -1004,9 +991,9 @@ void BlockSparseAttentionTiling::BlockSparseAttentionSetTensorSize(
         if (tilingData.promptAttentionBaseParams.get_headSize() > MSD_BIG_D) {
             tensorSize.set_bmm2ResUbSize(MAX_COMPUTELINES * tilingData.promptAttentionBaseParams.get_alignedHeadSize());
         } else {
-             tensorSize.set_bmm2ResUbSize(MSD_UB_BASE_WIDTH * MSD_UB_HEGHT);
+            tensorSize.set_bmm2ResUbSize(MSD_UB_BASE_WIDTH * MSD_UB_HEGHT);
         }
-     } else {
+    } else {
         tensorSize.set_bmm2ResUbSize(sOuterFactor * tilingData.promptAttentionBaseParams.get_alignedHeadSize());
     }
     tensorSize.set_tmpMMResBmm2PreUbSize(std::max(tensorSize.get_mmResUbSize(), tensorSize.get_bmm2ResUbSize()));
@@ -1035,14 +1022,16 @@ void BlockSparseAttentionTiling::BlockSparseAttentionSetTensorSize(
     }
 }
 
-int64_t BlockSparseAttentionTiling::BlockSparseAttentionSetMsdUbSize(BlockSparseAttentionTilingData& tilingData, PromptAttentionSingleCoreTensorSize& tensorSize, int32_t sInnerFactorTmp) const
+int64_t BlockSparseAttentionTiling::BlockSparseAttentionSetMsdUbSize(BlockSparseAttentionTilingData& tilingData,
+    PromptAttentionSingleCoreTensorSize& tensorSize, int32_t sInnerFactorTmp) const
 {
     int64_t msdUbSize =  0;
 
     return msdUbSize;
 }
 
-uint32_t BlockSparseAttentionTiling::CalculateL1SizeUsed(BlockSparseAttentionTilingData& tilingData, const uint32_t typeByteSize)
+uint32_t BlockSparseAttentionTiling::CalculateL1SizeUsed(BlockSparseAttentionTilingData& tilingData,
+    const uint32_t typeByteSize)
 {
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND310P) {
         return (typeByteSize * tilingData.promptAttentionTensorSizeRect.get_scmTmpSize() * 3); // 3：Two extra tscm buffers are needed for a1, b1 or b1, b2.
@@ -1058,8 +1047,9 @@ ge::graphStatus BlockSparseAttentionTiling::BlockSparseAttentionApiTiling(BlockS
     uint32_t typeSize,  uint32_t sOuterFactor, uint32_t softmaxSInnerFactor, uint32_t softmaxSOuterFactor) {
     auto softmaxShapeRect = Shape({softmaxSOuterFactor, softmaxSInnerFactor});
 
-    bool isFloatBmm1Res = ((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) || (inputType == ge::DT_BF16);
-    SoftMaxFlashV2TilingFunc(softmaxShapeRect, softmaxDataTypeSize, sizeof(float), isFloatBmm1Res ? 32*1024 : 64*1024, //ubSizeRemain + apiTmpSize 
+    bool isFloatBmm1Res = ((inputType == ge::DT_FLOAT16) &&
+                        (innerPrecise == HIGH_PRECISION)) || (inputType == ge::DT_BF16);
+    SoftMaxFlashV2TilingFunc(softmaxShapeRect, softmaxDataTypeSize, sizeof(float), isFloatBmm1Res ? 32*1024 : 64*1024, // ubSizeRemain + apiTmpSize 
         tilingData.softmaxFlashTilingDataRect, true, true);
 
     auto transposeSrcShapeRect = Shape({1, 1, sOuterFactor,
@@ -1077,7 +1067,8 @@ ge::graphStatus BlockSparseAttentionTiling::BlockSparseAttentionApiTiling(BlockS
 ge::graphStatus BlockSparseAttentionTiling::BlockSparseAttentionSetTilingData(gert::TilingContext* context,
     BlockSparseAttentionTilingData& tilingData) {
     if (atbRunFlag_) {
-        baseApiTilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
+        baseApiTilingData.SaveToBuffer(context->GetRawTilingData()->GetData(),
+        context->GetRawTilingData()->GetCapacity());
         context->GetRawTilingData()->SetDataSize(baseApiTilingData.GetDataSize());
     } else if (mlaRunFlag_) {
         mlaTilingData.SaveToBuffer(context->GetRawTilingData()->GetData(), context->GetRawTilingData()->GetCapacity());
@@ -1098,8 +1089,8 @@ ge::graphStatus BlockSparseAttentionTiling::GetRectangleFactor(uint32_t seqFacto
     return ge::GRAPH_SUCCESS;
 }
 
-ge::graphStatus BlockSparseAttentionTiling::SetInputLayout(const char* layout){
-    if (layout == nullptr){
+ge::graphStatus BlockSparseAttentionTiling::SetInputLayout(const char* layout) {
+    if (layout == nullptr) {
         inputLayout = InputLayout::BSH;
         return ge::GRAPH_SUCCESS;
     }
@@ -1768,9 +1759,9 @@ ge::graphStatus BlockSparseAttentionTiling::AdjustBasicBlock(BlockSparseAttentio
     uint32_t sOuterBlockNum = (maxQuerySeq + sOuterFactor - 1U) / sOuterFactor;
     if ((coreNum % headNumSize == 0) && (sCoreNum > 1) && (sOuterBlockNum % sCoreNum == 0) &&
         sOuterBlockNum / sCoreNum == 1) {
-      // Open all core in the n direction; Multiple cores are opened in the s direction and each core only processes one Souter. At this point, the Souter is divided into two blocks for load balancing optimization.
-      // To ensure that the basic block is an integer multiple of typeByteNum.
-      sOuterFactor = (sOuterFactor / 2 + typeByteNum - 1) / typeByteNum * typeByteNum;  // split outer: 2
+        // Open all core in the n direction; Multiple cores are opened in the s direction and each core only processes one Souter. At this point, the Souter is divided into two blocks for load balancing optimization.
+        // To ensure that the basic block is an integer multiple of typeByteNum.
+        sOuterFactor = (sOuterFactor / 2 + typeByteNum - 1) / typeByteNum * typeByteNum;  // split outer: 2
     }
     return ge::GRAPH_SUCCESS;
 }
@@ -1800,68 +1791,68 @@ ge::graphStatus BlockSparseAttentionTiling::GetBasicShape310P(uint32_t &b,
                     OPS_REPORT_VECTOR_INNER_ERR("GetBasicShape310P", "n is 0."),
                     return ge::GRAPH_FAILED);
     if (inputLayout == InputLayout::NSD) {
-      uint32_t d;
-      b = 1;
-      bKV = 1;
-      s = queryShape->GetStorageShape().GetDim(1);
-      seqInnerSize = keyShape->GetStorageShape().GetDim(1);
-      d = queryShape->GetStorageShape().GetDim(2); // dim num: 2
-      Align(d);
-      h = (d * n);
-      return ge::GRAPH_SUCCESS;
+        uint32_t d;
+        b = 1;
+        bKV = 1;
+        s = queryShape->GetStorageShape().GetDim(1);
+        seqInnerSize = keyShape->GetStorageShape().GetDim(1);
+        d = queryShape->GetStorageShape().GetDim(2); // dim num: 2
+        Align(d);
+        h = (d * n);
+        return ge::GRAPH_SUCCESS;
     }
 
     if (inputLayout == InputLayout::BNSD) {
-      uint32_t d;
-      b = queryShape->GetStorageShape().GetDim(0);
-      bKV = keyShape->GetStorageShape().GetDim(0);
-      s = queryShape->GetStorageShape().GetDim(2); // dim num: 2
-      seqInnerSize = keyShape->GetStorageShape().GetDim(2); // dim num: 2
-      d = queryShape->GetStorageShape().GetDim(3); // dim num: 3
-      Align(d);
-      h = (queryShape->GetStorageShape().GetDim(1) * d);
-      return ge::GRAPH_SUCCESS;
+        uint32_t d;
+        b = queryShape->GetStorageShape().GetDim(0);
+        bKV = keyShape->GetStorageShape().GetDim(0);
+        s = queryShape->GetStorageShape().GetDim(2); // dim num: 2
+        seqInnerSize = keyShape->GetStorageShape().GetDim(2); // dim num: 2
+        d = queryShape->GetStorageShape().GetDim(3); // dim num: 3
+        Align(d);
+        h = (queryShape->GetStorageShape().GetDim(1) * d);
+        return ge::GRAPH_SUCCESS;
     }
 
     if (inputLayout == InputLayout::SH) {
-      b = ((actualLenDims == 0) ? 1 : actualLenDims); // When the input layout is SH and actual_seq is not input, the batch of query is set to 1.
-      bKV = ((actualLenDimsKV == 0) ? 1 : actualLenDimsKV); // When the input layout is SH and actual_seqkv is not input, the batch of key/value is set to 1.
-      uint32_t d;
-      s = queryShape->GetStorageShape().GetDim(0);
-      h = queryShape->GetStorageShape().GetDim(1);
-      seqInnerSize = keyShape->GetStorageShape().GetDim(0);
+        b = ((actualLenDims == 0) ? 1 : actualLenDims); // When the input layout is SH and actual_seq is not input, the batch of query is set to 1.
+        bKV = ((actualLenDimsKV == 0) ? 1 : actualLenDimsKV); // When the input layout is SH and actual_seqkv is not input, the batch of key/value is set to 1.
+        uint32_t d;
+        s = queryShape->GetStorageShape().GetDim(0);
+        h = queryShape->GetStorageShape().GetDim(1);
+        seqInnerSize = keyShape->GetStorageShape().GetDim(0);
 
-      Align(s);
-      Align(seqInnerSize);
-      d = (h / n);
-      Align(d);
-      h = (d * n);
-      return ge::GRAPH_SUCCESS;
+        Align(s);
+        Align(seqInnerSize);
+        d = (h / n);
+        Align(d);
+        h = (d * n);
+        return ge::GRAPH_SUCCESS;
     }
 
     if (inputLayout == InputLayout::BSH) {
-      uint32_t d;
-      b = queryShape->GetStorageShape().GetDim(0); // dim num: 0, btach of query
-      bKV = keyShape->GetStorageShape().GetDim(0); // dim num: 0, btach of kv
-      s = queryShape->GetStorageShape().GetDim(1); // dim num: 0, s of query
-      h = queryShape->GetStorageShape().GetDim(2); // dim num: 2
-      seqInnerSize = keyShape->GetStorageShape().GetDim(1);
-      d = h / n;
-      Align(d);
-      h = d * n;
-      return ge::GRAPH_SUCCESS;
+        uint32_t d;
+        b = queryShape->GetStorageShape().GetDim(0); // dim num: 0, btach of query
+        bKV = keyShape->GetStorageShape().GetDim(0); // dim num: 0, btach of kv
+        s = queryShape->GetStorageShape().GetDim(1); // dim num: 0, s of query
+        h = queryShape->GetStorageShape().GetDim(2); // dim num: 2
+        seqInnerSize = keyShape->GetStorageShape().GetDim(1);
+        d = h / n;
+        Align(d);
+        h = d * n;
+        return ge::GRAPH_SUCCESS;
     }
 
     if (inputLayout == InputLayout::BSND) {
-      uint32_t d;
-      b = (queryShape->GetStorageShape().GetDim(0));
-      bKV = (keyShape->GetStorageShape().GetDim(0));
-      s = (queryShape->GetStorageShape().GetDim(1));
-      d = (queryShape->GetStorageShape().GetDim(INDEX_3));
-      seqInnerSize = (keyShape->GetStorageShape().GetDim(1));
-      Align(d);
-      h = (d * n);
-      return ge::GRAPH_SUCCESS;
+        uint32_t d;
+        b = (queryShape->GetStorageShape().GetDim(0));
+        bKV = (keyShape->GetStorageShape().GetDim(0));
+        s = (queryShape->GetStorageShape().GetDim(1));
+        d = (queryShape->GetStorageShape().GetDim(INDEX_3));
+        seqInnerSize = (keyShape->GetStorageShape().GetDim(1));
+        Align(d);
+        h = (d * n);
+        return ge::GRAPH_SUCCESS;
     }
     return ge::GRAPH_FAILED;
 }
@@ -2082,7 +2073,7 @@ void BlockSparseAttentionTiling::SetBaseApiSeqTilingData(ContextParamsForBSATili
     auto vDataType = contextKeyParams.vDataType;
     auto outputDataType = contextKeyParams.outputDataType;
     if ((qDataType == ge::DT_INT8) && (kDataType == ge::DT_INT8) && (vDataType == ge::DT_INT8) &&
-        (outputDataType == ge::DT_FLOAT16 || outputDataType == ge::DT_BF16)){
+        (outputDataType == ge::DT_FLOAT16 || outputDataType == ge::DT_BF16)) {
         if ((deqScale1Shape != nullptr && deqScale1Shape->GetStorageShape().GetShapeSize() > 0) &&
             (quantScale1Shape != nullptr && quantScale1Shape->GetStorageShape().GetShapeSize() > 0) &&
             (deqScale2Shape != nullptr && deqScale2Shape->GetStorageShape().GetShapeSize() > 0)) {
@@ -2465,7 +2456,7 @@ int64_t BlockSparseAttentionTiling::CalcMaxS1BasicBlockSize(int64_t actualD, con
 }
 
 int64_t BlockSparseAttentionTiling::CalcMaxS2BasicBlockSize(const BufferNum &bufferNum,
-                                                                int64_t tmpS1BasicBlock)
+                                                            int64_t tmpS1BasicBlock)
 {
     // used UB: s1s2 * X * sizeof(T) + s1d * Y * sizeof(T) + s1 * expNum * 32 + s1 * 64 + apiTmp
     // if D full load, use alignedD in above formula
@@ -2675,9 +2666,9 @@ ge::graphStatus BlockSparseAttentionTiling::CheckActSeqWhenLayoutIsTND(ContextPa
 }
 
 ge::graphStatus BlockSparseAttentionTiling::RunBigKernelTilingWithParams(ContextParamsForBSATiling& contextKeyParams,
-                                            uint64_t& tilingKey,
-                                            uint32_t& blockDimToBeSet,
-                                            BlockSparseAttentionTilingData& tilingData) {
+                                                                        uint64_t& tilingKey,
+                                                                        uint32_t& blockDimToBeSet,
+                                                                        BlockSparseAttentionTilingData& tilingData) {
     uint64_t l0CSize;
     uint64_t l1Size;
     uint64_t ubSize;
@@ -2754,60 +2745,6 @@ ge::graphStatus BlockSparseAttentionTiling::RunBigKernelTilingWithParams(Context
     if (innerPrecise != APPROXIMATE_COMPUTATION) {
         innerPrecise = ((innerPrecise >> 0) & 1) ? HIGH_PERFORMANCE : HIGH_PRECISION;
     }
-    // OPS_ERR_IF(((innerPrecise != HIGH_PERFORMANCE) && (innerPrecise != HIGH_PRECISION) && (innerPrecise != APPROXIMATE_COMPUTATION)),
-    //                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-    //                 "precision mode[%lu] should be 0 or 1 or 4", innerPrecise),
-    //                 return ge::GRAPH_FAILED); // Currently only supports high-precision 0 and high-performance 1
-    // if (inputType != ge::DT_FLOAT16) {
-    //     OPS_LOG_W(contextKeyParams.opName,
-    //         "innerPrecise will not take effect when input type is %d!", inputType);
-    // }
-
-    // std::string tempLayoutStr(contextKeyParams.layout);
-    // OPS_ERR_IF((tempLayoutStr == "TND" && contextKeyParams.pseShift != nullptr),
-    //     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "When Layout is TND, not support PSE"),
-    //     return ge::GRAPH_FAILED);
-
-    // // FP16 pse is forced to enter high-precision mode.
-    // if ((contextKeyParams.pseShift != nullptr) && (inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PERFORMANCE)) {
-    //     innerPrecise = HIGH_PRECISION;
-    //     OPS_LOG_W(contextKeyParams.opName, "when the input is fp16, the mode is forcibly switched to high-precision!");
-    // }
-
-    // // blockTable is considered a PA scenario if it is not empty.
-    // if (contextKeyParams.blockTable != nullptr) {
-    //     OPS_ERR_IF((tempLayoutStr == "TND" || tempLayoutStr == "NTD_TND"),
-    //         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-    //         "When layout is %s, not support Page Attention", tempLayoutStr.c_str()),
-    //         return ge::GRAPH_FAILED);
-    //     enablePA = true;
-    //     OPS_ERR_IF(contextKeyParams.blockSize == nullptr,
-    //                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-    //                 "blockSize can't be null when PA enable"),
-    //                 return ge::GRAPH_FAILED);
-    // }
-
-    // if (enablePA) {
-    //     OPS_ERR_IF(inputType == ge::DT_INT8,
-    //                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-    //                 "Query DataType can't be INT8 when PA enable"),
-    //                 return ge::GRAPH_FAILED);
-
-    //     OPS_ERR_IF(curShortSocName == platform_ascendc::SocVersion::ASCEND310P,
-    //                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-    //                 "not support 310P when blockTable is not null"),
-    //                 return ge::GRAPH_FAILED);
-
-    //     OPS_ERR_IF(contextKeyParams.isKvContinuous == 0,   // The interception that is mutually exclusive with the left padding has been implemented in FIA.
-    //                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-    //                 "not support tensorlist when blockTable is not null"),
-    //                 return ge::GRAPH_FAILED);
-    //     OPS_ERR_IF(enableKvAntiquant,
-    //                 OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
-    //                 "not support antiquant when blockTable is not null"),
-    //                 return ge::GRAPH_FAILED);
-    // }
-
 
     if (curShortSocName == platform_ascendc::SocVersion::ASCEND910B) {
         OPS_ERR_IF(innerPrecise == APPROXIMATE_COMPUTATION,
@@ -3347,10 +3284,8 @@ ge::graphStatus BlockSparseAttentionTiling::RunBigKernelTilingWithParams(Context
     size_t lenDims = b; // The current length of the actSeqLen array is equal to batch size b.
     uint32_t isLayoutSH = (inputLayout == InputLayout::SH) ? 1U : 0U;
 
-    // std::vector<int64_t> actualSeqLengths(lenDims);
     actualSeqLengths.resize(lenDims);
     int64_t middleActualSeqLengths = 0;
-    // std::vector<int64_t> actualSeqLengthsKV(lenDims);
     actualSeqLengthsKV.resize(lenDims);
 
     OPS_ERR_IF(((*n <= 0) || (*n > static_cast<int32_t>(h))),
@@ -3386,7 +3321,7 @@ ge::graphStatus BlockSparseAttentionTiling::RunBigKernelTilingWithParams(Context
                 middleActualSeqLengths += actualSeqLengths[i];
             }
             if ((actualLenDimsKV == 0) || (tempDataKV == nullptr) || (tempDataKV->GetData<int64_t>() == nullptr)) {       // The user did not input act_seq_kv
-                if (contextKeyParams.isKvContinuous == 1){
+                if (contextKeyParams.isKvContinuous == 1) {
                     actualSeqLengthsKV[i] = tmpS2;
                 } else {
                     if ((inputLayout == InputLayout::BSND) || (inputLayout == InputLayout::BSH)) {
@@ -3450,7 +3385,7 @@ ge::graphStatus BlockSparseAttentionTiling::RunBigKernelTilingWithParams(Context
                             "preTokens absolute value should be smaller than actual length of q in band mode, preTokens = %ld, actual length of q = %ld", *preTokens, actualSeqLengths[i]),
                             return ge::GRAPH_FAILED);
 
-            if(isBandMode && actualSeqLengths[i] > actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen + preTokensPerbatch){
+            if(isBandMode && actualSeqLengths[i] > actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen + preTokensPerbatch) {
                 actualSeqLengths[i] = actualSeqLengthsKV[i] + (int64_t)actualSharedPrefixLen + preTokensPerbatch;
             }
 
@@ -3509,7 +3444,7 @@ ge::graphStatus BlockSparseAttentionTiling::RunBigKernelTilingWithParams(Context
         if (contextKeyParams.quantScale2Type == ge::DT_BF16) {
             tilingData.promptAttentionBaseParams.set_isQuant2BF16(1);
         }
-        if (contextKeyParams.quantScale2Type == ge::DT_FLOAT16 && contextKeyParams.hasKeyAntiquantScale && contextKeyParams.hasValueAntiquantScale){
+        if (contextKeyParams.quantScale2Type == ge::DT_FLOAT16 && contextKeyParams.hasKeyAntiquantScale && contextKeyParams.hasValueAntiquantScale) {
             tilingData.promptAttentionBaseParams.set_isQuant2FP16(1);
         }
     }
@@ -3625,25 +3560,7 @@ ge::graphStatus BlockSparseAttentionTiling::RunBigKernelTilingWithParams(Context
     tilingData.promptAttentionBaseParams.set_fromFused((fromFused == FROM_FUSED_FLAG) ? 1 : 0);
     tilingData.promptAttentionBaseParams.set_isBSNDOut(contextKeyParams.isBSNDOut);
     tilingData.promptAttentionBaseParams.set_isSoftMaxLseEnable(contextKeyParams.isSoftMaxLseEnable);
-/*    if (baseCond && enableOneNByCubeToken && enableOneNByCubeSeqMode) {
-        splitCoreMode = SplitCoreMode::SPLIT_ONEN_CUBE;
-    } else if (baseCond && enableNBSByCubeToken && enableNBSByCubeSeqMode && noBalance) {
-        splitCoreMode = SplitCoreMode::SPLIT_NBS_CUBE;
-    }
-}
-*/
-    // Compute tiling data.
-    // if (splitCoreMode == SplitCoreMode::SPLIT_ONEN_CUBE) {  // Enable N split kernel mode from the perspective of cube in long sequence scenes.
-    //     tilingData.promptAttentionInitOutputParams.set_isOneN(1);
-    //     BlockSparseAttentionSplitSeqOneN(tilingData, coreNum, false);
-    // } else {
-        tilingData.promptAttentionInitOutputParams.set_isOneN(0);
-        // if (useNewTiling) {
-        //     BlockSparseAttentionSplitNSTable(contextKeyParams, tilingData, coreNum, actualSeqLengths, actualSeqLengthsKV, actualSharedPrefixLen, useBalanceTiling);
-        // } else {
-        //     BlockSparseAttentionSplitNS(contextKeyParams, tilingData, coreNum, actualSeqLengths);
-        // }
-    // }
+    tilingData.promptAttentionInitOutputParams.set_isOneN(0);
 
     if (needInit == 1) {
         BlockSparseAttentionInitOutputSplit(outShape->GetStorageShape().GetShapeSize(), tilingData, coreNum);
@@ -4066,9 +3983,9 @@ void BlockSparseAttentionTiling::SetBaseApiOtherMaskInfo(ContextParamsForBSATili
         baseParams->set_maskStride(NUM_0);
         baseParams->set_headStride(NUM_0);
     } else if (maskDim == NUM_4) {
-       baseParams->set_maskType(MASK_TYPE_NORM);
-       baseParams->set_headStride(maxSeqLen);
-       baseParams->set_maskStride(baseParams->get_headNumSize() * baseParams->get_maxKvSeqLen());
+        baseParams->set_maskType(MASK_TYPE_NORM);
+        baseParams->set_headStride(maxSeqLen);
+        baseParams->set_maskStride(baseParams->get_headNumSize() * baseParams->get_maxKvSeqLen());
     }
     if (maxSeqLen == LONG_SEQ_LEN && baseParams->get_isTriuMask() != 0) {
         baseParams->set_isLongSeq(NUM_1);
@@ -4334,7 +4251,7 @@ ge::graphStatus BlockSparseAttentionTiling::CheckBaseApiOptionalInput(ContextPar
         return ge::GRAPH_FAILED;
     }
 
-    if (tilingMod == TilingMod::CVDIFF_BASE_API && curShortSocName != platform_ascendc::SocVersion::ASCEND310P){
+    if (tilingMod == TilingMod::CVDIFF_BASE_API && curShortSocName != platform_ascendc::SocVersion::ASCEND310P) {
         OPS_ERR_IF(inputLayout != InputLayout::SH,
             OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName,
             "inputLayout need to be SH"),
@@ -4356,7 +4273,7 @@ ge::graphStatus BlockSparseAttentionTiling::CheckBaseApiOptionalInput(ContextPar
     auto vDataType = contextKeyParams.vDataType;
     auto outputDataType = contextKeyParams.outputDataType;
     if ((qDataType == ge::DT_INT8) && (kDataType == ge::DT_INT8) && (vDataType == ge::DT_INT8) &&
-        (outputDataType == ge::DT_FLOAT16 || outputDataType == ge::DT_BF16)){
+        (outputDataType == ge::DT_FLOAT16 || outputDataType == ge::DT_BF16)) {
             const gert::StorageShape* deqScale1Shape = contextKeyParams.deqScale1Shape;
             const gert::StorageShape* quantScale1Shape = contextKeyParams.scale1Shape;
             const gert::StorageShape* deqScale2Shape = contextKeyParams.deqScale2Shape;
@@ -4418,8 +4335,6 @@ void BlockSparseAttentionTiling::InferTilingMod(const ContextParamsForBSATiling&
         }
     }
 }
-
-
 
 ge::graphStatus BlockSparseAttentionTiling::BlockSparseAttentionCVDiffSetTensorSize(
     BlockSparseAttentionTilingData& tilingData,

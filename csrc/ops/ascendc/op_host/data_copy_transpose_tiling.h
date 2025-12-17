@@ -10,6 +10,9 @@
  * See the Mulan PSL v2 for more details.
  */
 
+#ifndef DATA_COPY_TRANSPOSE_TILING_H
+#define DATA_COPY_TRANSPOSE_TILING_H
+
 #pragma once
 
 #include <vector>
@@ -42,3 +45,4 @@ inline void GetDataCopyTransposeTiling(const ge::Shape &dstShape, const ge::Shap
 }
 
 } // namespace optiling
+#endif  // DATA_COPY_TRANSPOSE_TILING__H
