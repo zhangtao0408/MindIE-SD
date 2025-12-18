@@ -148,7 +148,7 @@ public:
             .Float(1.0);
         this->Attr("pre_tokens")
             .AttrType(OPTIONAL)
-            .Int(214748647);
+            .Int(214748647); // default 214748647
         this->Attr("next_tokens")
             .AttrType(OPTIONAL)
             .Int(0);
