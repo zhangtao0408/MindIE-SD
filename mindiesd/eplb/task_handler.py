@@ -1,8 +1,28 @@
+#!/usr/bin/env python
+# coding=utf-8
+# Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+# MindIE is licensed under Mulan PSL v2.
+# You can use this software according to the terms and conditions of the Mulan PSL v2.
+# You may obtain a copy of Mulan PSL v2 at:
+#          http://license.coscl.org.cn/MulanPSL2
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+
 import torch
 import torch.nn as nn
 import torch_npu
+from mindiesd.utils.exception import ParametersInvalid
 
-def handle_profile_task(instruction, upload_queue, expert_load_collector_list, dispatcher_list, transfer_stream):
+
+def handle_profile_task(
+        instruction, 
+        upload_queue, 
+        expert_load_collector_list, 
+        dispatcher_list, 
+        transfer_stream
+    ):
     moe_layer_idx = instruction.moe_layer_idx
     if moe_layer_idx is not None and moe_layer_idx < len(expert_load_collector_list):
         expert_load_collector = expert_load_collector_list[moe_layer_idx]
@@ -18,7 +38,14 @@ def handle_profile_task(instruction, upload_queue, expert_load_collector_list, d
             }
             upload_queue.put(response_data)
 
-def handle_update_layout_task(instruction, upload_queue, expert_load_collector_list, dispatcher_list, transfer_stream):
+
+def handle_update_layout_task(
+        instruction, 
+        upload_queue, 
+        expert_load_collector_list, 
+        dispatcher_list, 
+        transfer_stream
+    ):
     moe_layer_idx = instruction.moe_layer_idx
     if moe_layer_idx is not None and moe_layer_idx < len(dispatcher_list):
 
@@ -49,8 +76,22 @@ def handle_update_layout_task(instruction, upload_queue, expert_load_collector_l
             weight1 = nn.ParameterList(weight1_npu_list)
             weight2 = nn.ParameterList(weight2_npu_list)
 
-            dispatcher.copy_module_weight_and_map(weight1, weight2, device_indices_map, local_expert_indices_map, local_expert_list, expert_trans_tensor, moe_layer_idx)
+            dispatcher.copy_module_weight_and_map(
+                weight1, 
+                weight2, 
+                device_indices_map, 
+                local_expert_indices_map, 
+                local_expert_list, 
+                expert_trans_tensor, 
+                moe_layer_idx
+            )
 
 
-def handle_unknown_task(instruction, upload_queue, expert_load_collector_list, dispatcher_list, transfer_stream):
-    print(f"Unknown task type: {instruction.task_type}")
+def handle_unknown_task(
+        instruction, 
+        upload_queue, 
+        expert_load_collector_list, 
+        dispatcher_list, 
+        transfer_stream
+    ):
+    raise ParametersInvalid(f"Unknown task type: {instruction.task_type}")
