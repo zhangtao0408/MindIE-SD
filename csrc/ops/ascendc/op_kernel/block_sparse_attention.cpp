@@ -34,8 +34,6 @@
     const TCubeTiling* __restrict bmm1tiling = &(tiling_data->bmm1TilingDataRect);                                    \
     const TCubeTiling* __restrict bmm2tiling = &(tiling_data->bmm2TilingDataRect)
 
-
-
 extern "C" __global__ __aicore__ void block_sparse_attention_FIAS(__gm__ uint8_t* query, __gm__ uint8_t* key,
                                                             __gm__ uint8_t* value, __gm__ uint8_t* pseShift,
                                                             __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengths,
@@ -61,7 +59,6 @@ extern "C" __global__ __aicore__ void block_sparse_attention_FIAS(__gm__ uint8_t
                                                             __gm__ uint8_t *attentionOut, __gm__ uint8_t *softmaxLse,
                                                             __gm__ uint8_t* workspace, __gm__ uint8_t* tiling)
 {
-
     GET_TILING_DATA_MEMBER(BlockSparseAttentionTilingData, promptAttentionBaseParams, baseParams, tiling);
 
     __gm__ uint8_t* user = GetUserWorkspace(workspace);
@@ -115,6 +112,6 @@ extern "C" __global__ __aicore__ void block_sparse_attention(__gm__ uint8_t* que
 {
     block_sparse_attention_FIAS(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV,
         deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2, nullptr, nullptr, nullptr, nullptr, nullptr,
-        nullptr,nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
         sparseMask, sparseCntTable, attentionOut, nullptr, workspace, tiling);
 }
