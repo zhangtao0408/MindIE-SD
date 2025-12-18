@@ -42,7 +42,7 @@ std::string GetPfaDataTypeStr(ge::DataType type);
 class BlockSparseAttentionTilingV2 {
 public:
     platform_ascendc::PlatformAscendC ascendcPlatform;
-    BlockSparseAttentionTilingV2(fe::PlatFormInfos* platFormInfo): ascendcPlatform(platFormInfo) {}
+    explicit BlockSparseAttentionTilingV2(fe::PlatFormInfos* platFormInfo): ascendcPlatform(platFormInfo) {}
     ge::graphStatus RunBigKernelTilingWithParams(ContextParamsForBSATiling& contextKeyParams,
         uint64_t& tilingKey, uint32_t& blockDimToBeSet, BlockSparseAttentionTilingData& tilingData);
     ge::graphStatus BlockSparseAttentionSetTilingData(gert::TilingContext* context,
