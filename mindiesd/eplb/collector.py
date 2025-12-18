@@ -1,10 +1,23 @@
+#!/usr/bin/env python
+# coding=utf-8
+# Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+# MindIE is licensed under Mulan PSL v2.
+# You can use this software according to the terms and conditions of the Mulan PSL v2.
+# You may obtain a copy of Mulan PSL v2 at:
+#          http://license.coscl.org.cn/MulanPSL2
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+
 import torch
 from torch import nn
 import threading
 import torch_npu
 
+
 class ExpertLoadCollector(nn.Module):
-    def __init__(self, routed_expert_num, lb_interval:int = 1) -> None:
+    def __init__(self, routed_expert_num, lb_interval: int = 1) -> None:
         super().__init__()
         self.routed_expert_num = routed_expert_num
         self.register_buffer('expert_load', torch.zeros(self.routed_expert_num, dtype=torch.long))

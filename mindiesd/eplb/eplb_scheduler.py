@@ -1,3 +1,16 @@
+#!/usr/bin/env python
+# coding=utf-8
+# Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+# MindIE is licensed under Mulan PSL v2.
+# You can use this software according to the terms and conditions of the Mulan PSL v2.
+# You may obtain a copy of Mulan PSL v2 at:
+#          http://license.coscl.org.cn/MulanPSL2
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+
+import multiprocessing
 from multiprocessing.managers import BaseManager
 import threading
 import queue
@@ -5,21 +18,24 @@ import time
 import random
 import argparse
 
+from mindiesd.utils.logs.logging import logger
+from mindiesd.utils.exception import ModelExecError
 from .task_transfer import UpdateTaskEmitter
 from .greedy_algorithm import eplb_greedy
 
-import multiprocessing
 AUTH_KEY = b'secret_key'
 multiprocessing.current_process().authkey = AUTH_KEY
 
 upload_queues = {}
 instruction_queues = {}
 
+
 class ScheduleManager(BaseManager):
     pass
 
 ScheduleManager.register('get_upload_queues', callable=lambda rank: upload_queues[rank])
 ScheduleManager.register('get_instruction_queues', callable=lambda rank: instruction_queues[rank])
+
 
 def get_args():
     parser = argparse.ArgumentParser(description="EPLB scheduler")
@@ -34,15 +50,18 @@ def get_args():
 
     return parser.parse_args()
 
+
 def start_manager_server(addr):
     manager = ScheduleManager(address=addr, authkey=AUTH_KEY)
     server = manager.get_server()
     server_thread = threading.Thread(target=server.serve_forever, daemon=True)
     server_thread.start()
 
+
 def get_manager_client(addr):
     manager = ScheduleManager(address=addr, authkey=AUTH_KEY)
     return manager
+
 
 def run_scheduler(args):
     world_size = args.world_size
@@ -58,14 +77,14 @@ def run_scheduler(args):
     count = 0
 
     global upload_queues, instruction_queues
-    # 队列
+    # zmq
     for rank in range(world_size):
         upload_queues[rank] = queue.Queue()
         instruction_queues[rank] = queue.Queue()
 
     start_manager_server(server_addr)
 
-    print("[Scheduler] starting moniter")
+    logger.debug(f"[Scheduler] starting moniter")
 
     while True:
         try:
@@ -97,32 +116,43 @@ def run_scheduler(args):
                         load_report_buffer[layer_idx] = {} 
                         local_expert_buffer[layer_idx] = {}
 
-                        print("[greedy] eplb greedy compute")
-                        update, device_indices_list, local_expert_indices_list, local_expert_list, expert_trans_tensor = eplb_greedy(
+                        logger.debug(f"[greedy] eplb greedy compute")
+                        result = eplb_greedy(
                             responses, args.mode, expert_dict, world_size, args.expert_num, args.max_move, redundant)
+                        (   
+                            update, 
+                            device_indices_list, 
+                            local_expert_indices_list, 
+                            local_expert_list, 
+                            expert_trans_tensor
+                        ) = result
 
                         if not update:
                             continue
 
-                        emitter.update_emit_task(device_indices_list, local_expert_indices_list, local_expert_list, expert_trans_tensor, world_size)
+                        emitter.update_emit_task(
+                            device_indices_list, 
+                            local_expert_indices_list, 
+                            local_expert_list, 
+                            expert_trans_tensor, 
+                            world_size
+                        )
                         count += 1
-                        print(f"[Scheduler] layer_{layer_idx} layout has computed.")   
+                        logger.info(f"[Scheduler] layer_{layer_idx} layout has computed.")
                 except queue.Empty:
                     pass
+                except Exception as e:
+                    raise ModelExecError("[Scheduler] error : {e}")
             
             if all_queues_empty:
                 time.sleep(0.1)
 
         except (KeyboardInterrupt, SystemExit):
-            print("[Scheduler] exit sign!")
+            logger.info("[Scheduler] exit sign!")
             break
-        except Exception as e:
-            print(f"[Scheduler] error : {e}")
-            # break
-            time.sleep(1)
     
-    print(f"Already has update {count} times")
-    print("[Scheduler] Scheduler cycle end.")
+    logger.info(f"Already has update {count} times")
+    logger.info("[Scheduler] Scheduler cycle end.")
 
 if __name__ == '__main__':
     args = get_args()
