@@ -55,6 +55,8 @@ function release_op_host(){
         data_copy_transpose_tiling.h
         error_manager.h 
         ops_error.h
+        sparse_block_estimate.cpp
+        sparse_block_estimate_tiling.h
     )
     cp ${files[@]} ${dst}/op_host
 }
@@ -77,6 +79,8 @@ function release_op_kernel(){
         block_sparse_attention_s1s2_bns1_x910_base.h
         block_sparse_attention_s1s2_bns1_x910.h
         kernel_data_copy_transpose.h
+        sparse_block_estimate.cpp
+        sparse_block_estimate.h
     )
     cp ${files[@]} ${dst}/op_kernel
 }
