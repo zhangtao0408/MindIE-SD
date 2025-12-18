@@ -54,7 +54,8 @@ add_library(PTAExtensionOPS SHARED
     ./plugin/find_op_path.cpp
     ./plugin/la_preprocess.cpp
     ./plugin/rainfusionattention.cpp
-    ./plugin/block_sparse_attention.cpp)
+    ./plugin/block_sparse_attention.cpp
+    ./plugin/sparse_block_estimate.cpp)
 
 target_compile_features(PTAExtensionOPS PRIVATE cxx_std_17)
 if(DEFINED ENV{USER_ABI_VERSION})
