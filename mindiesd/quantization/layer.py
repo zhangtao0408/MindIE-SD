@@ -72,7 +72,7 @@ class WeightQuantLinear(nn.Module):
             bias=self.bias)
         return output
 
-    def forward(self, x):
+    def forward(self, x, *args, **kwargs):
         # dynamic场景算子虽然也支持3维，但性能会劣化，这里展平做运算
         if x.ndim >= 3:
             return self._flatten_linear(x)
@@ -85,6 +85,69 @@ class WeightQuantLinear(nn.Module):
         new_size = list(x.shape)[:-1]
         new_size.append(output.shape[1])
         return output.view(*new_size)
+
+
+class FPWeightQuantLinear(WeightQuantLinear):
+    def __init__(self, in_features, out_features, bias=True, weights=None, prefix=None, **kwargs):
+        super(WeightQuantLinear, self).__init__()
+        self.prefix = prefix
+        self.dtype = kwargs.get('dtype', torch.bfloat16)
+        self.input_feature = in_features
+        self.output_feature = out_features
+        self.is_w4 = kwargs.get('is_w4', False)
+        if self.is_w4:
+            self.antiquant_group_size = kwargs.get("group_size", 128)
+        weight_scale = get_quant_weight(weights, f'{prefix}.weight_scale')
+        # w4a16_mxpf4 权重格式会多一维 [m,n,1]，且值全为0，在此做压缩后，格式正确
+        # 未压缩会有需要ND，实际NCL的报错
+        # npu_format_cast 只支持 29 即NZ的转化
+        if weight_scale.ndim > 2 and self.is_w4:
+            weight_scale = weight_scale.squeeze(dim=-1)
+        weight_scale = weight_scale.T.to(self.dtype)
+        self.register_buffer("weight_scale", weight_scale, persistent=False)
+
+        weight = get_quant_weight(weights, f'{prefix}.weight')
+        if kwargs.get('use_nz', False):
+            # 转置之后会在109行代码报不连续的错误
+            weight = weight.T.contiguous()
+            weight = weight.npu().to(torch.float32)
+            weight = torch_npu.npu_format_cast(weight, 29, self.dtype)
+            if self.is_w4:
+                weight = torch_npu.npu_convert_weight_to_int4pack(weight)
+        else:
+            weight = weight.T
+            if self.is_w4:
+                weight = torch_npu.npu_convert_weight_to_int4pack(weight.npu().to(torch.float32))
+        self.register_buffer("weight", weight, persistent=False)
+
+        if bias:
+            bias = get_quant_weight(weights, f'{prefix}.bias')
+            if self.dtype == torch.bfloat16:
+                bias = bias.to(torch.float32)
+            self.register_buffer("bias", bias, persistent=False)
+
+    def quant_matmul(self, x):
+        if x.dtype != self.dtype:
+            x = x.to(self.dtype)
+
+        device = x.device
+        weight = self.weight.to(device)
+        antiquant_scale = self.weight_scale.to(device)
+        bias = self.bias.to(device)
+        extra_kwargs = {}
+        if self.is_w4:
+            extra_kwargs = {
+                "antiquant_group_size": self.antiquant_group_size
+            }
+
+        output = torch_npu.npu_weight_quant_batchmatmul(
+            x,
+            weight,
+            antiquant_scale,
+            bias=bias,
+            **extra_kwargs
+        )
+        return output
 
 
 class W8A8QuantBaseLinear(ABC, nn.Module):
@@ -111,7 +174,7 @@ class W8A8QuantBaseLinear(ABC, nn.Module):
     def quant_matmul(self, x):
         pass
 
-    def forward(self, x):
+    def forward(self, x, *args, **kwargs):
         # dynamic场景算子虽然也支持3维，但性能会劣化，这里展平做运算
         if x.ndim >= 3 or (x.ndim == 3 and self.is_dynamic):
             return self._flatten_linear(x)
@@ -424,3 +487,190 @@ class QuantFA(nn.Module):
         value = self.quant3.forward([value, self.v_scale2, self.kv_offset2])[0]
         return self.quant_attn.forward(
             [query, key, value, seq_len, self.qk_scale, self.fa3_offset, self.fa3_v_scale, self.fa3_offset])[0]
+
+
+class W4A8MXFP4QuantLinear(W8A8QuantBaseLinear):
+    def __init__(self, in_features, out_features, bias=True, weights=None, prefix=None, **kwargs):
+        super().__init__(in_features, out_features, bias, weights, prefix, **kwargs)
+
+        self.is_dynamic = kwargs.get('is_dynamic', True)
+        self._init_dynamic_quant_param(prefix, weights, **kwargs)
+
+    def quant_matmul(self, x):
+        if x.dtype != self.dtype:
+            x = x.to(self.dtype)
+
+        if self.mul_scale is not None:
+            x1, input_scale = torch_npu.npu_dynamic_mx_quant(x * self.mul_scale, dst_type=torch.float8_e4m3fn)
+        else:
+            x1, input_scale = torch_npu.npu_dynamic_mx_quant(x, dst_type=torch.float8_e4m3fn)
+        device = x1.device
+        input_scale = input_scale.to(device)
+        x2 = self.weight.to(device)
+        # torch 没有float4_e2m1类型，需要通过 npu_dtype_cast 进行转换
+        x2 = torch_npu.npu_dtype_cast(x2, torch_npu.float4_e2m1)
+        weight_scale = self.weight_scale.to(device)
+        output = torch_npu.npu_quant_matmul(
+            x1,
+            x2.t(),  # 算子里有转置校验，必须在传入参数之前转置
+            weight_scale,
+            pertoken_scale=input_scale,
+            output_dtype=self.dtype,
+            x2_dtype=torch_npu.float4_e2m1,
+            pertoken_scale_dtype=torch_npu.float8_e8m0,
+            scale_dtype=torch_npu.float8_e8m0,
+            group_sizes=[0, 0, 32]
+        )
+        return output
+
+    def _init_dynamic_quant_param(self, prefix=None, weights=None, **kwargs):
+        weight_scale = get_quant_weight(weights, f'{prefix}.weight_scale').squeeze()
+        self.register_buffer("weight_scale", weight_scale, persistent=False)
+        if self.bias is not None:
+            self.bias = self.bias.to(self.dtype)
+        weight = get_quant_weight(weights, f'{prefix}.weight')
+        self.register_buffer("weight", weight, persistent=False)
+
+
+class W4A4MXFP4QuantLinear(W8A8QuantBaseLinear):
+    def __init__(self, in_features, out_features, bias=True, weights=None, prefix=None, **kwargs):
+        super().__init__(in_features, out_features, bias, weights, prefix, **kwargs)
+
+        self.is_dynamic = kwargs.get('is_dynamic', True)
+
+        self._init_dynamic_quant_param(prefix, weights, **kwargs)
+
+    def quant_matmul(self, x):
+        if x.dtype != self.dtype:
+            x = x.to(self.dtype)
+
+        if self.mul_scale is not None:
+            x1, input_scale = torch_npu.npu_dynamic_mx_quant(x * self.mul_scale, dst_type=torch_npu.float4_e2m1)
+        else:
+            x1, input_scale = torch_npu.npu_dynamic_mx_quant(x, dst_type=torch_npu.float4_e2m1)
+        device = x1.device
+        input_scale = input_scale.to(device)
+        x2 = self.weight.to(device)
+        # torch 没有float4_e2m1类型，需要通过 npu_dtype_cast 进行转换
+        x2 = torch_npu.npu_dtype_cast(x2, torch_npu.float4_e2m1)
+        weight_scale = self.weight_scale.to(device)
+        output = torch_npu.npu_quant_matmul(
+            x1,
+            x2.t(),  # 算子里有转置校验，必须在传入参数之前转置
+            weight_scale,
+            pertoken_scale=input_scale,
+            pertoken_scale_dtype=torch_npu.float8_e8m0,
+            output_dtype=self.dtype,
+            group_sizes=[1, 1, 32],
+            x1_dtype=torch_npu.float4_e2m1,
+            x2_dtype=torch_npu.float4_e2m1,
+            scale_dtype=torch_npu.float8_e8m0,
+        )
+        return output
+
+    def _init_dynamic_quant_param(self, prefix=None, weights=None, **kwargs):
+        weight_scale = get_quant_weight(weights, f'{prefix}.weight_scale').squeeze()
+        self.register_buffer("weight_scale", weight_scale, persistent=False)
+        if self.bias is not None:
+            self.bias = self.bias.to(self.dtype)
+        weight = get_quant_weight(weights, f'{prefix}.weight')
+        self.register_buffer("weight", weight, persistent=False)
+
+
+class W8A8FPDynQuantLinear(W8A8QuantBaseLinear):
+
+    def __init__(self, in_features, out_features, bias=True, weights=None, prefix=None, **kwargs):
+        super().__init__(in_features, out_features, bias, weights, prefix, **kwargs)
+
+        self.supported_quant_matmul_list = [torch_npu.float8_e5m2, torch_npu.float8_e4m3fn, torch_npu.hifloat8]
+        self.default_quant_matmul_type = torch_npu.float8_e5m2
+        self.is_dynamic = True
+        self.quant_matmul_fp8_type = kwargs.get("quant_matmul_fp8_type", self.default_quant_matmul_type)
+        if self.quant_matmul_fp8_type not in self.supported_quant_matmul_list:
+            raise ParametersInvalid(f"Unsupported quant float8 type," \
+                            "the choices are 'torch_npu.float8_e5m2," \
+                            "torch_npu.float8_e4m3fn, torch_npu.hifloat8'!")
+
+        self._init_dynamic_quant_param(prefix, weights, **kwargs)
+
+
+    def quant_matmul(self, x):
+        if x.dtype != self.dtype:
+            x = x.to(self.dtype)
+
+        if self.mul_scale is not None:
+            x1, input_scale = torch_npu.npu_dynamic_quant(x * self.mul_scale, dst_type=self.quant_matmul_fp8_type)
+        else:
+            x1, input_scale = torch_npu.npu_dynamic_quant(x, dst_type=self.quant_matmul_fp8_type)
+
+        device = x1.device
+        input_scale = input_scale.to(device)
+        # x2 原始类型就是 float8_e5m2
+        x2 = self.weight.to(device)
+        weight_scale = self.weight_scale.to(device)
+        extra_kwargs_for_hif8 = {}
+
+        if self.quant_matmul_fp8_type is torch_npu.hifloat8:
+            # 当量化类型为hifloat8，通过指定x2_dtype的方式，省略类型转换
+            extra_kwargs_for_hif8.update(
+                    x2_dtype=torch_npu.hifloat8
+                    )
+
+        output = torch_npu.npu_quant_matmul(
+                            x1,
+                            x2,
+                            weight_scale,
+                            pertoken_scale=input_scale,
+                            output_dtype=self.dtype,
+                            x1_dtype=self.quant_matmul_fp8_type,
+                            **extra_kwargs_for_hif8
+                            )
+        return output
+
+
+class W8A8MXFP8QuantLinear(W8A8QuantBaseLinear):
+    def __init__(self, in_features, out_features, bias=True, weights=None, prefix=None, **kwargs):
+        super().__init__(in_features, out_features, bias, weights, prefix, **kwargs)
+
+        self.is_dynamic = True
+        self._init_dynamic_quant_param(prefix, weights, **kwargs)
+
+    def quant_matmul(self, x):
+        if x.dtype != self.dtype:
+            x = x.to(self.dtype)
+
+        if self.mul_scale is not None:
+            x1, input_scale = torch_npu.npu_dynamic_mx_quant(x * self.mul_scale, dst_type=torch_npu.float8_e4m3fn)
+        else:
+            x1, input_scale = torch_npu.npu_dynamic_mx_quant(x, dst_type=torch_npu.float8_e4m3fn)
+
+        if self.bias.dtype != torch.float32:
+            self.bias = self.bias.to(torch.float32)
+
+        x2 = self.weight
+        if x2.dtype != torch_npu.float8_e4m3fn:
+            x2 = torch_npu.npy_dtype_cast(x2, torch_npu.float8_e4m3fn)
+        x2 = x2.transpose(0, 1)
+
+        output = torch_npu.npu_quant_matmul(
+                            x1,
+                            x2,
+                            self.weight_scale,
+                            scale_dtype=torch_npu.float8_e8m0fnu,
+                            pertoken_scale=input_scale,
+                            pertoken_scale_dtype=torch_npu.float8_e8m0fnu,
+                            bias=self.bias,
+                            output_dtype=self.dtype,
+                            group_sizes=[1, 1, 32],
+                            )
+        return output
+
+    def _init_dynamic_quant_param(self, prefix=None, weights=None, **kwargs):
+        weight_scale = get_quant_weight(weights, f'{prefix}.weight_scale')
+        weight_scale = weight_scale.reshape(weight_scale.shape[0], -1, 2)
+        self.register_buffer("weight_scale", weight_scale, persistent=False)
+
+        weight = get_quant_weight(weights, f'{prefix}.weight')
+        if kwargs.get('use_nz', False):
+            weight = torch_npu.npu_format_cast(weight.npu(), 29)
+        self.register_buffer("weight", weight, persistent=False)
