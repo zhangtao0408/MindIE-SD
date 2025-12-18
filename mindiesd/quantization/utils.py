@@ -27,7 +27,8 @@ def extract_constructor_args(instance, base_class=None):
     init_params = signature(cls.__init__).parameters
     if not init_params:
         raise ParametersInvalid(f"init_params is none!")
-    param_names = [k for k, v in init_params.items() if v.kind == Parameter.POSITIONAL_OR_KEYWORD and k != INSTANCE_METHOD_DEFAULT_PARAM]
+    param_names = [k for k, v in init_params.items()
+                   if v.kind == Parameter.POSITIONAL_OR_KEYWORD and k != INSTANCE_METHOD_DEFAULT_PARAM]
 
     from ..quantization.layer import W4A8MXFP4QuantLinear
     from ..quantization.layer import W4A4MXFP4QuantLinear
