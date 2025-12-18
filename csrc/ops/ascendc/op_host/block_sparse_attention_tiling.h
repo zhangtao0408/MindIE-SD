@@ -512,7 +512,7 @@ public:
 
 class BlockSparseAttentionTiling {
 public:
-    BlockSparseAttentionTiling(fe::PlatFormInfos* platFormInfo): ascendcPlatform(platFormInfo) {}
+    explicit BlockSparseAttentionTiling(fe::PlatFormInfos* platFormInfo): ascendcPlatform(platFormInfo) {}
     ge::graphStatus RunBigKernelTilingWithParams(ContextParamsForBSATiling& contextKeyParams,
                                                 uint64_t& tilingKey, uint32_t& blockDimToBeSet,
                                                 BlockSparseAttentionTilingData& tilingData);
@@ -568,8 +568,8 @@ protected:
                         const uint32_t typeByteSize);
     uint32_t CalculateL1SizeUsed(BlockSparseAttentionTilingData& tilingData, const uint32_t typeByteSize);
     bool CheckInputDimAndHeadNum(ContextParamsForBSATiling& contextKeyParams, uint32_t nQAttr, uint32_t nKVAttr);
-    bool SetTilingHeadNumRatio(ContextParamsForBSATiling& contextKeyParams, const int32_t* numQueryHeads,
-                               const int32_t* numKeyValueHeads, BlockSparseAttentionTilingData& tilingData);
+    bool SetTilingHeadNumRatio(ContextParamsForBSATiling& contextKeyParams, const int32_t numQueryHeads,
+                               const int32_t numKeyValueHeads, BlockSparseAttentionTilingData& tilingData);
     void BlockSparseAttentionInitOutputSplit(uint64_t totalSize, BlockSparseAttentionTilingData &tilingData,
                                              uint32_t curCoreNum);
     void BlockSparseAttentionInitSoftmaxLseOutputSplit(uint64_t totalSize, BlockSparseAttentionTilingData &tilingData);

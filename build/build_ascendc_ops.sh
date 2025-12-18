@@ -41,7 +41,6 @@ function release_op_host(){
         ascend_laser_attention_tiling.h
         ascend_la_preprocess.cpp
         la_preprocess_tiling.h
-        block_sparse_attention_tiling_register.cc
         block_sparse_attention_proto.cpp
         block_sparse_attention_tiling.cpp
         block_sparse_attention.cpp
@@ -55,6 +54,8 @@ function release_op_host(){
         data_copy_transpose_tiling.h
         error_manager.h 
         ops_error.h
+        sparse_block_estimate.cpp
+        sparse_block_estimate_tiling.h
     )
     cp ${files[@]} ${dst}/op_host
 }
@@ -77,6 +78,8 @@ function release_op_kernel(){
         block_sparse_attention_s1s2_bns1_x910_base.h
         block_sparse_attention_s1s2_bns1_x910.h
         kernel_data_copy_transpose.h
+        sparse_block_estimate.cpp
+        sparse_block_estimate.h
     )
     cp ${files[@]} ${dst}/op_kernel
 }
