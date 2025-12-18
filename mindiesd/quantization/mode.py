@@ -40,6 +40,13 @@ class QuantAlgorithm(StrEnum):
     MIXED_PERCISION = "MIXED_PERCISION"
     FAQUANT = "FAQUANT"
     NO_QUANT = "NO_QUANT"
+    W4A8_MXFP4 = "W4A8_MXFP4"
+    W4A4_MXFP4 = "W4A4_MXFP4"
+    W8A8FP_DYNAMIC = "W8A8FP_DYNAMIC"
+    W8A16FP = "W8A16FP"
+    W4A16FP = "W4A16FP"
+    W4A16_MXFP4 = "W4A16_MXFP4"
+    W8A8_MXFP8 = "W8A8_MXFP8"
 
 
 W8A8_LIST = [
@@ -50,8 +57,19 @@ W8A8_LIST = [
     QuantAlgorithm.W8A8_PER_TENSOR,
     QuantAlgorithm.W8A8_PER_CHANNEL_PER_TOKEN,
     QuantAlgorithm.W8A8_PER_CHANNEL_PER_TENSOR,
-    QuantAlgorithm.W8A8_PER_TENSOR_PER_TOKEN
+    QuantAlgorithm.W8A8_PER_TENSOR_PER_TOKEN,
+    QuantAlgorithm.W8A8FP_DYNAMIC,
+    QuantAlgorithm.W8A8_MXFP8,
 ]
+
+W4A8_MXFP4_LIST = [
+    QuantAlgorithm.W4A8_MXFP4,
+]
+
+W4A4_MXFP4_LIST = [
+    QuantAlgorithm.W4A4_MXFP4,
+]
+
 
 
 @dataclass
@@ -168,7 +186,15 @@ class QuantMode():
             QuantAlgorithm.W8A8_DYNAMIC: QuantMode.use_smooth_quant(per_token=False, per_channel=False),
             QuantAlgorithm.W8A8_PER_CHANNEL_PER_TOKEN: QuantMode.use_smooth_quant(per_token=True, per_channel=True),
             QuantAlgorithm.W8A8_PER_TENSOR_PER_TOKEN: QuantMode.use_smooth_quant(per_token=True, per_channel=False),
-            QuantAlgorithm.FAQUANT: QuantMode.from_descriptor(QuantModeDescriptor(use_fa_quant=True))
+            QuantAlgorithm.FAQUANT: QuantMode.from_descriptor(QuantModeDescriptor(use_fa_quant=True)),
+            QuantAlgorithm.W4A8_MXFP4: QuantMode.use_smooth_quant(per_token=False, per_channel=False),
+            QuantAlgorithm.W4A4_MXFP4: QuantMode.use_smooth_quant(per_token=False, per_channel=False),
+            QuantAlgorithm.W8A8FP_DYNAMIC: QuantMode.use_smooth_quant(per_token=False, per_channel=False),
+            QuantAlgorithm.W4A16FP: QuantMode.use_weight_only(use_int4_weights=True, per_group=True),
+            # weight 默认类型为float8_e5m2时，npu_weight_quant_batchmatmul 算子只支持per-channel
+            QuantAlgorithm.W8A16FP: QuantMode.use_weight_only(use_int4_weights=False, per_group=False),
+            QuantAlgorithm.W4A16_MXFP4: QuantMode.use_weight_only(use_int4_weights=True, per_group=True),
+            QuantAlgorithm.W8A8_MXFP8: QuantMode.use_smooth_quant(per_token=False, per_channel=False),
         }
         return quant_mode_map.get(quant_algo, QuantMode(0))
 
