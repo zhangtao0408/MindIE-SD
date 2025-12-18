@@ -1,7 +1,20 @@
+#!/usr/bin/env python
+# coding=utf-8
+# Copyright (c) Huawei Technologies Co., Ltd. 2025-2025. All rights reserved.
+# MindIE is licensed under Mulan PSL v2.
+# You can use this software according to the terms and conditions of the Mulan PSL v2.
+# You may obtain a copy of Mulan PSL v2 at:
+#          http://license.coscl.org.cn/MulanPSL2
+# THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
+# EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
+# MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
+# See the Mulan PSL v2 for more details.
+
 import torch
 from torch import nn
 import threading
 import torch.distributed as dist
+
 
 class DispatcherBase(nn.Module):
 
@@ -21,9 +34,12 @@ class DispatcherBase(nn.Module):
         self.init_expert_map() 
 
     def init_expert_map(self):
-        # [0, 0, ..., 0, 1, 1, ..., 1, 2, ..., 7]
-        device_indices_map = torch.arange(self.routed_expert_num, dtype=torch.int32) // (self.routed_expert_num // self.ep_size)
-        local_expert_indices_map = torch.arange(self.routed_expert_num, dtype=torch.int32) - (self.routed_expert_num // self.ep_size) * self.ep_rank
+        device_indices_map = torch.arange(
+            self.routed_expert_num, dtype=torch.int32) // (self.routed_expert_num // self.ep_size
+        )
+        local_expert_indices_map = torch.arange(
+            self.routed_expert_num, dtype=torch.int32) - (self.routed_expert_num // self.ep_size
+        ) * self.ep_rank
         self.set_device_and_local_expert_map(device_indices_map, local_expert_indices_map)
 
     def set_device_and_local_expert_map(self, device_indices_map: torch.Tensor, local_expert_indices_map: torch.Tensor):
@@ -41,6 +57,7 @@ class DispatcherBase(nn.Module):
         
     def get_local_expert_indices(self, indices_expert: torch.Tensor):
         return self.local_expert_indices_map[indices_expert]
+
 
 class DynamicDispatcher(DispatcherBase):
     def __init__(self, routed_expert_num, weight1, weight2, ep_rank, ep_size):
@@ -70,7 +87,16 @@ class DynamicDispatcher(DispatcherBase):
         self.update_flag = (check_tensor.item() == 1)
         return self.update_flag
 
-    def copy_module_weight_and_map(self, weight1, weight2, device_indices_map, local_expert_indices_map, local_expert_list, expert_trans_tensor, layer_idx):
+    def copy_module_weight_and_map(
+            self, 
+            weight1, 
+            weight2, 
+            device_indices_map, 
+            local_expert_indices_map, 
+            local_expert_list, 
+            expert_trans_tensor, 
+            layer_idx
+        ):
         with self.update_lock:
             if self.update_valid_tensor[0] == 1:
                 return
