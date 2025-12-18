@@ -34,8 +34,6 @@
     const TCubeTiling* __restrict bmm1tiling = &(tiling_data->bmm1TilingDataRect);                                    \
     const TCubeTiling* __restrict bmm2tiling = &(tiling_data->bmm2TilingDataRect)
 
-
-
 extern "C" __global__ __aicore__ void block_sparse_attention_FIAS(__gm__ uint8_t* query, __gm__ uint8_t* key,
                                                             __gm__ uint8_t* value, __gm__ uint8_t* pseShift,
                                                             __gm__ uint8_t* attenMask, __gm__ uint8_t* actualSeqLengths,
@@ -61,7 +59,6 @@ extern "C" __global__ __aicore__ void block_sparse_attention_FIAS(__gm__ uint8_t
                                                             __gm__ uint8_t *attentionOut, __gm__ uint8_t *softmaxLse,
                                                             __gm__ uint8_t* workspace, __gm__ uint8_t* tiling)
 {
-
     GET_TILING_DATA_MEMBER(BlockSparseAttentionTilingData, promptAttentionBaseParams, baseParams, tiling);
 
     __gm__ uint8_t* user = GetUserWorkspace(workspace);
@@ -70,35 +67,35 @@ extern "C" __global__ __aicore__ void block_sparse_attention_FIAS(__gm__ uint8_t
     //  const MatMulType MM_TYPE_TMP = MatMulType::MM_SP, const bool F = false,
     // const MsdMode MSD_MODE = MsdMode::MSD_OFF, typename...Args>
 
-    #if (ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_KEY != DT_INT4)
-        TILING_KEY_IS(1000000000000101012);
-        TILING_KEY_IS(1000000000000001012);
-        TILING_KEY_IS(1000000000002101012);
-        TILING_KEY_IS(1000000000002001012);
-        
-        #if TILING_KEY_VAR == 1000000000000101012 || TILING_KEY_VAR == 1000000000002101012
-            INVOKE_BSA_GENERAL_OP_IMPL(BlockSparseAttentionS1s2Bns1X910, BSAType<BSALayout::BSH, half, bool>);
-        #elif TILING_KEY_VAR == 1000000000000001012 || TILING_KEY_VAR == 1000000000002001012
-            INVOKE_BSA_GENERAL_OP_IMPL(BlockSparseAttentionS1s2Bns1X910, BSAType<BSALayout::BNSD, half, uint8_t>);
-        #endif
+#if (ORIG_DTYPE_QUERY == DT_FLOAT16) && (ORIG_DTYPE_KEY != DT_INT4)
+    TILING_KEY_IS(1000000000000101012);
+    TILING_KEY_IS(1000000000000001012);
+    TILING_KEY_IS(1000000000002101012);
+    TILING_KEY_IS(1000000000002001012);
+    
+    #if TILING_KEY_VAR == 1000000000000101012 || TILING_KEY_VAR == 1000000000002101012
+        INVOKE_BSA_GENERAL_OP_IMPL(BlockSparseAttentionS1s2Bns1X910, BSAType<BSALayout::BSH, half, bool>);
+    #elif TILING_KEY_VAR == 1000000000000001012 || TILING_KEY_VAR == 1000000000002001012
+        INVOKE_BSA_GENERAL_OP_IMPL(BlockSparseAttentionS1s2Bns1X910, BSAType<BSALayout::BNSD, half, uint8_t>);
+    #endif
+#endif
+
+#if (ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_KEY != DT_INT4) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16)
+    TILING_KEY_IS(1000000000000111112);
+    TILING_KEY_IS(1000000000000011112);
+    TILING_KEY_IS(1000000000002111112);
+    TILING_KEY_IS(1000000000002011112);
+    #if TILING_KEY_VAR == 1000000000000111112 || TILING_KEY_VAR == 1000000000002111112
+        // BSH layout bf16 cvdiff
+        INVOKE_BSA_GENERAL_OP_IMPL(BlockSparseAttentionS1s2Bns1X910, BSAType<BSALayout::BSH, bfloat16_t,
+            bool, bfloat16_t>);
+    #elif TILING_KEY_VAR == 1000000000000011112 || TILING_KEY_VAR == 1000000000002011112
+        // BNSD layout bf16 cvdiff
+        INVOKE_BSA_GENERAL_OP_IMPL(BlockSparseAttentionS1s2Bns1X910, BSAType<BSALayout::BNSD, bfloat16_t,
+            bool, bfloat16_t>);
     #endif
 
-    #if (ORIG_DTYPE_QUERY == DT_BF16) && (ORIG_DTYPE_KEY != DT_INT4) && (ORIG_DTYPE_ATTENTION_OUT == DT_BF16)
-        TILING_KEY_IS(1000000000000111112);
-        TILING_KEY_IS(1000000000000011112);
-        TILING_KEY_IS(1000000000002111112);
-        TILING_KEY_IS(1000000000002011112);
-        #if TILING_KEY_VAR == 1000000000000111112 || TILING_KEY_VAR == 1000000000002111112
-            // BSH layout bf16 cvdiff
-            INVOKE_BSA_GENERAL_OP_IMPL(BlockSparseAttentionS1s2Bns1X910, BSAType<BSALayout::BSH, bfloat16_t,
-                bool, bfloat16_t>);
-        #elif TILING_KEY_VAR == 1000000000000011112 || TILING_KEY_VAR == 1000000000002011112
-            // BNSD layout bf16 cvdiff
-            INVOKE_BSA_GENERAL_OP_IMPL(BlockSparseAttentionS1s2Bns1X910, BSAType<BSALayout::BNSD, bfloat16_t,
-                bool, bfloat16_t>);
-        #endif
-
-    #endif
+#endif
 }
 
 extern "C" __global__ __aicore__ void block_sparse_attention(__gm__ uint8_t* query, __gm__ uint8_t* key,
@@ -115,6 +112,6 @@ extern "C" __global__ __aicore__ void block_sparse_attention(__gm__ uint8_t* que
 {
     block_sparse_attention_FIAS(query, key, value, pseShift, attenMask, actualSeqLengths, actualSeqLengthsKV,
         deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2, nullptr, nullptr, nullptr, nullptr, nullptr,
-        nullptr,nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
+        nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr,
         sparseMask, sparseCntTable, attentionOut, nullptr, workspace, tiling);
 }

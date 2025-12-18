@@ -29,14 +29,14 @@ inline void GetDataCopyTransposeTiling(const ge::Shape &dstShape, const ge::Shap
 
     tiling.set_dstShapeB(dstShapeInfo[0]);
     tiling.set_dstShapeN(dstShapeInfo[1]);
-    tiling.set_dstShapeS(dstShapeInfo[2]);
-    tiling.set_dstShapeH(dstShapeInfo[3]);
+    tiling.set_dstShapeS(dstShapeInfo[2]); // 2 is dim2
+    tiling.set_dstShapeH(dstShapeInfo[3]); // 3 is dim3
     tiling.set_dstShapeHN(tiling.get_dstShapeH() / tiling.get_dstShapeN());
 
     tiling.set_srcShapeB(srcShapeInfo[0]);
     tiling.set_srcShapeN(srcShapeInfo[1]);
-    tiling.set_srcShapeS(srcShapeInfo[2]);
-    tiling.set_srcShapeHN(srcShapeInfo[3]);
+    tiling.set_srcShapeS(srcShapeInfo[2]); // 2 is dim2
+    tiling.set_srcShapeHN(srcShapeInfo[3]); // 3 is dim3
     tiling.set_originalShapeNLen(tiling.get_srcShapeHN() * typeSize);
     tiling.set_shapeSHValue(tiling.get_dstShapeS() * tiling.get_dstShapeH());
     tiling.set_shapeNsValue(tiling.get_dstShapeN() * tiling.get_dstShapeS());

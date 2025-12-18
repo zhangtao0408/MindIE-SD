@@ -18,7 +18,7 @@
 
 using namespace at;
 
-at::Tensor block_sparse_attention_mindie_sd_impl_npu(
+at::Tensor block_sparse_attention_impl_npu(
     const at::Tensor &query, const at::Tensor &key, const at::Tensor &value,
     const at::Tensor &sparse_mask,
     const at::Tensor &sparse_count_table,
