@@ -188,6 +188,7 @@ def smooth_quantize_w8a8(name, layer, cfg, quant_weights, **kwargs):
 
     return quant_layer, True
 
+
 def smooth_quantize_mxfp4(name, layer, cfg, quant_weights, **kwargs):
     if cfg.quant_algo == QuantAlgorithm.W4A8_MXFP4:
         quant_map = OrderedDict([(nn.Linear, W4A8MXFP4QuantLinear)])
