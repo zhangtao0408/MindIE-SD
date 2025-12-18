@@ -546,7 +546,7 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::InitQuant(_
                                                              __gm__ uint8_t* scale1, __gm__ uint8_t* deq_scale2,
                                                              __gm__ uint8_t* scale2, __gm__ uint8_t* offset2) {
     if (deq_scale1 != nullptr) {
-        if (tilingData->promptAttentionBaseParams.deqScaleFlag == 1){
+        if (tilingData->promptAttentionBaseParams.deqScaleFlag == 1) {
             deqScale1Fp32Gm.SetGlobalBuffer((__gm__ uint32_t*)deq_scale1);
             dequantScale1 = deqScale1Fp32Gm(0);
         } else {
@@ -555,7 +555,7 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::InitQuant(_
     }
     if (scale1 != nullptr) { quantScale1 = *(reinterpret_cast<__gm__ float*>(scale1));}
     if (deq_scale2 != nullptr) {
-        if (tilingData->promptAttentionBaseParams.deqScale2Flag == 1){
+        if (tilingData->promptAttentionBaseParams.deqScale2Flag == 1) {
             deqScale2Fp32Gm.SetGlobalBuffer((__gm__ uint32_t*)deq_scale2);
             dequantScale2 = deqScale2Fp32Gm(0);
         } else {
@@ -568,9 +568,10 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::InitQuant(_
 
 template<typename T, typename U, CubeFormat FORMAT, typename O,  Mode M>
 __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::InitMsd(__gm__ uint8_t* key_antiquant_scale,
-                                                                            __gm__ uint8_t* key_antiquant_offset, 
+                                                                            __gm__ uint8_t* key_antiquant_offset,
                                                                             __gm__ uint8_t* value_antiquant_scale,
-                                                                            __gm__ uint8_t* value_antiquant_offset){
+                                                                            __gm__ uint8_t* value_antiquant_offset)
+{
     return;
 }
    
@@ -644,10 +645,10 @@ __aicore__ inline void BlockSparseAttentionBase<T, U, FORMAT, O, M>::ElewiseComp
             selectWithBytesMaskShapeInfo.firstAxis = this->singleProcessSOuterSize;
             selectWithBytesMaskShapeInfo.srcLastAxis = this->singleProcessSInnerSizeNow;
             selectWithBytesMaskShapeInfo.maskLastAxis = this->maskCopyInCol;
-            if(type == 0){
+            if (type == 0) {
                 SelectWithBytesMask(mmResUb, mmResUb, static_cast<mmOutputType>(scalar), attenMaskUb, selectSpace,
                                 selectWithBytesMaskShapeInfo);
-            } else if(type == 1) {
+            } else if (type == 1) {
                 // swape param 2 and param 3 of SelectWithBytesMask to compute attenMaskPre for band mode
                 SelectWithBytesMask(mmResUb, static_cast<mmOutputType>(scalar), mmResUb, attenMaskUb, selectSpace,
                                 selectWithBytesMaskShapeInfo);
