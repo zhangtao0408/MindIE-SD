@@ -117,12 +117,12 @@ struct BSAType {
     static constexpr MsdMode msdMode = MSD_MODE;
 };
 
-constexpr static uint32_t NEGATIVE_MIN_VAULE_FP32 = 0xFF7FFFFF;
-constexpr static uint32_t NEGATIVE_MIN_VAULE_FP16 = 0xC77FE000;
-constexpr static uint32_t MM2_SINGLE_K_ALIGN_SIZE = 32;
-constexpr static uint32_t SINGLE_PROCESS_SINNER_BMMTAIL_LIMIT = 32;
-constexpr static uint32_t BSA_BUFFER_SIZE_BYTE_256B = 256;
-constexpr static uint32_t BSA_TEMP_BUFFER_SIZE_BYTE = 64 * 1024;
+constexpr uint32_t NEGATIVE_MIN_VAULE_FP32 = 0xFF7FFFFF;
+constexpr uint32_t NEGATIVE_MIN_VAULE_FP16 = 0xC77FE000;
+constexpr uint32_t MM2_SINGLE_K_ALIGN_SIZE = 32;
+constexpr uint32_t SINGLE_PROCESS_SINNER_BMMTAIL_LIMIT = 32;
+constexpr uint32_t BSA_BUFFER_SIZE_BYTE_256B = 256;
+constexpr uint32_t BSA_TEMP_BUFFER_SIZE_BYTE = 64 * 1024;
 
 #define TEMPLATE_LAYOUT template<BSALayout layout = BSAT::layout>
 #define TYPENAME_BSH_VOID typename std::enable_if<layout == BSALayout::BSH, void>::type
@@ -134,8 +134,6 @@ constexpr static uint32_t BSA_TEMP_BUFFER_SIZE_BYTE = 64 * 1024;
 #define TYPENAME_MASKTYPE_BOOL_VOID typename std::enable_if<std::is_same_v<_maskType, bool>, void>::type
 #define TYPENAME_MASKTYPE_INT8_VOID typename std::enable_if<std::is_same_v<_maskType, uint8_t>, void>::type
 #define TYPENAME_MASKTYPE_HALF_VOID typename std::enable_if<std::is_same_v<_maskType, half>, void>::type
-
-
 
 struct BSAComputeParam {
     uint32_t sInnerLoopIdx; // for debug
@@ -180,7 +178,6 @@ public:
                                 const BlockSparseAttentionTilingData* __restrict tiling,
                                 __gm__ uint8_t* gmTiling, TPipe* tPipe);
     __aicore__ inline void Process();
-
 
     using FT = float;
     using T = typename BSAT::inputType;
@@ -261,8 +258,7 @@ public:
             uint32_t sparseBlockId = bmmLocalInfo.GetValue(8 + copyingXthBlock);
             uint32_t realkvS2Offset  = offsetInBlock + sparseBlockId * sparseBlockSize; // kv s2 offset
 
-            
-            copyRowCnt = sparseBlockSize - offsetInBlock; // tail block 
+            copyRowCnt = sparseBlockSize - offsetInBlock; // tail block
             if (copyFinishRowCnt + copyRowCnt > useN) {  // Copy more than needed
                 copyRowCnt = useN - copyFinishRowCnt;
             }
@@ -313,7 +309,7 @@ public:
             uint32_t realkvS2Offset    = offsetInBlock + sparseBlockId * sparseBlockSize;
 
             copyRowCnt = sparseBlockSize - offsetInBlock;
-            if (copyFinishRowCnt + copyRowCnt > useK) { 
+            if (copyFinishRowCnt + copyRowCnt > useK) {
                 copyRowCnt = useK - copyFinishRowCnt;
             }
             curKvOffset = isLayoutBSH == 1 ? realkvS2Offset * kvHeadNum * kvD :  realkvS2Offset * kvD;
@@ -392,7 +388,6 @@ protected:
     LocalTensor<float> softmaxMaxUb;
     LocalTensor<float> softmaxSumUb;
     LocalTensor<computeType> softmaxExpUb;
-
 
     __gm__ uint8_t* key_ptr;
     __gm__ uint8_t* value_ptr;
@@ -480,7 +475,6 @@ protected:
         LocalTensor<float>& softmaxSumUb);
 
     __aicore__ inline void UpdateVmul(LocalTensor<computeType>& softmaxExpUb);
-
 
     TEMPLATE_LAYOUT
     __aicore__ inline void DataCopyTransposeOutBNSD(LocalTensor<computeType> &bmm2ResUb) {
@@ -601,7 +595,6 @@ protected:
         }
         tensorBCoreOffset = (int64_t)seqInnerOffsetSize +
                         this->tailParams->batchNOffset / headNumRatio * this->headSize;
-
     }
 
     TEMPLATE_LAYOUT
@@ -639,7 +632,6 @@ protected:
         this->tailParams->attentionOutOffset = (int64_t)seqListOffsetSize + \
             (int64_t)this->tailParams->batchNOffset * (int64_t)head_stride_q +
             (int64_t)this->tailParams->sOuterOffset * (int64_t)seq_stride;
-
     }
 
     __aicore__ inline void InitTensorSize();
@@ -657,10 +649,10 @@ protected:
         tmpBuffSize = sizeof(computeType) == 2  ? BSA_TEMP_BUFFER_SIZE_BYTE : BSA_TEMP_BUFFER_SIZE_BYTE / 2;
         BSA_InitBuffer(tmpBuff, tmpBuffSize);   // ! one 64 one 32
         BSA_InitQueue(Bmm1Queue, 2, 32*1024); // ! 16 * 1024 * 2 * 2 = 64k
-        BSA_InitBuffer(preBmm2Buf, bmm2ByteSize); 
-        BSA_InitBuffer(causalBuf, this->sparseBlockSize * this->sparseBlockSize / 8); // ! 128*128 / 8 = 2k 
+        BSA_InitBuffer(preBmm2Buf, bmm2ByteSize);
+        BSA_InitBuffer(causalBuf, this->sparseBlockSize * this->sparseBlockSize / 8); // ! 128*128 / 8 = 2k
         BSA_InitBuffer(sparseIdBuf, sizeof(int32_t) * 1024);  // !4k tot 18k
-        BSA_InitBuffer(taskBuf, sizeof(int32_t) * 1024);  // !4k tot 22k 
+        BSA_InitBuffer(taskBuf, sizeof(int32_t) * 1024);  // !4k tot 22k
 
         blockIdUb = sparseIdBuf.Get<int32_t>();
         taskQid = taskBuf.Get<int16_t>();
@@ -736,7 +728,7 @@ __aicore__ inline void BlockSparseAttentionS1s2Bns1X910Base<BSAT>::Init(__gm__ u
     }
 
     InitUb();
-    // Use queue prefetching parameters. Enqueue a new calculation parameter each time when calculating the outer tail. 
+    // Use queue prefetching parameters. Enqueue a new calculation parameter each time when calculating the outer tail.
     // The head parameter of the queue is used for calculation. After the calculation, the queue head is dequeued.
     tailId = 0;
     headId = 0;
@@ -847,14 +839,14 @@ template<typename BSAT>
 __aicore__ inline void BlockSparseAttentionS1s2Bns1X910Base<BSAT>::GetSingleCoreParam(int sIdx) {
         int64_t actualSeqLengthPerBatch = 0;
         int64_t actualSeqLengthKVPerBatch = 0;
-        if (isActualLenDimsNull){
+        if (isActualLenDimsNull) {
             actualSeqLengthPerBatch = tilingData->promptAttentionBaseParams.seqSize;
         } else {
             actualSeqLengthPerBatch =
                 (tilingData->promptAttentionBaseParams.actualSeqLengthsSize == 1) ?
                 actualSeqLengthsGm.GetValue(0) : actualSeqLengthsGm.GetValue(sIdx);
         }
-        if (isActualLenDimsKVNull){
+        if (isActualLenDimsKVNull) {
             actualSeqLengthKVPerBatch = tilingData->promptAttentionBaseParams.seqInnerSize;
         } else {
             actualSeqLengthKVPerBatch =

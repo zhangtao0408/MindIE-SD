@@ -299,8 +299,7 @@ template <typename T> static T CalcTailSize(T num1, T num2)
 
 unsigned int Align32(unsigned int num)
 {
-    // 向上取整到32的倍数
-    return (num + 31) & ~31;
+    return (num + 31) & ~31; // 31: 向上取整到32的倍数
 }
 
 BlockSparseAttentionCompileInfo* GetGMMCompileInfoPtr(const gert::TilingContext* context)
@@ -408,9 +407,9 @@ static ge::graphStatus ConvertContextToBSAParams(gert::TilingContext* context,
     if (contextKeyParams.sparseMaskShape != nullptr) {
         auto origin_shape2 = contextKeyParams.sparseMaskShape->GetOriginShape();
         auto dim_num = origin_shape2.GetDimNum();
-        if (dim_num > 3) {
-            auto s1 = origin_shape2.GetDim(2);
-            auto s2 = origin_shape2.GetDim(3);
+        if (dim_num > 3) { // 3 is dim num
+            auto s1 = origin_shape2.GetDim(2); // 2 is dim2
+            auto s2 = origin_shape2.GetDim(3); // 3 is dim3
             tilingData.promptAttentionBaseParams.set_sparseMaskS1(s1);
             tilingData.promptAttentionBaseParams.set_sparseMaskS2(s2);
         }
@@ -429,7 +428,6 @@ static ge::graphStatus ConvertContextToBSAParams(gert::TilingContext* context,
 
     contextKeyParams.isBSNDOut = (string(contextKeyParams.layout) == "BNSD_BSND") ? 1 : 0;
     contextKeyParams.fromFused = NUM_0;
-
 
     contextKeyParams.deqScaleType = (context->GetOptionalInputDesc(DEQ_SCALE1_INDEX) != nullptr) ?
     context->GetOptionalInputDesc(DEQ_SCALE1_INDEX)->GetDataType() : contextKeyParams.inputDataType;
@@ -497,7 +495,6 @@ size_t BlockSparseAttentionTiling::GetBSAWorkSpaceSize(BlockSparseAttentionTilin
     // 2 bmm, db, ensure alignment of each structure 64B, dcci cacheline needs to
     workspaceSize += static_cast<uint64_t>(coreNum) * 2 * 2 * 64;
     return workspaceSize;
-    
 }
 
 ge::graphStatus BlockSparseAttentionTiling::TilingGetTilingKeyAttentionAscendC(uint64_t& tilingKey,
@@ -556,10 +553,6 @@ ge::graphStatus BlockSparseAttentionTiling::TilingGetTilingKeyAttentionAscendC(u
 
     return ge::GRAPH_SUCCESS;
 }
-
-
-
-
 
 void BlockSparseAttentionTiling::BlockSparseAttentionInitOutputSplit(uint64_t totalSize,
     BlockSparseAttentionTilingData &tilingData, uint32_t curCoreNum)
@@ -767,8 +760,6 @@ void BlockSparseAttentionTiling::EnableBmmDoubleBuffer(TCubeTiling& bmmTilingDat
     bmmTilingData.set_dbL0C(2);
 }
 
-
-
 ge::graphStatus BlockSparseAttentionTiling::CheckKeyValueParamsConsistency(
     const ContextParamsForBSATiling& contextKeyParams)
 {
@@ -853,7 +844,6 @@ bool BlockSparseAttentionTiling::BlockSparseAttentionCheckBmm1(BlockSparseAttent
             "sOuterFactor = %u, sInnerFactor = %u, ret = %d!",
             l1SizeRemain, l0CSize, sOuterFactor, sInnerFactor, ret),
         return false);
-
 
     ret = bmm1.GetTiling(bmm1TilingData);
     bmm1TilingData.set_shareMode(0);
@@ -2863,9 +2853,9 @@ ge::graphStatus BlockSparseAttentionTiling::CheckActSeqWhenLayoutIsTND(ContextPa
 }
 
 ge::graphStatus BlockSparseAttentionTiling::RunBigKernelTilingWithParams(ContextParamsForBSATiling& contextKeyParams,
-                                                                        uint64_t& tilingKey,
-                                                                        uint32_t& blockDimToBeSet,
-                                                                        BlockSparseAttentionTilingData& tilingData)
+    uint64_t& tilingKey,
+    uint32_t& blockDimToBeSet,
+    BlockSparseAttentionTilingData& tilingData)
 {
     uint64_t l0CSize;
     uint64_t l1Size;
@@ -3741,7 +3731,7 @@ ge::graphStatus BlockSparseAttentionTiling::RunBigKernelTilingWithParams(Context
         }
     }
 
-    if ((curShortSocName == platform_ascendc::SocVersion::ASCEND310P ) && softmaxDataTypeNZ_ == FLOAT16SIZE) {
+    if ((curShortSocName == platform_ascendc::SocVersion::ASCEND310P) && softmaxDataTypeNZ_ == FLOAT16SIZE) {
         // 99: 310p temporarily uses the sparse field to indicate whether to adopt an approximate calculation scheme
         sparseModeVal = 99;
     }
@@ -3825,12 +3815,10 @@ ge::graphStatus BlockSparseAttentionTiling::RunBigKernelTilingWithParams(Context
     // and whether to use the matmul norm template.
     InferTilingMod(contextKeyParams, actualSeqLengths, actualSeqLengthsKV, lenDims, hDivN, tmpS2, sparseModeVal);
 
-
     uint32_t sOuterFactor;
     uint32_t sInnerFactor;
     uint32_t softmaxSInnerFactor;
     uint32_t softmaxSOuterFactor;
-
 
     auto ret = AdjustCVTilingCVDiff(ubSize, l1Size, l0CSize, maskElemSize, sOuterFactor,
                                     sInnerFactor, softmaxSOuterFactor, tilingData);
@@ -3838,7 +3826,6 @@ ge::graphStatus BlockSparseAttentionTiling::RunBigKernelTilingWithParams(Context
                     OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "adjust tiling cv diff fail"),
                     return ret);
     softmaxSInnerFactor = sInnerFactor;
-    // }
 
     uint32_t isKvContinuous = contextKeyParams.isKvContinuous;
     uint32_t fromFused = contextKeyParams.fromFused;
@@ -3868,7 +3855,6 @@ ge::graphStatus BlockSparseAttentionTiling::RunBigKernelTilingWithParams(Context
     if (contextKeyParams.isSoftMaxLseEnable) {
         BlockSparseAttentionInitSoftmaxLseOutputSplit(SoftmaxLseOutShape->GetStorageShape().GetShapeSize(), tilingData);
     }
-
 
     ge::graphStatus tilingRet =
         TilingGetTilingKeyAttentionAscendC(tilingKey, contextKeyParams, useNewTiling, tilingData);
@@ -4155,10 +4141,8 @@ ge::graphStatus BlockSparseAttentionTiling::CheckBaseApiMaskVal(ContextParamsFor
 }
 
 ge::graphStatus BlockSparseAttentionTiling::CheckBaseApiAlibiMask(ContextParamsForBSATiling& contextKeyParams,
-                                                                const gert::StorageShape* pseShiftShape,
-                                                                uint32_t batchSize, int32_t maxSeqLen,
-                                                                int32_t maxKvSeqLen,
-                                                                uint32_t kvHead, bool compressHead)
+    const gert::StorageShape* pseShiftShape, uint32_t batchSize, int32_t maxSeqLen, int32_t maxKvSeqLen,
+    uint32_t kvHead, bool compressHead)
 {
     uint32_t maskDim = pseShiftShape->GetStorageShape().GetDimNum();
     uint32_t headNum = *contextKeyParams.headsNumber;
@@ -4235,8 +4219,7 @@ ge::graphStatus BlockSparseAttentionTiling::CheckBaseApiNormMask(ContextParamsFo
 }
 
 ge::graphStatus BlockSparseAttentionTiling::CheckBaseApiMaskBasic(ContextParamsForBSATiling& contextKeyParams,
-                                                                const gert::StorageShape* pseShiftShape,
-                                                                bool isLongSeq, uint32_t batchSize)
+    const gert::StorageShape* pseShiftShape, bool isLongSeq, uint32_t batchSize)
 {
     OPS_ERR_IF(contextKeyParams.pseShift == nullptr,
         OPS_REPORT_VECTOR_INNER_ERR(contextKeyParams.opName, "maskType is not no mask, but mask is nullptr."),
@@ -4704,16 +4687,13 @@ ge::graphStatus BlockSparseAttentionTiling::BlockSparseAttentionCVDiffSetTensorS
     PromptAttentionSingleCoreTensorSize& tensorSize, uint32_t sOuterFactor,
     uint32_t sInnerFactor, uint32_t softmaxSOuterFactor)
 {
-
     tensorSize.set_attenMaskUbSize(softmaxSOuterFactor * sInnerFactor);
     tensorSize.set_mmResUbSize(tensorSize.get_attenMaskUbSize());
     tensorSize.set_maskSize(tensorSize.get_mmResUbSize());
 
-
     tensorSize.set_softmaxExpSize(sOuterFactor * tilingData.promptAttentionBaseParams.get_softmaxTypeByteNum());
     tensorSize.set_softmaxMaxSize(sOuterFactor * (BYTE_BLOCK / sizeof(float)));
     
-
     tensorSize.set_softmaxSumSize(tensorSize.get_softmaxMaxSize());
     tensorSize.set_softmaxValueSize(sOuterFactor * sInnerFactor);
     tensorSize.set_bmm2ResUbSize(sOuterFactor * tilingData.promptAttentionBaseParams.get_alignedHeadSize());
@@ -4905,7 +4885,6 @@ ge::graphStatus BlockSparseAttentionTiling::AdjustCVTilingCVDiff(int64_t ubSize,
     bool isFloatBmm1Res =
         ((inputType == ge::DT_FLOAT16) && (innerPrecise == HIGH_PRECISION)) || (inputType == ge::DT_BF16);
     softmaxSOuterFactor = softmaxUbSize / rectangleFactor / (isFloatBmm1Res ? 2 : 1);
-
     
     bool res = BlockSparseAttentionComputeCVDiffParams(tilingData, ubSize, l1Size, l0CSize, softmaxDataTypeSize,
         minFactor, rectangleFactor, maskElemSize, softmaxSOuterFactor);
@@ -4917,7 +4896,6 @@ ge::graphStatus BlockSparseAttentionTiling::AdjustCVTilingCVDiff(int64_t ubSize,
     sInnerFactor = rectangleFactor;
     return ge::GRAPH_SUCCESS;
 }
-
 
 BSA_EXTERN_C ge::graphStatus TilingBlockSparseAttention(gert::TilingContext* context)
 {
