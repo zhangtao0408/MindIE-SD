@@ -17,10 +17,6 @@ from mindiesd.layers._custom_ops import (
     rope,
     laser_attention,
     laser_attention_preprocess,
-    batch_matmul_v2,
-    batch_matmul_v3,
-    batch_matmul_v3_duo,
-    matmul_v2
 )
 
 import sys
