@@ -24,7 +24,8 @@ __all__ = [
     'quantize',
     'TimestepManager',
     'TimestepPolicyConfig',
-    'QuantFA'
+    'QuantFA',
+    'sparse_attention_npu'
 ]
 
 from .cache_agent import CacheConfig, CacheAgent
@@ -36,6 +37,7 @@ from .layers import (
     get_activation_layer,
     Linear,
     RMSNorm,
+    sparse_attention_npu
 )
 from .quantization import quantize, TimestepManager, TimestepPolicyConfig, QuantFA
 from .env import set_environment_variables

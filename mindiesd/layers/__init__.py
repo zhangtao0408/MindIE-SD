@@ -17,3 +17,4 @@ from .linear import Linear
 from .norm import RMSNorm
 from .adalayernorm import layernorm_scale_shift
 from .rope import rotary_position_embedding
+from .sparse_attn import sparse_attention_npu
