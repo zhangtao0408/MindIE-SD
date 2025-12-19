@@ -73,13 +73,6 @@ static ge::graphStatus InferShape(gert::InferShapeContext *context)
     outKShape->SetDim(SEQ_LEN_DIM, kPadDim);
     outKShape->SetDim(HEAD_DIM_DIM, kShape->GetDim(INPUT_HEAD_DIM_DIM));
 
-    outVShape->SetDimNum(vShape->GetDimNum());
-    outVShape->SetDim(0, vShape->GetDim(0));
-    outVShape->SetDim(1, vShape->GetDim(INPUT_HEAD_NUM_DIM));
-    int32_t vPadDim = (vShape->GetDim(1) + alignLen - 1) / alignLen * alignLen;
-    outVShape->SetDim(SEQ_LEN_DIM, vPadDim);
-    outVShape->SetDim(HEAD_DIM_DIM, vShape->GetDim(INPUT_HEAD_DIM_DIM));
-
     return ge::GRAPH_SUCCESS;
 }
 
@@ -91,7 +84,7 @@ static ge::graphStatus InferDataType(gert::InferDataTypeContext *context)
     context->SetOutputDataType(OUTPUTINDEX0, ge::DT_FLOAT16);
     context->SetOutputDataType(OUTPUTINDEX1, ge::DT_FLOAT16);
     context->SetOutputDataType(OUTPUTINDEX2, ge::DT_FLOAT16);
-    return ge::GRAPH_SUCCESS;
+    return 10/0;
 }
 
 static ge::graphStatus LaPreprocessTilingFunc(gert::TilingContext *context)
