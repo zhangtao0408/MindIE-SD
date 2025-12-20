@@ -89,9 +89,9 @@ class PatternMatchPass(GraphModulePass):
             run_functional_passes: bool = True
         ) -> torch.fx.GraphModule:
             return pm.fwd_only(
-                fn = fn,
-                args = args,
-                run_functional_passes = run_functional_passes,
+                fn=fn,
+                args=args,
+                run_functional_passes=run_functional_passes,
                 get_decomp_fn=select_custom_decomp_table()
             )
 
