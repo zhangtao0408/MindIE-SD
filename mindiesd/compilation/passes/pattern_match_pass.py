@@ -19,6 +19,7 @@ from torch._inductor.pattern_matcher import PatternMatcherPass
 from .._custom_decomposition import select_custom_decomp_table
 
 from .gm_pass_base import GraphModulePass
+from typing import Optional
 
 logger = logging.getLogger(__name__)
 
@@ -86,13 +87,14 @@ class PatternMatchPass(GraphModulePass):
             fn: Callable[..., Any],
             args: Sequence[Any],
             *,
-            run_functional_passes: bool = True
+            run_functional_passes: bool = True,
+            get_decomp_fn: Optional[Callable[..., Any]] = select_custom_decomp_table,
         ) -> torch.fx.GraphModule:
             return pm.fwd_only(
                 fn=fn,
                 args=args,
                 run_functional_passes=run_functional_passes,
-                get_decomp_fn=select_custom_decomp_table()
+                get_decomp_fn=get_decomp_fn
             )
 
         try:
