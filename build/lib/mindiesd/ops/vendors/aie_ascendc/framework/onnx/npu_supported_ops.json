@@ -1,0 +1,18 @@
+{
+  "AscendLaserAttention": {
+    "isGray": false,
+    "isHeavy": false
+  },
+  "LaPreprocess": {
+    "isGray": false,
+    "isHeavy": false
+  },
+  "BlockSparseAttention": {
+    "isGray": false,
+    "isHeavy": false
+  },
+  "SparseBlockEstimate": {
+    "isGray": false,
+    "isHeavy": false
+  }
+}

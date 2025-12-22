@@ -1,0 +1,14 @@
+Metadata-Version: 2.4
+Name: mindiesd
+Version: 2.3.0
+Summary: build wheel for mindie sd
+Author: ascend
+Requires-Python: >=3.10
+License-File: LICENSE.md
+Requires-Dist: torch
+Requires-Dist: torch_npu
+Dynamic: author
+Dynamic: license-file
+Dynamic: requires-dist
+Dynamic: requires-python
+Dynamic: summary
