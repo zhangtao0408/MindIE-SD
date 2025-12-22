@@ -4,7 +4,7 @@ import time
 
 from mindiesd.compilation import MindieSDBackend
 
-class DiffusersAdaLayerNormZeroPattern(torch.nn.Module):
+class AdaLayerNormZeroPatternDiffusersModel(torch.nn.Module):
     # Reference: https://github.com/huggingface/diffusers/blob/v0.36.0/src/diffusers/models/normalization.py#L131
     def __init__(self, embedding_dim: int, epsilon: float = 1e-06) -> None:
         super().__init__()
@@ -37,13 +37,13 @@ class TestAdaLayerNormPatternCompilationCase(unittest.TestCase):
         self.assertGreater(torch.cosine_similarity(output_compiled, output_original)[0], 2**-7, msg="模式替换后输出不一致！")
         self.assertLess(t3-t2, t2-t1, msg="函数耗时超过预期阈值")
 
-    def test_diffusers_adalayernorm_zero_pattern_image_input(self):
+    def test_adalayernorm_zero_pattern_diffusers_image_input(self):
         B, S, N, D = 1, 4096, 24, 128   # FLux.1-dev
 
         # Initialize model
         embedding_dim = N * D
         eps = 1e-06
-        model = DiffusersAdaLayerNormZeroPattern(embedding_dim, epsilon=eps)
+        model = AdaLayerNormZeroPatternDiffusersModel(embedding_dim, epsilon=eps)
 
         # Initialize input
         x = torch.randn(B, S, embedding_dim, dtype=torch.bfloat16, device="npu")
@@ -53,13 +53,13 @@ class TestAdaLayerNormPatternCompilationCase(unittest.TestCase):
         # Run Test
         self._run_test_and_measure_time(model, x, scale, shift)
 
-    def test_diffusers_adalayernorm_zero_pattern_text_input(self):
+    def test_adalayernorm_zero_pattern_diffusers_text_input(self):
         B, S, N, D = 1, 512, 24, 128   # FLux.1-dev
 
         # Initialize model
         embedding_dim = N * D
         eps = 1e-06
-        model = DiffusersAdaLayerNormZeroPattern(embedding_dim, epsilon=eps)
+        model = AdaLayerNormZeroPatternDiffusersModel(embedding_dim, epsilon=eps)
 
         # Initialize input
         x = torch.randn(B, S, embedding_dim, dtype=torch.bfloat16, device="npu")

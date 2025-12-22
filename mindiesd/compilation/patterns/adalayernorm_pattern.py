@@ -21,7 +21,7 @@ if npu_available:
 
 EPSILON=1e-06
 
-class DiffusersAdaLayerNormZeroPattern(PatternBase):
+class AdaLayerNormZeroPatternDiffusers(PatternBase):
     # Reference: https://github.com/huggingface/diffusers/blob/v0.36.0/src/diffusers/models/normalization.py#L131
     @staticmethod
     def inputs():
@@ -58,4 +58,4 @@ class DiffusersAdaLayerNormZeroPattern(PatternBase):
             )
         return func(x, scale, shift)
 
-AdaLyaerNormPatternList = [DiffusersAdaLayerNormZeroPattern]
+AdaLyaerNormPatternList = [AdaLayerNormZeroPatternDiffusers]
