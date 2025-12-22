@@ -25,9 +25,9 @@ class DiffusersAdaLayerNormZeroPattern(PatternBase):
     # Reference: https://github.com/huggingface/diffusers/blob/v0.36.0/src/diffusers/models/normalization.py#L131
     @staticmethod
     def inputs():
-        x = torch.empty(1, 2, 2, dtype=torch.bfloat16, device="meta")
-        scale = torch.empty(1, 2, dtype=torch.bfloat16, device="meta")
-        shift = torch.empty(1, 2, dtype=torch.bfloat16, device="meta")
+        x = torch.empty(2, 2, 2, dtype=torch.bfloat16, device="meta")
+        scale = torch.empty(2, 2, dtype=torch.bfloat16, device="meta")
+        shift = torch.empty(2, 2, dtype=torch.bfloat16, device="meta")
         return [x, scale, shift]
 
     @staticmethod
