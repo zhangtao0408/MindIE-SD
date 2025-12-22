@@ -47,6 +47,7 @@ class RopePattern(PatternBase):
             return norm_q
         return func(x, cos, sin)
 
+
 class RopePatternDiffusersFlux(RopePattern):
     @staticmethod
     def inputs():
