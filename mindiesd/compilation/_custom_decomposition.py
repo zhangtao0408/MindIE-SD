@@ -11,5 +11,6 @@ from typing import Any, Callable
 
 _decompositions = {}
 
+
 def select_custom_decomp_table() -> dict[Any, Callable[..., Any]]:
     return _decompositions
