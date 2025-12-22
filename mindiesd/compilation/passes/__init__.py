@@ -26,6 +26,10 @@ def activate_pattern_once():
         if CompilationConfig.fusion_patterns.enable_rope:
             from ..patterns import RopePattern
             register_pattern_to_pass(RopePattern)
+        if CompilationConfig.fusion_patterns.enable_adalayernorm:
+            from ..patterns import AdaLyaerNormPatternList
+            for _adalayernorm_pattern in AdaLyaerNormPatternList:
+                register_pattern_to_pass(_adalayernorm_pattern)
 
     if not once_flag.is_set():
         with threading.Lock():

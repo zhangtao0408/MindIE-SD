@@ -283,3 +283,15 @@ def matmul_v2_fake(
     n = input_x2.shape[0] if transpose_x2 else input_x2.shape[1]
     output_shape = [m, n]
     return torch.empty(output_shape, device=input_x1.device, dtype=input_x1.dtype)
+
+
+@register_ops.register_mindie_fake_op("adaln_mindie_sd")
+def adaln_mindie_sd_fake(
+    x: torch.Tensor,
+    scale: torch.Tensor,
+    shift: torch.Tensor,
+    weight: torch.Tensor | None = None,
+    bias: torch.Tensor | None = None,
+    epsilon: float = 1e-05
+) -> torch.Tensor:
+    return torch.empty_like(x)
