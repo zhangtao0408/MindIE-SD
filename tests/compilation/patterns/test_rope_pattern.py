@@ -4,7 +4,7 @@ import time
 
 from mindiesd.compilation import MindieSDBackend
 
-class RopePatternModel_0(torch.nn.Module):
+class RopePatternModel(torch.nn.Module):
     def forward(
         self,
         x: torch.Tensor,
@@ -16,7 +16,7 @@ class RopePatternModel_0(torch.nn.Module):
         x_out = (x * cos + x_rotated * sin).to(x.dtype)
         return x_out
 
-class RopePatternModel_1(torch.nn.Module):
+class RopePatternModelDiffusersFlux(torch.nn.Module):
     # Example Codes Based on diffusers.models.embeddings.apply_rotary_emb
     def forward(
         self,
@@ -47,16 +47,16 @@ class TestRopeCompilationCase(unittest.TestCase):
         self.assertGreater(torch.cosine_similarity(output_compiled, output_original)[0], 2**-7, msg="模式替换后输出不一致！")
         self.assertLess(t3-t2, t2-t1, msg="函数耗时超过预期阈值")
 
-    def test_rope_pattern_0(self):
-        model = RopePatternModel_0()
+    def test_rope_pattern_base(self):
+        model = RopePatternModel()
         x = torch.randn(1, 4608, 24, 128, dtype=torch.bfloat16, device="npu")
         cos = torch.randn(1, 4608, 1, 128, dtype=torch.bfloat16, device="npu")
         sin = torch.randn(1, 4608, 1, 128, dtype=torch.bfloat16, device="npu")
 
         self._run_test_and_measure_time(model, x, cos, sin)
 
-    def test_rope_pattern_1(self):
-        model = RopePatternModel_1()
+    def test_rope_pattern_diffusers_flux(self):
+        model = RopePatternModelDiffusersFlux()
         x = torch.randn(1, 4608, 24, 128, dtype=torch.bfloat16, device="npu")
         cos = torch.randn(1, 4608, 1, 128, dtype=torch.float32, device="npu")
         sin = torch.randn(1, 4608, 1, 128, dtype=torch.float32, device="npu")
