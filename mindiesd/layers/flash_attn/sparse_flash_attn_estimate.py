@@ -12,8 +12,7 @@
 
 from .. import _custom_ops as ops
 
-
-def block_sparse_attention(
+def get_estimate_mask(
     query, key, value,
     scale=None,
     head_num=None,
@@ -45,7 +44,20 @@ def block_sparse_attention(
         keep_recent=keep_recent,
         row_sparse=1.0 - sparsity
     )
+    return smask, sct
 
+
+def estimate_attention(
+    query, key, value,
+    smask, sct,
+    scale=None,
+    head_num=None,
+    is_causal=False,
+    input_layout="BNSD",
+    actual_seq_lengths=None,
+    actual_seq_lengths_kv=None,
+    sparse_size=128
+):
     out = ops.block_sparse_attention(
         query,
         key,
