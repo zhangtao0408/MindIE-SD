@@ -20,23 +20,44 @@ if npu_available:
     import mindiesd
 
 
-class RMSNormPattern(PatternBase):
+class RMSNormPatternFunctional(PatternBase):
     @staticmethod
     def inputs():
-        hidden_states = torch.empty(2, 2, dtype=torch.bfloat16, device="meta")
+        hidden_states = torch.empty(2, 2, 2, 2, dtype=torch.bfloat16, device="meta")
         weight = torch.empty(2, dtype=torch.bfloat16, device="meta")
         return [hidden_states, weight]
 
     @staticmethod
-    def pattern(query, dim_head):
-        def func(query, dim_head):
-            norm_q = torch.nn.RMSNorm(dim_head, eps=1e-6)
-            return norm_q(query)
-        return func(query, dim_head)
+    def pattern(hidden_states, weight):
+        def func(hidden_states, weight):
+            input_dtype = hidden_states.dtype
+            hidden_states = torch.ops.npu._npu_dtype_cast.default(hidden_states, torch.float32)
+            variance = hidden_states.pow(2).mean(-1, keepdim=True)
+            hidden_states = hidden_states * torch.rsqrt(variance + 1e-6)
+            hidden_states = hidden_states * weight
+
+            return torch.ops.aten._to_copy.default(hidden_states, dtype = input_dtype, layout = torch.strided, device = 'meta')
+            
+        return func(hidden_states, weight)
 
     @staticmethod
-    def replacement(query, dim_head):
-        def func(query, dim_head):
-            norm_q = mindiesd.RMSNorm(dim_head, eps=1e-6)
-            return norm_q(query)
-        return func(query, dim_head)
+    def replacement(hidden_states, weight):
+        def func(hidden_states, weight):
+            return torch_npu.npu_rms_norm(hidden_states, weight, epsilon=1e-6)[0]
+        return func(hidden_states, weight)
+
+class RMSNormPatternManual(RMSNormPatternFunctional):
+    @staticmethod
+    def pattern(hidden_states, weight):
+        def func(hidden_states, weight):
+            input_dtype = hidden_states.dtype
+            hidden_states = torch.ops.npu._npu_dtype_cast.default(hidden_states, torch.float32)
+            variance = hidden_states.pow(2).mean(-1, keepdim=True)
+            hidden_states = hidden_states * torch.rsqrt(variance + 1e-6)
+            hidden_states = hidden_states * weight
+
+            return torch.ops.npu._npu_dtype_cast.default(hidden_states, dtype = input_dtype)
+            
+        return func(hidden_states, weight)
+
+RMSNormPatternList = [RMSNormPatternFunctional, RMSNormPatternManual]
