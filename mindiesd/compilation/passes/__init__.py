@@ -21,12 +21,11 @@ def activate_pattern_once():
         from ..compiliation_config import CompilationConfig
         from .register_pattern_to_pass import register_pattern_to_pass
         if CompilationConfig.fusion_patterns.enable_rms_norm:
-            from ..patterns import RMSNormPattern
-            register_pattern_to_pass(RMSNormPattern)
+            from ..patterns import RMSNormPatternGroup
+            register_pattern_to_pass(RMSNormPatternGroup)
         if CompilationConfig.fusion_patterns.enable_rope:
-            from ..patterns import RopePatternList
-            for _rope_pattern in RopePatternList:
-                register_pattern_to_pass(_rope_pattern)
+            from ..patterns import RopePatternGroup
+            register_pattern_to_pass(RopePatternGroup)
 
     if not once_flag.is_set():
         with threading.Lock():

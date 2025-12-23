@@ -21,54 +21,37 @@ if npu_available:
 
 
 class RopePattern(PatternBase):
-    @staticmethod
-    def inputs():
+    def __init__(self, dtype = torch.bfloat16):
+        self.dtype = dtype
+        name = __class__.__name__ + f"{dtype}"
+        super().__init__(name)
+
+    def inputs(self):
         x = torch.empty(2, 2, 2, 2, dtype=torch.bfloat16, device="meta")
-        cos = torch.empty(1, 2, 1, 2, dtype=torch.bfloat16, device="meta")
-        sin = torch.empty(1, 2, 1, 2, dtype=torch.bfloat16, device="meta")
+        cos = torch.empty(1, 2, 1, 2, dtype=self.dtype, device="meta")
+        sin = torch.empty(1, 2, 1, 2, dtype=self.dtype, device="meta")
         return [x, cos, sin]
 
-    @staticmethod
-    def pattern(x, cos, sin):
+    def pattern(self, x, cos, sin):
         def func(x, cos, sin):
-            x_in = x.to(cos.dtype)
-            x_real, x_img = x_in.reshape(*x_in.shape[:-1], -1, 2).unbind(-1)
+            x_real, x_img = x.reshape(*x.shape[:-1], -1, 2).unbind(-1)
             x_rotated = torch.stack([-x_img, x_real], dim=-1).flatten(3)
-            x_out = x_in * cos + x_rotated * sin
+            if self.dtype == torch.bfloat16:
+                cos_part = x * cos
+                sin_part = x_rotated * sin
+            else:
+                cos_part = torch.ops.npu._npu_dtype_cast.default(x, self.dtype) * cos
+                sin_part = torch.ops.npu._npu_dtype_cast.default(x_rotated, self.dtype) * sin
+            x_out = cos_part + sin_part
             x_out.type_as(x)
             return x_out
         return func(x, cos, sin)
 
-    @staticmethod
-    def replacement(x, cos, sin):
+    def replacement(self, x, cos, sin):
         def func(x, cos, sin):
             norm_q = mindiesd.rotary_position_embedding(x, cos, sin, rotated_mode="rotated_interleaved",
                                                         head_first=False, fused=True)
             return norm_q
         return func(x, cos, sin)
 
-
-class RopePatternDiffusersFlux(RopePattern):
-    @staticmethod
-    def inputs():
-        x = torch.empty(2, 2, 2, 2, dtype=torch.bfloat16, device="meta")
-        cos = torch.empty(1, 2, 1, 2, dtype=torch.float32, device="meta")
-        sin = torch.empty(1, 2, 1, 2, dtype=torch.float32, device="meta")
-        return [x, cos, sin]
-
-    @staticmethod
-    def pattern(x, cos, sin):
-        def func(x, cos, sin):
-            x_real, x_imag = x.reshape(*x.shape[:-1], -1, 2).unbind(-1)  # [B, H, S, D//2]
-            x_rotated = torch.stack([-x_imag, x_real], dim=-1).flatten(3)
-
-            x_out = torch.ops.npu._npu_dtype_cast.default(x, torch.float32) * cos + \
-                torch.ops.npu._npu_dtype_cast.default(x_rotated, torch.float32) * sin
-            out = torch.ops.npu._npu_dtype_cast.default(x_out, x.dtype)
-            return out
-        return func(x, cos, sin)
-
-RopePatternList = [
-    RopePattern,
-    RopePatternDiffusersFlux,
-]
+RopePatternGroup = [RopePattern(torch.bfloat16), RopePattern(torch.float32)]

@@ -21,22 +21,26 @@ if npu_available:
 
 
 class RMSNormPattern(PatternBase):
-    @staticmethod
-    def inputs():
-        hidden_states = torch.empty(2, 2, dtype=torch.bfloat16, device="meta")
-        weight = torch.empty(2, dtype=torch.bfloat16, device="meta")
+    def __init__(self, dtype = torch.bfloat16):
+        self.dtype = dtype
+        name = __class__.__name__ + f"{dtypes}"
+        super().__init__(name)
+
+    def inputs(self):
+        hidden_states = torch.empty(2, 2, dtype=self.dtype, device="meta")
+        weight = torch.empty(2, dtype=self.dtype, device="meta")
         return [hidden_states, weight]
 
-    @staticmethod
-    def pattern(query, dim_head):
+    def pattern(self, query, dim_head):
         def func(query, dim_head):
             norm_q = torch.nn.RMSNorm(dim_head, eps=1e-6)
             return norm_q(query)
         return func(query, dim_head)
 
-    @staticmethod
-    def replacement(query, dim_head):
+    def replacement(self, query, dim_head):
         def func(query, dim_head):
             norm_q = mindiesd.RMSNorm(dim_head, eps=1e-6)
             return norm_q(query)
         return func(query, dim_head)
+
+RMSNormPatternGroup = [RMSNormPattern(torch.bfloat16)]
