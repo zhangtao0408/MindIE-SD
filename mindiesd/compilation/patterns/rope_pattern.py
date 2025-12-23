@@ -41,8 +41,8 @@ def create(dtype):
                     cos_part = x * cos
                     sin_part = x_rotated * sin
                 else:
-                    cos_part = torch.ops.npu._npu_dtype_cast.default(x, self.dtype) * cos
-                    sin_part = torch.ops.npu._npu_dtype_cast.default(x_rotated, self.dtype) * sin
+                    cos_part = torch.ops.npu._npu_dtype_cast.default(x, dtype) * cos
+                    sin_part = torch.ops.npu._npu_dtype_cast.default(x_rotated, dtype) * sin
                 x_out = cos_part + sin_part
                 x_out.type_as(x)
                 return x_out
