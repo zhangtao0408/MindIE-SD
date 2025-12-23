@@ -19,7 +19,6 @@ __all__ = [
     'attention_forward_varlen',
     'rotary_position_embedding',
     'get_activation_layer',
-    'Linear',
     'RMSNorm',
     'quantize',
     'TimestepManager',
@@ -35,7 +34,6 @@ from .layers import (
     attention_forward_varlen,
     rotary_position_embedding,
     get_activation_layer,
-    Linear,
     RMSNorm,
     sparse_attention_npu
 )
