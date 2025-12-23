@@ -32,7 +32,19 @@ class TestGeluCompilationCase(unittest.TestCase):
         self.assertGreater(torch.cosine_similarity(output_compiled, output_original)[0], 2**-7, msg="模式替换后输出不一致！")
         self.assertLess(t3-t2, t2-t1, msg="函数耗时超过预期阈值")
     
-    def test_gelu_pattern_tanh_approx(self):
+    def test_gelu_pattern_tanh_approx_1d(self):
+        model = GeluPatternModel(approximate="tanh")
+        x = torch.randn(4608 * 12288, dtype=torch.bfloat16, device="npu")
+
+        self._run_test_and_measure_time(model, x)
+
+    def test_gelu_pattern_tanh_approx_2d(self):
+        model = GeluPatternModel(approximate="tanh")
+        x = torch.randn(4608, 12288, dtype=torch.bfloat16, device="npu")
+
+        self._run_test_and_measure_time(model, x)
+
+    def test_gelu_pattern_tanh_approx_3d(self):
         model = GeluPatternModel(approximate="tanh")
         x = torch.randn(1, 4608, 12288, dtype=torch.bfloat16, device="npu")
 

@@ -20,12 +20,11 @@ if npu_available:
     import mindiesd
 
 
-class GELUPattern(PatternBase):
+class GELUPatternBase(PatternBase):
     @staticmethod
     def inputs():
-        hidden_states = torch.empty(2, 2, 2, dtype=torch.bfloat16, device="meta")
-        return [hidden_states]
-
+        super().inputs()
+    
     @staticmethod
     def pattern(hidden_states):
         def func(hidden_states):
@@ -38,4 +37,25 @@ class GELUPattern(PatternBase):
             return torch_npu.npu_fast_gelu(hidden_states)
         return func(hidden_states)
 
-GELUPatternList = [GELUPattern]
+
+class GELUPattern1D(GELUPatternBase):
+    @staticmethod
+    def inputs():
+        hidden_states = torch.empty(2, dtype=torch.bfloat16, device="meta")
+        return [hidden_states]
+
+
+class GELUPattern2D(GELUPatternBase):
+    @staticmethod
+    def inputs():
+        hidden_states = torch.empty(2, 2, dtype=torch.bfloat16, device="meta")
+        return [hidden_states]
+
+
+class GELUPattern3D(GELUPatternBase):
+    @staticmethod
+    def inputs():
+        hidden_states = torch.empty(2, 2, 2, dtype=torch.bfloat16, device="meta")
+        return [hidden_states]
+
+GELUPatternList = [GELUPattern1D, GELUPattern2D, GELUPattern3D]
