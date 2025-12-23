@@ -21,8 +21,9 @@ def activate_pattern_once():
         from ..compiliation_config import CompilationConfig
         from .register_pattern_to_pass import register_pattern_to_pass
         if CompilationConfig.fusion_patterns.enable_rms_norm:
-            from ..patterns import RMSNormPattern
-            register_pattern_to_pass(RMSNormPattern)
+            from ..patterns import RMSNormPatternList
+            for _rms_norm_pattern in RMSNormPatternList:
+                register_pattern_to_pass(_rms_norm_pattern)
         if CompilationConfig.fusion_patterns.enable_rope:
             from ..patterns import RopePatternList
             for _rope_pattern in RopePatternList:
