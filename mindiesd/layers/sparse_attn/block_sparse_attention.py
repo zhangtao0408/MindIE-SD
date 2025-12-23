@@ -10,53 +10,99 @@
 # MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 # See the Mulan PSL v2 for more details.
 
-from .. import _custom_ops as ops
+
+import torch
+import torch_npu
+from .rain_fusion_attention_v3 import (
+    rain_fusion_attention,
+    get_blockwise_mask,
+    do_tensor_inv_rearrange,
+    do_tensor_rearrange_pooling
+)
+from .estimate_attention import get_estimate_mask, estimate_attention
+MAX_TOKEN = 2147483647
 
 
-def block_sparse_attention(
-    query, key, value,
+def sparse_attention_npu(
+    q, k, v,
+    attn_mask=None,
     scale=None,
-    head_num=None,
     is_causal=False,
+    head_num=1,
     input_layout="BNSD",
-    actual_seq_lengths=None,
-    actual_seq_lengths_kv=None,
+    inner_precise=0,
+    # 稀疏参数
+    sparse_type=None,
+    txt_len=0,
+    block_size=128,
+    latent_shape_q=None,
+    latent_shape_k=None,
     keep_sink=True,
     keep_recent=True,
-    sparsity=0.0,
     cdf_threshold=1.0,
-    sparse_size=128,
-    stride=8
+    sparsity=0.0,
+    **kwargs
 ):
-    smask, sct = ops.sparse_block_estimate(
-        query,
-        key,
-        actual_seq_lengths=None,
-        actual_seq_lengths_kv=None,
-        input_layout=input_layout,
-        stride=stride,
-        sparse_size=sparse_size,
-        num_heads=head_num,
-        num_key_value_heads=head_num,
-        scale_value=scale / stride,
-        threshold=cdf_threshold,
-        causal=is_causal,
-        keep_sink=keep_sink,
-        keep_recent=keep_recent,
-        row_sparse=1.0 - sparsity
-    )
+    head_dim = q.shape[-1]
+    scale = head_dim ** -0.5 if scale is None else scale
 
-    out = ops.block_sparse_attention(
-        query,
-        key,
-        value,
-        num_heads=head_num,
-        num_key_value_heads=head_num,
-        input_layout=input_layout,
-        scale_value=scale,
-        causal=is_causal,
-        sparse_size=sparse_size,
-        sparse_mask=smask,
-        sparse_count_table=sct
-    )
+    if sparse_type == "rf_v3":
+        assert input_layout == "BSND", "when sparse_type is rf_v3, input_layout must be BSND, \
+            and the shape of q k v must be (batch, seqlen, head, head_dim)"
+
+        q, k, v, qkv_pool = do_tensor_rearrange_pooling(q, k, v, txt_len, block_size, latent_shape_q, latent_shape_k)
+        select_idx, select_num_idx = get_blockwise_mask(
+                qkv_pool, txt_len, sparsity, scale, block_size, latent_shape_q, latent_shape_k)
+        
+        batch, q_seq, kv_seq = k.shape[0], q.shape[1], k.shape[1]
+        actual_seq_lengths = [q_seq for _ in range(batch)] # 待确认怎么计算
+        actual_seq_lengths_kv = [kv_seq for _ in range(batch)]
+
+        q = q.reshape(-1, head_num, head_dim)
+        k = k.reshape(-1, head_num, head_dim)
+        v = v.reshape(-1, head_num, head_dim)
+        out = rain_fusion_attention(
+            q, k, v,
+            scale=scale,
+            head_num=head_num,
+            input_layout="TND", # 单算子当前只支持TND
+            select_idx=select_idx,
+            select_num_idx=select_num_idx,
+            blockshape=[block_size, block_size],
+            actual_seq_lengths=actual_seq_lengths,
+            actual_seq_lengths_kv=actual_seq_lengths_kv,
+            inner_precise=inner_precise
+        )
+        out = out.reshape(batch, q_seq, head_num, head_dim)
+        out = do_tensor_inv_rearrange(out, txt_len, latent_shape_q, latent_shape_k)
+    elif sparse_type == "estimate":
+        smask, sct = get_estimate_mask(
+            q, k, v,
+            scale=scale,
+            head_num=head_num,
+            is_causal=is_causal,
+            input_layout=input_layout,
+            keep_sink=keep_sink,
+            keep_recent=keep_recent,
+            sparsity=sparsity,
+            cdf_threshold=cdf_threshold,
+            sparse_size=block_size
+        )
+        out = estimate_attention(
+            q, k, v,
+            smask, sct,
+            scale=scale,
+            head_num=head_num,
+            is_causal=is_causal,
+            input_layout=input_layout,
+            sparse_size=block_size
+        )
+    elif sparse_type is None:
+        out = torch_npu.npu_fusion_attention(
+            q, k, v,
+            input_layout=input_layout,
+            scale=scale,
+            pre_tockens=MAX_TOKEN,
+            next_tockens=MAX_TOKEN,
+            head_num=head_num)[0]
     return out
