@@ -19,6 +19,7 @@ if npu_available:
     import torch_npu
     import mindiesd
 
+
 def create(dtype):
     class RopePattern(PatternBase):
         @staticmethod

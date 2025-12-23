@@ -11,9 +11,9 @@
 # See the Mulan PSL v2 for more details.
 
 from abc import ABC, abstractmethod
-from .pattern_match_pass import PatternMatchPass
-from typing import Union, Type
 from collections.abc import Iterable
+from typing import Union, Type
+from .pattern_match_pass import PatternMatchPass
 
 
 class PatternBase(ABC):
@@ -50,7 +50,7 @@ patterns = PatternMatchPass()
 
 
 def register_pattern_to_pass(
-    pattern_or_patterns : Union[PatternBase, Type[PatternBase],
+    pattern_or_patterns: Union[PatternBase, Type[PatternBase],
         Iterable[Union[PatternBase, Type[PatternBase]]]
     ]) -> None:
 
