@@ -19,39 +19,43 @@ if npu_available:
     import torch_npu
     import mindiesd
 
+def create(dtype):
+    class RopePattern(PatternBase):
+        @staticmethod
+        def name():
+            return __class__.__name__ + f"-{dtype}"
 
-class RopePattern(PatternBase):
-    def __init__(self, dtype = torch.bfloat16):
-        self.dtype = dtype
-        name = __class__.__name__ + f"-{dtype}"
-        super().__init__(name)
+        @staticmethod
+        def inputs():
+            x = torch.empty(2, 2, 2, 2, dtype=torch.bfloat16, device="meta")
+            cos = torch.empty(1, 2, 1, 2, dtype=dtype, device="meta")
+            sin = torch.empty(1, 2, 1, 2, dtype=dtype, device="meta")
+            return [x, cos, sin]
 
-    def inputs(self):
-        x = torch.empty(2, 2, 2, 2, dtype=torch.bfloat16, device="meta")
-        cos = torch.empty(1, 2, 1, 2, dtype=self.dtype, device="meta")
-        sin = torch.empty(1, 2, 1, 2, dtype=self.dtype, device="meta")
-        return [x, cos, sin]
+        @staticmethod
+        def pattern(x, cos, sin):
+            def func(x, cos, sin):
+                x_real, x_img = x.reshape(*x.shape[:-1], -1, 2).unbind(-1)
+                x_rotated = torch.stack([-x_img, x_real], dim=-1).flatten(3)
+                if dtype == torch.bfloat16:
+                    cos_part = x * cos
+                    sin_part = x_rotated * sin
+                else:
+                    cos_part = torch.ops.npu._npu_dtype_cast.default(x, self.dtype) * cos
+                    sin_part = torch.ops.npu._npu_dtype_cast.default(x_rotated, self.dtype) * sin
+                x_out = cos_part + sin_part
+                x_out.type_as(x)
+                return x_out
+            return func(x, cos, sin)
 
-    def pattern(self, x, cos, sin):
-        def func(x, cos, sin):
-            x_real, x_img = x.reshape(*x.shape[:-1], -1, 2).unbind(-1)
-            x_rotated = torch.stack([-x_img, x_real], dim=-1).flatten(3)
-            if self.dtype == torch.bfloat16:
-                cos_part = x * cos
-                sin_part = x_rotated * sin
-            else:
-                cos_part = torch.ops.npu._npu_dtype_cast.default(x, self.dtype) * cos
-                sin_part = torch.ops.npu._npu_dtype_cast.default(x_rotated, self.dtype) * sin
-            x_out = cos_part + sin_part
-            x_out.type_as(x)
-            return x_out
-        return func(x, cos, sin)
+        @staticmethod
+        def replacement(x, cos, sin):
+            def func(x, cos, sin):
+                norm_q = mindiesd.rotary_position_embedding(x, cos, sin, rotated_mode="rotated_interleaved",
+                                                            head_first=False, fused=True)
+                return norm_q
+            return func(x, cos, sin)
 
-    def replacement(self, x, cos, sin):
-        def func(x, cos, sin):
-            norm_q = mindiesd.rotary_position_embedding(x, cos, sin, rotated_mode="rotated_interleaved",
-                                                        head_first=False, fused=True)
-            return norm_q
-        return func(x, cos, sin)
+    return RopePattern
 
-RopePatternGroup = [RopePattern(torch.bfloat16), RopePattern(torch.float32)]
+RopePatternGroup = [create(torch.bfloat16), create(torch.float32)]

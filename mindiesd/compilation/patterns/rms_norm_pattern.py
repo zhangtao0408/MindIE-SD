@@ -19,28 +19,31 @@ if npu_available:
     import torch_npu
     import mindiesd
 
+def create(dtype):
+    class RMSNormPattern(PatternBase):
+        @staticmethod
+        def name():
+            return __class__.__name__ + f"-{dtype}"
 
-class RMSNormPattern(PatternBase):
-    def __init__(self, dtype = torch.bfloat16):
-        self.dtype = dtype
-        name = __class__.__name__ + f"-{dtype}"
-        super().__init__(name)
+        @staticmethod
+        def inputs():
+            hidden_states = torch.empty(2, 2, dtype=dtype, device="meta")
+            weight = torch.empty(2, dtype=dtype, device="meta")
+            return [hidden_states, weight]
 
-    def inputs(self):
-        hidden_states = torch.empty(2, 2, dtype=self.dtype, device="meta")
-        weight = torch.empty(2, dtype=self.dtype, device="meta")
-        return [hidden_states, weight]
+        @staticmethod
+        def pattern(query, dim_head):
+            def func(query, dim_head):
+                norm_q = torch.nn.RMSNorm(dim_head, eps=1e-6)
+                return norm_q(query)
+            return func(query, dim_head)
 
-    def pattern(self, query, dim_head):
-        def func(query, dim_head):
-            norm_q = torch.nn.RMSNorm(dim_head, eps=1e-6)
-            return norm_q(query)
-        return func(query, dim_head)
+        @staticmethod
+        def replacement(query, dim_head):
+            def func(query, dim_head):
+                norm_q = mindiesd.RMSNorm(dim_head, eps=1e-6)
+                return norm_q(query)
+            return func(query, dim_head)
+    return RMSNormPattern
 
-    def replacement(self, query, dim_head):
-        def func(query, dim_head):
-            norm_q = mindiesd.RMSNorm(dim_head, eps=1e-6)
-            return norm_q(query)
-        return func(query, dim_head)
-
-RMSNormPatternGroup = [RMSNormPattern(torch.bfloat16)]
+RMSNormPatternGroup = [create(torch.bfloat16)]
