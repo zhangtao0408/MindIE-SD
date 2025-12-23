@@ -22,13 +22,13 @@ def activate_pattern_once():
         from .register_pattern_to_pass import register_pattern_to_pass
         import importlib
 
-        PATTERN_REGISTRY = {
+        pattern_registry = {
             "enable_rms_norm": ("RMSNormPatternGroup", "..patterns"),
             "enable_rope": ("RopePatternGroup", "..patterns")
         }
 
         fusion_config = CompilationConfig.fusion_patterns
-        for config_key, (pattern_group_name, pattern_module) in PATTERN_REGISTRY.items():
+        for config_key, (pattern_group_name, pattern_module) in pattern_registry.items():
             if getattr(fusion_config, config_key, False):
                 patterns_module = importlib.import_module(pattern_module, package=__package__)
                 pattern_group = getattr(patterns_module, pattern_group_name)
