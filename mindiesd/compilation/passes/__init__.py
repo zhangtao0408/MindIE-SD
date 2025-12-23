@@ -27,6 +27,10 @@ def activate_pattern_once():
             from ..patterns import RopePatternList
             for _rope_pattern in RopePatternList:
                 register_pattern_to_pass(_rope_pattern)
+        if CompilationConfig.fusion_patterns.enable_gelu:
+            from ..patterns import GELUPatternList
+            for _gelu_pattern in GELUPatternList:
+                register_pattern_to_pass(_gelu_pattern)
 
     if not once_flag.is_set():
         with threading.Lock():
