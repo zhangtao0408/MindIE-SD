@@ -14,14 +14,12 @@ import unittest
 from unittest.mock import patch
 
 import sys
-import time
-
 import torch
 
 sys.path.append('../')
 
 from device import DEVICE_ID
-from mindiesd.layers.sparse_attn.sparse_attention import sparse_attention_npu
+from mindiesd.layers.sparse_attn.sparse_attn import sparse_attention
 
 
 class TestSparseAttention(unittest.TestCase):
@@ -43,13 +41,13 @@ class TestSparseAttention(unittest.TestCase):
         self.v = torch.randn(kv_shape, dtype=torch.float16, device=self.device)
 
     def test_ra_v3(self):
-        out = sparse_attention_npu(
+        out = sparse_attention(
             self.q, self.k, self.v,
             scale=self.scale,
             head_num=self.head,
             input_layout="BSND",
             inner_precise=0,
-            sparse_type="ra_v3",
+            sparse_type="rf_v3",
             txt_len=0,
             latent_shape_q=(self.t, self.h, self.w),
             latent_shape_k=(self.t, self.h, self.w),
@@ -58,26 +56,26 @@ class TestSparseAttention(unittest.TestCase):
         self.assertIsNotNone(out)
 
     def test_bsa(self):
-        out = sparse_attention_npu(
+        out = sparse_attention(
             self.q, self.k, self.v,
             scale=self.scale,
             head_num=self.head,
             input_layout="BSND",
             inner_precise=0,
-            sparse_type="bsa",
+            sparse_type="estimate",
             cdf_threshold=1.0,
             sparsity=0.0
         )
         self.assertIsNotNone(out)
     
-    def test_ra_v3_result(self):
-        out = sparse_attention_npu(
+    def test_rf_v3_result(self):
+        out = sparse_attention(
             self.q, self.k, self.v,
             scale=self.scale,
             head_num=self.head,
             input_layout="BSND",
             inner_precise=0,
-            sparse_type="ra_v3",
+            sparse_type="rf_v3",
             txt_len=0,
             latent_shape_q=(self.t, self.h, self.w),
             latent_shape_k=(self.t, self.h, self.w),
@@ -95,14 +93,14 @@ class TestSparseAttention(unittest.TestCase):
         )[0]
         self.assertGreaterEqual(csoine_sim, 0.99,
                                 "Cosine similarity between ra_v3 and npu_fusion_attention should be high.")
-    def test_bsa_result(self):
-        out = sparse_attention_npu(
+    def test_estimate_result(self):
+        out = sparse_attention(
             self.q, self.k, self.v,
             scale=self.scale,
             head_num=self.head,
             input_layout="BSND",
             inner_precise=0,
-            sparse_type="bsa",
+            sparse_type="estimate",
             cdf_threshold=1.0,
             sparsity=0.0
         )

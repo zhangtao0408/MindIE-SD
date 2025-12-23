@@ -10,4 +10,4 @@
 # MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 # See the Mulan PSL v2 for more details.
 
-from .sparse_attention import sparse_attention_npu
+from .sparse_attn import sparse_attention
