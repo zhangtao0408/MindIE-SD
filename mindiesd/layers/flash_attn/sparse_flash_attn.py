@@ -11,17 +11,19 @@
 # See the Mulan PSL v2 for more details.
 
 
-import math
 import torch
 import torch_npu
-from ..flash_attn import attention_forward
-from ...utils.exception import ParametersInvalid
-from .rain_fusion_attention_v3 import rain_fusion_attention, get_blockwise_mask, do_tensor_inv_rearrange
-from .block_sparse_attention import block_sparse_attention
+from .sparse_flash_attn_rf_v3 import (
+    rain_fusion_attention,
+    get_blockwise_mask,
+    do_tensor_inv_rearrange,
+    do_tensor_rearrange_pooling
+)
+from .sparse_flash_attn_estimate import get_estimate_mask, estimate_attention
 MAX_TOKEN = 2147483647
 
 
-def sparse_attention_npu(
+def sparse_attention(
     q, k, v,
     attn_mask=None,
     scale=None,
@@ -44,11 +46,13 @@ def sparse_attention_npu(
     head_dim = q.shape[-1]
     scale = head_dim ** -0.5 if scale is None else scale
 
-    if sparse_type == "ra_v3":
-        assert input_layout == "BSND", "when sparse_type is ra_v3, input_layout must be BSND, \
+    if sparse_type == "rf_v3":
+        assert input_layout == "BSND", "when sparse_type is rf_v3, input_layout must be BSND, \
             and the shape of q k v must be (batch, seqlen, head, head_dim)"
-        select_idx, select_num_idx, q, k, v = get_blockwise_mask(
-                q, k, v, txt_len, sparsity, scale, block_size, latent_shape_q, latent_shape_k)
+
+        q, k, v, qkv_pool = do_tensor_rearrange_pooling(q, k, v, txt_len, block_size, latent_shape_q, latent_shape_k)
+        select_idx, select_num_idx = get_blockwise_mask(
+                qkv_pool, txt_len, sparsity, scale, block_size, latent_shape_q, latent_shape_k)
         
         batch, q_seq, kv_seq = k.shape[0], q.shape[1], k.shape[1]
         actual_seq_lengths = [q_seq for _ in range(batch)] # 待确认怎么计算
@@ -59,7 +63,8 @@ def sparse_attention_npu(
         v = v.reshape(-1, head_num, head_dim)
         out = rain_fusion_attention(
             q, k, v,
-            scale=scale, head_num=head_num,
+            scale=scale,
+            head_num=head_num,
             input_layout="TND", # 单算子当前只支持TND
             select_idx=select_idx,
             select_num_idx=select_num_idx,
@@ -70,19 +75,28 @@ def sparse_attention_npu(
         )
         out = out.reshape(batch, q_seq, head_num, head_dim)
         out = do_tensor_inv_rearrange(out, txt_len, latent_shape_q, latent_shape_k)
-    elif sparse_type == "bsa":
-        out = block_sparse_attention(
-                q, k, v,
-                scale=scale,
-                head_num=head_num,
-                is_causal=is_causal,
-                input_layout=input_layout,
-                keep_sink=keep_sink,
-                keep_recent=keep_sink,
-                sparsity=sparsity,
-                cdf_threshold=cdf_threshold,
-                sparse_size=block_size
-                )
+    elif sparse_type == "estimate":
+        smask, sct = get_estimate_mask(
+            q, k, v,
+            scale=scale,
+            head_num=head_num,
+            is_causal=is_causal,
+            input_layout=input_layout,
+            keep_sink=keep_sink,
+            keep_recent=keep_recent,
+            sparsity=sparsity,
+            cdf_threshold=cdf_threshold,
+            sparse_size=block_size
+        )
+        out = estimate_attention(
+            q, k, v,
+            smask, sct,
+            scale=scale,
+            head_num=head_num,
+            is_causal=is_causal,
+            input_layout=input_layout,
+            sparse_size=block_size
+        )
     elif sparse_type is None:
         out = torch_npu.npu_fusion_attention(
             q, k, v,

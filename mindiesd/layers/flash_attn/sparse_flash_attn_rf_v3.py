@@ -16,7 +16,7 @@ import math
 import torch
 from einops import rearrange
 from .. import _custom_ops as ops
-from ..flash_attn import attention_forward
+from . import attention_forward
 from ...utils.exception import ParametersInvalid
 from ...utils import file_utils
 
@@ -69,18 +69,13 @@ def get_mask_index(mask):
 
 
 def get_blockwise_mask(
-    query, key, value,
+    qkv_pool,
     txt_len, sparsity, scale, pool_size,
     latent_shape_q, latent_shape_k):
     tq, hq, wq = latent_shape_q
     first_frame_len = hq * wq
 
     text_len = txt_len
-    scale = query[-1] ** -0.5 if scale is None else scale
-    
-    qkv = torch.cat((query, key, value,), dim=0)
-    qkv, qkv_pool = do_tensor_rearrange_pooling(qkv, text_len, pool_size, latent_shape_q, latent_shape_k)
-    query_, key_, value_ = torch.chunk(qkv, 3, dim=0)
     query_pool, key_pool, value_pool = torch.chunk(qkv_pool, 3, dim=0)
     attn_scores_head = torch.einsum("blnd,bsnd->bnls", query_pool, key_pool) * scale
     score_matrix = torch.nn.functional.softmax(attn_scores_head, dim=-1)
@@ -102,7 +97,7 @@ def get_blockwise_mask(
     select_idx = get_mask_index(mask)
     select_idx = select_idx[0].transpose(0, 1)
     select_num_idx = mask[0].transpose(0, 1).sum(dim=-1)
-    return select_idx, select_num_idx, query_, key_, value_
+    return select_idx, select_num_idx
 
 
 def rearrange_with_remaining(tensor, latent_shape_q, latent_shape_k): # BSND in ,  BSND out
@@ -166,10 +161,11 @@ def inv_rearrange_with_remaining(tensor, latent_shape_q, latent_shape_k): # BSND
     return tensor_hwt
 
                 
-def do_tensor_rearrange_pooling(tensor, text_len, pool_size, latent_shape_q, latent_shape_k):
+def do_tensor_rearrange_pooling(query, key, value, text_len, pool_size, latent_shape_q, latent_shape_k):
     '''
     张量的分块重排 + 池化操作
     '''
+    tensor = torch.cat((query, key, value), dim=0)
     if text_len != 0:
         tensor_t = tensor[:, :text_len, :, :]
         tensor_i = tensor[:, text_len:, :, :]
@@ -182,7 +178,8 @@ def do_tensor_rearrange_pooling(tensor, text_len, pool_size, latent_shape_q, lat
         b, s, n, d = tensor.shape
         tensor = rearrange_with_remaining(tensor, latent_shape_q, latent_shape_k)
         tensor_pool = avgpool(tensor, pool_size)
-    return tensor, tensor_pool
+    query_, key_, value_ = torch.chunk(tensor, 3, dim=0)
+    return query_, key_, value_, tensor_pool
 
 
 def do_tensor_inv_rearrange(tensor, text_len, latent_shape_q, latent_shape_k):
@@ -222,6 +219,7 @@ def rain_fusion_attention(
     actual_seq_lengths_kv=None,
     inner_precise=0
 ):
+    
     out, _ = ops.rain_fusion_attention(
         query, key, value,
         select_idx, select_num_idx,
