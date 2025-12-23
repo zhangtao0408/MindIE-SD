@@ -16,7 +16,7 @@ import math
 import torch
 from einops import rearrange
 from .. import _custom_ops as ops
-from ..flash_attn import attention_forward
+from . import attention_forward
 from ...utils.exception import ParametersInvalid
 from ...utils import file_utils
 
@@ -69,18 +69,13 @@ def get_mask_index(mask):
 
 
 def get_blockwise_mask(
-    query, key, value,
+    qkv_pool,
     txt_len, sparsity, scale, pool_size,
     latent_shape_q, latent_shape_k):
     tq, hq, wq = latent_shape_q
     first_frame_len = hq * wq
 
     text_len = txt_len
-    scale = query[-1] ** -0.5 if scale is None else scale
-    
-    qkv = torch.cat((query, key, value,), dim=0)
-    qkv, qkv_pool = do_tensor_rearrange_pooling(qkv, text_len, pool_size, latent_shape_q, latent_shape_k)
-    query_, key_, value_ = torch.chunk(qkv, 3, dim=0)
     query_pool, key_pool, value_pool = torch.chunk(qkv_pool, 3, dim=0)
     attn_scores_head = torch.einsum("blnd,bsnd->bnls", query_pool, key_pool) * scale
     score_matrix = torch.nn.functional.softmax(attn_scores_head, dim=-1)
@@ -102,7 +97,7 @@ def get_blockwise_mask(
     select_idx = get_mask_index(mask)
     select_idx = select_idx[0].transpose(0, 1)
     select_num_idx = mask[0].transpose(0, 1).sum(dim=-1)
-    return select_idx, select_num_idx, query_, key_, value_
+    return select_idx, select_num_idx
 
 
 def rearrange_with_remaining(tensor, latent_shape_q, latent_shape_k): # BSND in ,  BSND out
@@ -114,17 +109,17 @@ def rearrange_with_remaining(tensor, latent_shape_q, latent_shape_k): # BSND in 
     first_frame_len, frame_num = hq * wq, tq
 
     if (hq % 8 != 0) or (wq % 8 != 0):
-        tensor_first = tensor[:,:first_frame_len,:,:]
-        tensor = tensor[:,first_frame_len:,:,:]
+        tensor_first = tensor[:, :first_frame_len, :, :]
+        tensor = tensor[:, first_frame_len:, :, :]
         tensor_hwt = rearrange(tensor, 'b (f h w) n d -> b f h w n d', f=frame_num - 1, h=hq, w=wq)
         if hq % 8 != 0:
             tensor_hwt, tensor_h_r = torch.split(tensor_hwt, hq - (hq % 8), dim=2)
-            tensor_h_r = tensor_h_r.reshape(b, frame_num-1, -1, n, d)
+            tensor_h_r = tensor_h_r.reshape(b, frame_num - 1, -1, n, d)
         if wq % 8 != 0:
             tensor_hwt, tensor_w_r = torch.split(tensor_hwt, wq - (wq % 8), dim=3)
-            tensor_w_r = tensor_w_r.reshape(b, frame_num-1, -1, n, d)
-        tensor_hwt = rearrange(tensor_hwt, 'b f (hn hb) (wn wb) n d -> b f (hn wn hb wb) n d', f=frame_num-1, hb=8,
-                               wb=8, hn=hq//8, wn=wq//8)
+            tensor_w_r = tensor_w_r.reshape(b, frame_num - 1, -1, n, d)
+        tensor_hwt = rearrange(tensor_hwt, 'b f (hn hb) (wn wb) n d -> b f (hn wn hb wb) n d', f=frame_num - 1, hb=8,
+                               wb=8, hn=hq // 8, wn=wq // 8)
         if hq % 8 != 0:
             tensor_hwt = torch.cat((tensor_hwt, tensor_h_r), dim=2)
         if wq % 8 != 0:
@@ -133,7 +128,7 @@ def rearrange_with_remaining(tensor, latent_shape_q, latent_shape_k): # BSND in 
         tensor_hwt = torch.cat([tensor_first, tensor_hwt], dim=1)
     else:
         tensor_hwt = rearrange(tensor, 'b (f hn hb wn wb) n d -> b (f hn wn hb wb) n d', f=frame_num, hb=8, wb=8,
-                               hn=hq//8, wn=wq//8)
+                               hn=hq // 8, wn=wq // 8)
     return tensor_hwt
 
 
@@ -151,9 +146,9 @@ def inv_rearrange_with_remaining(tensor, latent_shape_q, latent_shape_k): # BSND
             tensor_hwt, tensor_h_r = torch.split(tensor_hwt, hq - (hq % 8), dim=2)
         if wq % 8 != 0:
             tensor_hwt, tensor_w_r = torch.split(tensor_hwt, wq - (wq % 8), dim=3)
-        tensor_hwt = tensor_hwt.reshape(b, frame_num-1, -1, n, d)
-        tensor_hwt = rearrange(tensor_hwt, 'b f (hn wn hb wb) n d -> b f (hn hb) (wn wb) n d', f=frame_num-1, hb=8,
-                               wb=8, hn=hq//8, wn=wq//8)
+        tensor_hwt = tensor_hwt.reshape(b, frame_num - 1, -1, n, d)
+        tensor_hwt = rearrange(tensor_hwt, 'b f (hn wn hb wb) n d -> b f (hn hb) (wn wb) n d', f=frame_num - 1, hb=8,
+                               wb=8, hn=hq // 8, wn=wq // 8)
         if wq % 8 != 0:
             tensor_hwt = torch.cat((tensor_hwt, tensor_w_r), dim=3)
         if hq % 8 != 0:
@@ -162,27 +157,29 @@ def inv_rearrange_with_remaining(tensor, latent_shape_q, latent_shape_k): # BSND
         tensor_hwt = torch.cat([tensor_first, tensor_hwt], dim=1)
     else:
         tensor_hwt = rearrange(tensor, 'b (f hn wn hb wb) n h -> b (f hn hb wn wb) n h', f=frame_num, hb=8, wb=8,
-                               hn=hq//8, wn=wq//8)
+                               hn=hq // 8, wn=wq // 8)
     return tensor_hwt
 
                 
-def do_tensor_rearrange_pooling(tensor, text_len, pool_size, latent_shape_q, latent_shape_k):
+def do_tensor_rearrange_pooling(query, key, value, text_len, pool_size, latent_shape_q, latent_shape_k):
     '''
     张量的分块重排 + 池化操作
     '''
+    tensor = torch.cat((query, key, value), dim=0)
     if text_len != 0:
         tensor_t = tensor[:, :text_len, :, :]
         tensor_i = tensor[:, text_len:, :, :]
         tensor_i_2 = rearrange_with_remaining(tensor_i, latent_shape_q, latent_shape_k)
         tensor_i_pool = avgpool(tensor_i_2, pool_size)
         tensor_t_pool = avgpool(tensor_t, pool_size)
-        tensor = torch.concat((tensor_i_2, tensor_t),dim=1)
-        tensor_pool = torch.concat((tensor_i_pool, tensor_t_pool),dim=1)
+        tensor = torch.concat((tensor_i_2, tensor_t), dim=1)
+        tensor_pool = torch.concat((tensor_i_pool, tensor_t_pool), dim=1)
     else:
         b, s, n, d = tensor.shape
         tensor = rearrange_with_remaining(tensor, latent_shape_q, latent_shape_k)
         tensor_pool = avgpool(tensor, pool_size)
-    return tensor, tensor_pool
+    query_, key_, value_ = torch.chunk(tensor, 3, dim=0)
+    return query_, key_, value_, tensor_pool
 
 
 def do_tensor_inv_rearrange(tensor, text_len, latent_shape_q, latent_shape_k):
@@ -191,7 +188,7 @@ def do_tensor_inv_rearrange(tensor, text_len, latent_shape_q, latent_shape_k):
         tensor_i = tensor[:, :-text_len, :, :]
 
         tensor_i = inv_rearrange_with_remaining(tensor_i, latent_shape_q, latent_shape_k)
-        tensor = torch.concat((tensor_t, tensor_i),dim=1)
+        tensor = torch.concat((tensor_t, tensor_i), dim=1)
     else:
         tensor = inv_rearrange_with_remaining(tensor, latent_shape_q, latent_shape_k)
     return tensor
@@ -204,7 +201,7 @@ def do_tensor_pooling(tensor, text_len):
     tensor_i_pool = avgpool(tensor_i, pool_size=128)
     tensor_t_pool = avgpool(tensor_t, pool_size=128)
 
-    tensor_pool = torch.concat((tensor_t_pool, tensor_i_pool),dim=1)
+    tensor_pool = torch.concat((tensor_t_pool, tensor_i_pool), dim=1)
     return tensor_pool
 
   
@@ -222,6 +219,7 @@ def rain_fusion_attention(
     actual_seq_lengths_kv=None,
     inner_precise=0
 ):
+    
     out, _ = ops.rain_fusion_attention(
         query, key, value,
         select_idx, select_num_idx,
