@@ -54,12 +54,12 @@ def register_pattern_to_pass(
         Iterable[Union[PatternBase, Type[PatternBase]]]
     ]) -> None:
 
-    if isinstance(pattern_or_patterns, (PatternBase, type)):
+    if isinstance(pattern_or_patterns, type) and issubclass(pattern_or_patterns, PatternBase):
         pattern_group = [pattern_or_patterns]
     elif isinstance(pattern_or_patterns, (list, tuple)):
-        pattern_group = [item for item in pattern_or_patterns]
+        pattern_group = list(pattern_or_patterns)
     else:
-        raise TypeError(f"input type is not supported！current type is：{type(pattern_or_patterns)}")
+        raise TypeError(f"input type is not supported! current type is：{type(pattern_or_patterns)}")
 
     for pattern in pattern_group:
         patterns.register_pattern(pattern.name(), pattern.pattern, pattern.replacement, pattern.inputs())
