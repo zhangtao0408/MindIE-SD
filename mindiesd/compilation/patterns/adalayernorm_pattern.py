@@ -19,10 +19,10 @@ if npu_available:
     import torch_npu
     import mindiesd
 
-EPSILON=1e-06
+EPSILON = 1e-06
+
 
 class AdaLayerNormZeroPatternDiffusers(PatternBase):
-    # Reference: https://github.com/huggingface/diffusers/blob/v0.36.0/src/diffusers/models/normalization.py#L131
     @staticmethod
     def inputs():
         x = torch.empty(2, 2, 2, dtype=torch.bfloat16, device="meta")
@@ -32,6 +32,8 @@ class AdaLayerNormZeroPatternDiffusers(PatternBase):
 
     @staticmethod
     def pattern(x, scale, shift):
+        # Reference: https://github.com/huggingface/diffusers/blob/v0.36.0/src/diffusers/models/normalization.py#L131
+        
         def func(x, scale, shift):
             ln_out = torch.nn.LayerNorm(
                 x.shape[-1], 
@@ -48,6 +50,7 @@ class AdaLayerNormZeroPatternDiffusers(PatternBase):
     @staticmethod
     def replacement(x, scale, shift):
         norm = torch.nn.LayerNorm(x.shape[-1], eps=EPSILON, dtype=x.dtype, device=x.device)
+        
         def func(x, scale, shift):
             return mindiesd.layernorm_scale_shift(
                 layernorm=norm,

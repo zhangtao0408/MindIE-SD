@@ -137,6 +137,7 @@ def attention_preprocess_fake(
     
     return out_query, out_key, out_value
 
+
 @register_ops.register_mindie_fake_op("adaln_mindie_sd")
 def adaln_mindie_sd_fake(
     x: torch.Tensor,
