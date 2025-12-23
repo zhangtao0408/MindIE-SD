@@ -49,7 +49,7 @@ class TestSparseAttention(unittest.TestCase):
             head_num=self.head,
             input_layout="BSND",
             inner_precise=0,
-            sparse_type="ra_v3",
+            sparse_type="rf_v3",
             txt_len=0,
             latent_shape_q=(self.t, self.h, self.w),
             latent_shape_k=(self.t, self.h, self.w),
@@ -70,14 +70,14 @@ class TestSparseAttention(unittest.TestCase):
         )
         self.assertIsNotNone(out)
     
-    def test_ra_v3_result(self):
+    def test_rf_v3_result(self):
         out = sparse_attention_npu(
             self.q, self.k, self.v,
             scale=self.scale,
             head_num=self.head,
             input_layout="BSND",
             inner_precise=0,
-            sparse_type="ra_v3",
+            sparse_type="rf_v3",
             txt_len=0,
             latent_shape_q=(self.t, self.h, self.w),
             latent_shape_k=(self.t, self.h, self.w),
