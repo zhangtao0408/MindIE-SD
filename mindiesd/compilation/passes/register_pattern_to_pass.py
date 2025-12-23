@@ -12,6 +12,8 @@
 
 from abc import ABC, abstractmethod
 from .pattern_match_pass import PatternMatchPass
+from typing import Union, Type
+from collections.abc import Iterable
 
 
 class PatternBase(ABC):
@@ -48,7 +50,7 @@ def register_pattern_to_pass(
         Iterable[Union[PatternBase, Type[PatternBase]]]
     ]) -> None:
 
-    def _to_instance(item: Union[PatternType, Type[PatternType]]) -> PatternType:
+    def _to_instance(item: Union[PatternBase, Type[PatternBase]]) -> PatternBase:
         if isinstance(item, PatternBase):
             return item  # 已是实例，直接返回
         elif isinstance(item, type) and issubclass(item, PatternBase):
@@ -57,12 +59,12 @@ def register_pattern_to_pass(
             raise TypeError(f"不支持的元素类型：{type(item)}，需为 PatternBase 实例或子类")
 
     if isinstance(pattern_or_patterns, (PatternBase, type)):
-        patterns = [_to_instance(pattern_or_patterns)]
+        pattern_objs = [_to_instance(pattern_or_patterns)]
     elif isinstance(pattern_or_patterns, (list, tuple)):
-        patterns = [_to_instance(item) for item in pattern_or_patterns]
+        pattern_objs = [_to_instance(item) for item in pattern_or_patterns]
     else:
         raise TypeError(f"输入类型不支持！当前类型：{type(pattern_or_patterns)}")
 
-    for pattern in patterns:
+    for pattern in pattern_objs:
         name = pattern.name
         patterns.register_pattern(name, pattern.pattern, pattern.replacement, pattern.inputs())

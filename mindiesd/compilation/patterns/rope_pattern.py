@@ -23,7 +23,7 @@ if npu_available:
 class RopePattern(PatternBase):
     def __init__(self, dtype = torch.bfloat16):
         self.dtype = dtype
-        name = __class__.__name__ + f"{dtype}"
+        name = __class__.__name__ + f"-{dtype}"
         super().__init__(name)
 
     def inputs(self):
