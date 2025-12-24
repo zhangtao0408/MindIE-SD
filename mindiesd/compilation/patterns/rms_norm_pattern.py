@@ -23,11 +23,11 @@ EPSILON_SCALE = 9.999999974752427e-07
 EPSILON = 1e-6
 
 
-def create(dtype, version):
+def create(dtype):
     class RMSNormPattern(PatternBase):
         @staticmethod
         def name():
-            return __class__.__name__ + f"-{dtype}" + f'-{version}'
+            return __class__.__name__ + f"-{dtype}"
 
         @staticmethod
         def inputs():
@@ -82,4 +82,4 @@ def create(dtype, version):
 
     return RMSNormPattern
 
-RMSNormPatternGroup = [create(torch.bfloat16, "functional")]
+RMSNormPatternGroup = [create(torch.bfloat16)]
