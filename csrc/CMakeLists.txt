@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.10)
 
-project(PTAExtensionOPS)
+project(CSRC_EXTENSIONS)
 
 execute_process(
   COMMAND python3 -c "import site; print(site.getsitepackages()[0])"
@@ -38,9 +38,10 @@ else()
 endif()
 set(ACL_INCLUDE_DIRS ${ASCEND_PATH}/include)
 include_directories(
-  ${ACL_INCLUDE_DIRS}
-  ${ACL_INCLUDE_DIRS}/aclnn
-  )
+    $ENV{ASCEND_HOME_PATH}/include/
+    ${ACL_INCLUDE_DIRS}
+    ${ACL_INCLUDE_DIRS}/aclnn
+)
 
 add_library(PTAExtensionOPS SHARED
     ./plugin/register_ops.cpp
@@ -127,4 +128,15 @@ target_link_libraries(PTAExtensionOPS PUBLIC
   ${ASCEND_PATH}/lib64/libascendcl.so
   ${ASCEND_PATH}/lib64/libnnopbase.so
   ${ASCEND_PATH}/lib64/libopapi.so
-  )
+)
+
+find_package(PythonInterp REQUIRED)
+set(pybind11_DIR ${python_site_packages_path}/pybind11/share/cmake/pybind11)
+find_package(pybind11 CONFIG REQUIRED)
+
+pybind11_add_module(share_memory ./share_memory/share_memory.cpp)
+target_compile_options(share_memory PRIVATE -D_GLIBCXX_USE_CXX11_ABI=${ABI})
+target_compile_features(share_memory PRIVATE cxx_std_17)
+target_link_libraries(share_memory PRIVATE
+    ascendcl stdc++ c10 torch_cpu torch_python torch_npu ${PYTHON_LIBRARIES}
+)
