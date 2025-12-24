@@ -19,10 +19,11 @@ if npu_available:
     import torch_npu
     import mindiesd
 
-EPSILON = torch.tensor(1e-6, dtype=torch.float32, device="cpu").item()
+
+def create(dtype, epsilon=1e-6):
+    EPSILON = torch.tensor(epsilon, dtype=torch.float32, device="cpu").item()
 
 
-def create(dtype):
     class RMSNormPattern(PatternBase):
         @staticmethod
         def name():
@@ -93,4 +94,4 @@ def create(dtype):
 
     return RMSNormPattern
 
-RMSNormPatternGroup = [create(torch.bfloat16)]
+RMSNormPatternGroup = [create(dtype=torch.bfloat16, epsilon=1e-6)]
