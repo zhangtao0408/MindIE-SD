@@ -12,9 +12,9 @@
 
 
 __all__ = [
-    'RMSNormPatternList',
-    'RopePatternList'
+    'RMSNormPatternGroup',
+    'RopePatternGroup',
 ]
 
-from .rms_norm_pattern import RMSNormPatternList
-from .rope_pattern import RopePatternList
+from .rms_norm_pattern import RMSNormPatternGroup
+from .rope_pattern import RopePatternGroup
