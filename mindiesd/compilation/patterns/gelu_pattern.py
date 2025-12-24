@@ -17,45 +17,30 @@ if hasattr(torch.npu, "is_available"):
     npu_available = torch.npu.is_available()
 if npu_available:
     import torch_npu
-    import mindiesd
 
 
-class GELUPatternBase(PatternBase):
-    @staticmethod
-    def inputs():
-        super().inputs()
-    
-    @staticmethod
-    def pattern(hidden_states):
-        def func(hidden_states):
-            return torch.nn.GELU(approximate="tanh")(hidden_states)
-        return func(hidden_states)
+def create(dtype):
+    class GELUPattern(PatternBase):
+        @staticmethod
+        def name():
+            return __class__.__name__ + f"-{dtype}"
+        
+        @staticmethod
+        def inputs():
+            hidden_states = torch.empty(2, 2, 2, dtype=dtype, device="meta")
+            return [hidden_states]
+        
+        @staticmethod
+        def pattern(hidden_states):
+            def func(hidden_states):
+                return torch.nn.GELU(approximate="tanh")(hidden_states)
+            return func(hidden_states)
 
-    @staticmethod
-    def replacement(hidden_states):
-        def func(hidden_states):
-            return torch_npu.npu_fast_gelu(hidden_states)
-        return func(hidden_states)
+        @staticmethod
+        def replacement(hidden_states):
+            def func(hidden_states):
+                return torch_npu.npu_fast_gelu(hidden_states)
+            return func(hidden_states)
+    return GELUPattern
 
-
-class GELUPattern1D(GELUPatternBase):
-    @staticmethod
-    def inputs():
-        hidden_states = torch.empty(2, dtype=torch.bfloat16, device="meta")
-        return [hidden_states]
-
-
-class GELUPattern2D(GELUPatternBase):
-    @staticmethod
-    def inputs():
-        hidden_states = torch.empty(2, 2, dtype=torch.bfloat16, device="meta")
-        return [hidden_states]
-
-
-class GELUPattern3D(GELUPatternBase):
-    @staticmethod
-    def inputs():
-        hidden_states = torch.empty(2, 2, 2, dtype=torch.bfloat16, device="meta")
-        return [hidden_states]
-
-GELUPatternList = [GELUPattern1D, GELUPattern2D, GELUPattern3D]
+GELUPatternGroup = [create(torch.bfloat16)]
