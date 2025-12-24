@@ -19,8 +19,8 @@ if npu_available:
     import torch_npu
     import mindiesd
 
-EPSILON_SCALE = 9.999999974752427e-07
 EPSILON = 1e-6
+EPSILON_FP32 = torch.tensor(EPSILON, dtype=torch.float32, device="cpu").item()
 
 
 def create(dtype):
@@ -70,7 +70,7 @@ def create(dtype):
                 hidden_states_fp32 = torch.ops.npu._npu_dtype_cast.default(hidden_states, torch.float32)
                 variance = hidden_states_fp32.pow(2).mean(last_dim, keepdim=True)
 
-                variance_eps = torch.ops.aten.add.Scalar(variance, EPSILON_SCALE)
+                variance_eps = torch.ops.aten.add.Scalar(variance, EPSILON_FP32)
                 hidden_states_mul = hidden_states_fp32 * torch.rsqrt(variance_eps)
 
                 hidden_states_mul_weight = hidden_states_mul * weight
