@@ -41,15 +41,27 @@ def create(dtype):
                 '''
                 # Original Pattern (torch.rms_norm)
                 def forward(self, arg0_1: "bf16[1, 4096, 24, 128]", arg1_1: "bf16[128]"):
-                    # File: /usr/local/python3.11.13/lib/python3.11/site-packages/torch/nn/functional.py:2925 in rms_norm, code: return torch.rms_norm(input, normalized_shape, weight, eps)
-                    _npu_dtype_cast: "f32[1, 4096, 24, 128]" = torch.ops.npu._npu_dtype_cast.default(arg0_1, torch.float32);  arg0_1 = None
-                    pow_1: "f32[1, 4096, 24, 128]" = torch.ops.aten.pow.Tensor_Scalar(_npu_dtype_cast, 2)
-                    mean: "f32[1, 4096, 24, 1]" = torch.ops.aten.mean.dim(pow_1, [3], True);  pow_1 = None
-                    add: "f32[1, 4096, 24, 1]" = torch.ops.aten.add.Scalar(mean, 9.999999974752427e-07);  mean = None
-                    rsqrt: "f32[1, 4096, 24, 1]" = torch.ops.aten.rsqrt.default(add);  add = None
-                    mul: "f32[1, 4096, 24, 128]" = torch.ops.aten.mul.Tensor(_npu_dtype_cast, rsqrt);  _npu_dtype_cast = rsqrt = None
-                    mul_1: "f32[1, 4096, 24, 128]" = torch.ops.aten.mul.Tensor(mul, arg1_1);  mul = arg1_1 = None
-                    _to_copy: "bf16[1, 4096, 24, 128]" = torch.ops.aten._to_copy.default(mul_1, dtype = torch.bfloat16, layout = torch.strided, device = device(type='npu', index=0));  mul_1 = None
+                    # File: /usr/local/python3.11.13/lib/python3.11/site-packages/torch/nn/functional.py:2925
+                    # in rms_norm, code: return torch.rms_norm(input, normalized_shape, weight, eps)
+                    _npu_dtype_cast: "f32[1, 4096, 24, 128]" = \
+                        torch.ops.npu._npu_dtype_cast.default(arg0_1, torch.float32);  arg0_1 = None
+                    pow_1: "f32[1, 4096, 24, 128]" = \
+                        torch.ops.aten.pow.Tensor_Scalar(_npu_dtype_cast, 2)
+                    mean: "f32[1, 4096, 24, 1]" = \
+                        torch.ops.aten.mean.dim(pow_1, [3], True);  pow_1 = None
+                    add: "f32[1, 4096, 24, 1]" = \
+                        torch.ops.aten.add.Scalar(mean, 9.999999974752427e-07);  mean = None
+                    rsqrt: "f32[1, 4096, 24, 1]" = \
+                        torch.ops.aten.rsqrt.default(add);  add = None
+                    mul: "f32[1, 4096, 24, 128]" = \
+                        torch.ops.aten.mul.Tensor(_npu_dtype_cast, rsqrt); _npu_dtype_cast = rsqrt = None
+                    mul_1: "f32[1, 4096, 24, 128]" = \
+                        torch.ops.aten.mul.Tensor(mul, arg1_1);  mul = arg1_1 = None
+                    _to_copy: "bf16[1, 4096, 24, 128]" = \
+                        torch.ops.aten._to_copy.default(mul_1,
+                            dtype = torch.bfloat16, 
+                            layout = torch.strided, 
+                            device = device(type='npu', index=0));  mul_1 = None
                     return (_to_copy,)
                 '''
                 input_dtype = hidden_states.dtype
