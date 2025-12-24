@@ -23,9 +23,9 @@ if command -v python3 &> /dev/null; then
     major=$(echo $version | cut -d '.' -f 1)
     minor=$(echo $version | cut -d '.' -f 2)
     PYTHON_VERSION="py${major}${minor}"
-    echo "python version is: $PYTHON_VERSION"
+    echo "python3 version is: $PYTHON_VERSION"
 else
-    echo "cannot get python version"
+    echo "cannot get python3 version"
     exit 1
 fi
 
