@@ -21,7 +21,7 @@ if npu_available:
 
 
 def create(dtype, epsilon=1e-6):
-    EPSILON = torch.tensor(epsilon, dtype=torch.float32, device="cpu").item()
+    _epsilon_fp32 = torch.tensor(epsilon, dtype=torch.float32, device="cpu").item()
 
 
     class RMSNormPattern(PatternBase):
@@ -70,7 +70,7 @@ def create(dtype, epsilon=1e-6):
                 hidden_states_fp32 = torch.ops.npu._npu_dtype_cast.default(hidden_states, torch.float32)
                 variance = hidden_states_fp32.pow(2).mean(last_dim, keepdim=True)
 
-                variance_eps = torch.ops.aten.add.Scalar(variance, EPSILON)
+                variance_eps = torch.ops.aten.add.Scalar(variance, _epsilon_fp32)
                 hidden_states_mul = hidden_states_fp32 * torch.rsqrt(variance_eps)
 
                 hidden_states_mul_weight = hidden_states_mul * weight
@@ -89,7 +89,7 @@ def create(dtype, epsilon=1e-6):
         @staticmethod
         def replacement(hidden_states, weight):
             def func(hidden_states, weight):
-                return torch_npu.npu_rms_norm(hidden_states, weight, epsilon=EPSILON)[0]
+                return torch_npu.npu_rms_norm(hidden_states, weight, epsilon=_epsilon_fp32)[0]
             return func(hidden_states, weight)
 
     return RMSNormPattern
