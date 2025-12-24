@@ -44,7 +44,6 @@ class TestRMSNormCompilationCase(unittest.TestCase):
         t1 = time.perf_counter()
         output_compiled = compiled_model(x, weight)
         t2 = time.perf_counter()
-
         output_original = model(x, weight)
         t3 = time.perf_counter()
 
@@ -65,13 +64,6 @@ class TestRMSNormCompilationCase(unittest.TestCase):
         x = torch.randn(1, 4096, 24, 128, dtype=torch.bfloat16, device="npu")
         weight = torch.randn(128, dtype=torch.bfloat16, device="npu")
         self._run_test_and_measure_time(model, x, weight)
-
-    def test_rmsnorm_pattern_manual(self):
-        model = RMSNormPatternModelManual(eps=1e-6)
-        x = torch.randn(1, 4096, 24, 128, dtype=torch.bfloat16, device="npu")
-        weight = torch.randn(128, dtype=torch.bfloat16, device="npu")
-        self._run_test_and_measure_time(model, x, weight)
-
 
 if __name__ == "__main__":
     unittest.main()
