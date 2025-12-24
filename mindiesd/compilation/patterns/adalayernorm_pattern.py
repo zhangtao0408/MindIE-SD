@@ -19,46 +19,50 @@ if npu_available:
     import torch_npu
     import mindiesd
 
-EPSILON = 1e-06
-
-
-class AdaLayerNormZeroPatternDiffusers(PatternBase):
-    @staticmethod
-    def inputs():
-        x = torch.empty(2, 2, 2, dtype=torch.bfloat16, device="meta")
-        scale = torch.empty(2, 2, dtype=torch.bfloat16, device="meta")
-        shift = torch.empty(2, 2, dtype=torch.bfloat16, device="meta")
-        return [x, scale, shift]
-
-    @staticmethod
-    def pattern(x, scale, shift):
-        # Reference: https://github.com/huggingface/diffusers/blob/v0.36.0/src/diffusers/models/normalization.py#L131
+def create(dtype, epsilon=1e-6):
+    class AdaLayerNormZeroPatternDiffusers(PatternBase):
+        @staticmethod
+        def name():
+            return __class__.__name__ + f"-{dtype}"
         
-        def func(x, scale, shift):
-            ln_out = torch.nn.LayerNorm(
-                x.shape[-1], 
-                elementwise_affine=False,
-                eps=EPSILON, 
-                dtype=x.dtype, 
-                device=x.device)(x)
+        @staticmethod
+        def inputs():
+            x = torch.empty(2, 2, 2, dtype=dtype, device="meta")
+            scale = torch.empty(2, 2, dtype=dtype, device="meta")
+            shift = torch.empty(2, 2, dtype=dtype, device="meta")
+            return [x, scale, shift]
 
-            out = ln_out * (1 + scale[:, None]) + shift[:, None]
-            return out
+        @staticmethod
+        def pattern(x, scale, shift):
+            # Reference: https://github.com/huggingface/diffusers/blob/v0.36.0/src/diffusers/models/normalization.py#L131
+            
+            def func(x, scale, shift):
+                ln_out = torch.nn.LayerNorm(
+                    x.shape[-1], 
+                    elementwise_affine=False,
+                    eps=epsilon, 
+                    dtype=x.dtype, 
+                    device=x.device)(x)
 
-        return func(x, scale, shift)
+                out = ln_out * (1 + scale[:, None]) + shift[:, None]
+                return out
 
-    @staticmethod
-    def replacement(x, scale, shift):
-        norm = torch.nn.LayerNorm(x.shape[-1], eps=EPSILON, dtype=x.dtype, device=x.device)
-        
-        def func(x, scale, shift):
-            return mindiesd.layernorm_scale_shift(
-                layernorm=norm,
-                x=x,
-                scale=scale[:, None],
-                shift=shift[:, None],
-                fused=True
-            )
-        return func(x, scale, shift)
+            return func(x, scale, shift)
 
-AdaLyaerNormPatternList = [AdaLayerNormZeroPatternDiffusers]
+        @staticmethod
+        def replacement(x, scale, shift):
+            norm = torch.nn.LayerNorm(x.shape[-1], eps=epsilon, dtype=x.dtype, device=x.device)
+            
+            def func(x, scale, shift):
+                return mindiesd.layernorm_scale_shift(
+                    layernorm=norm,
+                    x=x,
+                    scale=scale[:, None],
+                    shift=shift[:, None],
+                    fused=True
+                )
+            return func(x, scale, shift)
+
+    return AdaLayerNormZeroPatternDiffusers
+
+AdaLayerNormPatternGroup = [create(dtype=torch.bfloat16, epsilon=1e-6)]

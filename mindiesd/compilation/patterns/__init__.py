@@ -14,7 +14,9 @@
 __all__ = [
     'RMSNormPatternGroup',
     'RopePatternGroup',
+    'AdaLayerNormPatternGroup',
 ]
 
 from .rms_norm_pattern import RMSNormPatternGroup
 from .rope_pattern import RopePatternGroup
+from .adalayernorm_pattern import AdaLayerNormPatternGroup
