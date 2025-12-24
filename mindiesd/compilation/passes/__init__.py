@@ -26,6 +26,7 @@ def activate_pattern_once():
             "enable_rms_norm": ("RMSNormPatternGroup", "..patterns"),
             "enable_rope": ("RopePatternGroup", "..patterns"),
             "enable_adalayernorm": ("AdaLayerNormPatternGroup", "..patterns"),
+            "enable_fast_gelu": ("GELUPatternGroup", "..patterns")
         }
 
         fusion_config = CompilationConfig.fusion_patterns
