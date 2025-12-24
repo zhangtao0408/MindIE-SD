@@ -19,6 +19,7 @@ if npu_available:
     import torch_npu
     import mindiesd
 
+
 def create(dtype, epsilon=1e-6):
     class AdaLayerNormZeroPatternDiffusers(PatternBase):
         @staticmethod
@@ -34,7 +35,8 @@ def create(dtype, epsilon=1e-6):
 
         @staticmethod
         def pattern(x, scale, shift):
-            # Reference: https://github.com/huggingface/diffusers/blob/v0.36.0/src/diffusers/models/normalization.py#L131
+            # Reference:
+            # github.com/huggingface/diffusers/blob/v0.36.0/src/diffusers/models/normalization.py#L131
             
             def func(x, scale, shift):
                 ln_out = torch.nn.LayerNorm(
