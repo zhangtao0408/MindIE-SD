@@ -23,7 +23,6 @@ __all__ = [
     'quantize',
     'TimestepManager',
     'TimestepPolicyConfig',
-    'QuantFA'
 ]
 
 from .cache_agent import CacheConfig, CacheAgent
