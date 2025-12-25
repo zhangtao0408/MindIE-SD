@@ -23,6 +23,7 @@ __all__ = [
     'quantize',
     'TimestepManager',
     'TimestepPolicyConfig',
+    'sparse_attention'
 ]
 
 from .cache_agent import CacheConfig, CacheAgent
@@ -33,6 +34,7 @@ from .layers import (
     rotary_position_embedding,
     get_activation_layer,
     RMSNorm,
+    sparse_attention
 )
 from .quantization import quantize, TimestepManager, TimestepPolicyConfig
 from .env import set_environment_variables
