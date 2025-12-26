@@ -16,7 +16,7 @@ from mindiesd.utils.logs.logging import logger
 from .task_payload import TaskType, TaskPayload
 
 
-class ProfileTaskEmitter:
+class ProfileTaskTransfer:
     def __init__(
             self, 
             task_queue: queue.Queue, 
@@ -45,7 +45,7 @@ class ProfileTaskEmitter:
                 pass
 
 
-class UpdateTaskEmitter:
+class UpdateTaskTransfer:
     def __init__(
             self, 
             task_queue: queue.Queue, 
