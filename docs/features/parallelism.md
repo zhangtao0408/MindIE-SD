@@ -24,6 +24,8 @@ h'：参数W的hidden_size。
     下图展示了切分后的结果，从一个矩阵乘转换为两个矩阵乘，分别在不同的NPU上运算，通过卡间通信将各个结果进行加法运算得到完整结果
 
     ![](../figures/%E5%BC%A0%E9%87%8F%E5%B9%B6%E8%A1%8C-image-3.png)
+    
+    ![6A0EA6E6-BC65-4F7C-D8B9-50A6810B6067.png](https://raw.gitcode.com/user-images/assets/8714947/221ee944-c679-444f-8a28-fc3236acadad/6A0EA6E6-BC65-4F7C-D8B9-50A6810B6067.png '6A0EA6E6-BC65-4F7C-D8B9-50A6810B6067.png')
 
 - 按列切分：按照权重W的列切分，以N=2为例，将矩阵按照虚线切分
 
