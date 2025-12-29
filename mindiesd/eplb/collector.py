@@ -10,8 +10,8 @@
 # MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 # See the Mulan PSL v2 for more details.
 
-import torch
 import threading
+import torch
 import torch_npu
 from torch import nn
 

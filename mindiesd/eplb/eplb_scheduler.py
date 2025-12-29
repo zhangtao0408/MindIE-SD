@@ -110,7 +110,7 @@ def run_scheduler(args):
 
                     if len(load_report_buffer[layer_idx]) == world_size:
 
-                        responses = load_report_buffer[layer_idx]
+                        responese = load_report_buffer[layer_idx]
                         expert_dict = local_expert_buffer[layer_idx]
                         expert_dict = dict(sorted(expert_dict.items()))
                         load_report_buffer[layer_idx] = {} 
@@ -118,7 +118,9 @@ def run_scheduler(args):
 
                         logger.debug(f"[greedy] eplb greedy compute")
                         result = eplb_greedy(
-                            responses, args.mode, expert_dict, world_size, args.expert_num, args.max_move, redundant)
+                            responese=responese, algorithm_type=args.mode, 
+                            device_to_expert=expert_dict, world_size=world_size, 
+                            expert_num=args.expert_num, max_move=args.max_move, redundant=redundant)
                         (   
                             update, 
                             device_indices_list, 

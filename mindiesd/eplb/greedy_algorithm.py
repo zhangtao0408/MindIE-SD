@@ -17,6 +17,7 @@ import torch
 from mindiesd.utils.logs.logging import logger
 from mindiesd.utils.exception import ParametersInvalid
 
+
 @dataclass
 class LoadData:
     placement: np.ndarray
@@ -53,6 +54,10 @@ class EPLBService():
         self.max_move_number = max_move_number
         self.load_balance_threshold = load_balance_threshold
 
+    @staticmethod
+    def get_expert_total_demand(total_traffic):
+        return np.sum(total_traffic, axis=0)
+    
     def placement_greedy(self, traffic_data, origin_device_to_expert: dict = None, shared_expert_id: int = None):
         """
         基于贪心算法求解的专家放置策略
@@ -83,15 +88,15 @@ class EPLBService():
         # --- 2. 处理共享专家 ---
         self.process_share_expert(placement, shared_expert_id, used_mems)
         # --- 3. 阶段1：满足约束的初始分配 ---
-        initial_load_data = LoadData(placement = placement, shared_expert_id = shared_expert_id,
-                                      total_traffic = total_traffic, used_mems = used_mems,
-                                      origin_device_to_expert = origin_device_to_expert,
-                                     sorted_experts = sorted_experts, expert_trans_tensor = expert_trans_tensor)
+        initial_load_data = LoadData(placement=placement, shared_expert_id=shared_expert_id,
+                                      total_traffic=total_traffic, used_mems=used_mems,
+                                      origin_device_to_expert=origin_device_to_expert,
+                                     sorted_experts=sorted_experts, expert_trans_tensor=expert_trans_tensor)
         device_to_expert = self.initial_placement(initial_load_data)
         # --- 4. 阶段2：迭代复制优化minmax目标 ---
-        optimize_load_data = LoadData(placement = placement, shared_expert_id = shared_expert_id,
-                                      total_traffic = total_traffic, used_mems = used_mems,
-                                      global_expert_load = global_expert_load, device_to_expert = device_to_expert)
+        optimize_load_data = LoadData(placement=placement, shared_expert_id=shared_expert_id,
+                                      total_traffic=total_traffic, used_mems=used_mems,
+                                      global_expert_load=global_expert_load, device_to_expert=device_to_expert)
         self.optimize_min_max(optimize_load_data)
 
         return {
@@ -157,10 +162,6 @@ class EPLBService():
         # 按需求量从大到小对专家进行排序
         sorted_experts = np.argsort(expert_total_demand)[::-1]
         return placement, sorted_experts, total_traffic, used_mems, expert_total_demand
-
-    @staticmethod
-    def get_expert_total_demand(total_traffic):
-        return np.sum(total_traffic, axis=0)
 
     def process_share_expert(self, placement, shared_expert_id, used_mems):
         if shared_expert_id is not None:
@@ -334,7 +335,9 @@ class AGRedundantExpertService(EPLBService):
                     一次模拟的移动后，只有跟这个专家相关的设备有变化，无需全遍历 """
                     new_loads = current_loads.copy()
                     # 所产生的专家热度分流效果
-                    device_add_load = (load_data.global_expert_load[expert_id] / temp_replicas[expert_id]) * self.cost_local
+                    device_add_load = (
+                        load_data.global_expert_load[expert_id] / temp_replicas[expert_id]
+                    ) * self.cost_local
                     # 新复制了专家的那个设备增加负载
                     new_loads[device_id] += device_add_load
                     # 放置了相同专家的其他设备分享分流效果
@@ -468,11 +471,15 @@ class ExpertExchangeService(EPLBService):
                 device_loads[min_device_index] += move_expert_load
                 logger.debug(
                     f"--- 从设备 {max_device_index} 中搬运专家 {experid_from_max_to_min} 到设备 {min_device_index}，"
-                    f"设备 {max_device_index} 减少 {load_data.total_traffic[max_device_index, experid_from_max_to_min]} 负载， "
-                    f"设备 {min_device_index} 增加 {load_data.total_traffic[max_device_index, experid_from_max_to_min]} 负载；"
+                    f"设备 {max_device_index} "
+                    f"减少 {load_data.total_traffic[max_device_index, experid_from_max_to_min]} 负载， "
+                    f"设备 {min_device_index} "
+                    f"增加 {load_data.total_traffic[max_device_index, experid_from_max_to_min]} 负载；"
                     f"再从设备 {min_device_index} 中搬运专家 {experid_from_min_to_max} 到设备 {max_device_index}，"
-                    f"设备 {min_device_index} 减少 {load_data.total_traffic[min_device_index, experid_from_min_to_max]} 负载， "
-                    f"设备 {max_device_index} 增加 {load_data.total_traffic[min_device_index, experid_from_min_to_max]} 负载；")
+                    f"设备 {min_device_index} "
+                    f"减少 {load_data.total_traffic[min_device_index, experid_from_min_to_max]} 负载， "
+                    f"设备 {max_device_index} "
+                    f"增加 {load_data.total_traffic[min_device_index, experid_from_min_to_max]} 负载；")
                 logger.debug(f"--- 搬运后，设备负载差为 {new_delta_load * 2}")
 
                 # 记录1、移动专家数，2、更新内存，3、更新专家交换映射矩阵
@@ -524,8 +531,7 @@ def process_expert_num(load_dic, num_experts):
     return load_dic
 
 
-def eplb_greedy(responese, algorithm_type = 'A2A', device_to_expert = None,
-                world_size = 8, expert_num = 32, max_move = 5, redundant = 0):
+def eplb_greedy(**kwargs):
     """
     算法入口
 
@@ -546,6 +552,14 @@ def eplb_greedy(responese, algorithm_type = 'A2A', device_to_expert = None,
         list: 每个设备上部署的最新专家列表
         tensor: 在EX(专家交换)场景下生成的专家交换张量，可与原专家分布张量做矩阵乘法后得到最新的专家分布
     """
+    responese = kwargs['responese']
+    algorithm_type = kwargs['algorithm_type']
+    device_to_expert = kwargs['device_to_expert']
+    world_size = kwargs['world_size']
+    expert_num = kwargs['expert_num']
+    max_move = kwargs['max_move']
+    redundant = kwargs['redundant']
+
     load_balance_threshold = 100
     cost_local = 1
     cost_remote = 10

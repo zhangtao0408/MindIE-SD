@@ -77,13 +77,13 @@ def handle_update_layout_task(
             weight2 = nn.ParameterList(weight2_npu_list)
 
             dispatcher.copy_module_weight_and_map(
-                weight1, 
-                weight2, 
-                device_indices_map, 
-                local_expert_indices_map, 
-                local_expert_list, 
-                expert_trans_tensor, 
-                moe_layer_idx
+                weight1=weight1, 
+                weight2=weight2, 
+                device_indices_map=device_indices_map, 
+                local_expert_indices_map=local_expert_indices_map, 
+                local_expert_list=local_expert_list, 
+                expert_trans_tensor=expert_trans_tensor, 
+                layer_idx=moe_layer_idx
             )
 
 

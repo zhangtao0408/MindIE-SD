@@ -10,8 +10,8 @@
 # MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 # See the Mulan PSL v2 for more details.
 
-import torch
 import threading
+import torch
 import torch.distributed as dist
 from torch import nn
 
@@ -87,16 +87,15 @@ class DynamicDispatcher(DispatcherBase):
         self.update_flag = (check_tensor.item() == 1)
         return self.update_flag
 
-    def copy_module_weight_and_map(
-            self, 
-            weight1, 
-            weight2, 
-            device_indices_map, 
-            local_expert_indices_map, 
-            local_expert_list, 
-            expert_trans_tensor, 
-            layer_idx
-        ):
+    def copy_module_weight_and_map(self, **kwargs):
+        weight1 = kwargs['weight1']
+        weight2 = kwargs['weight2']
+        device_indices_map = kwargs['device_indices_map']
+        local_expert_indices_map = kwargs['local_expert_indices_map']
+        local_expert_list = kwargs['local_expert_list']
+        expert_trans_tensor = kwargs['expert_trans_tensor']
+        layer_idx = kwargs['layer_idx']
+        
         with self.update_lock:
             if self.update_valid_tensor[0] == 1:
                 return
