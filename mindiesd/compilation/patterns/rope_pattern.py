@@ -19,12 +19,9 @@ if npu_available:
     import torch_npu
     import mindiesd
 
-TORCH_VERSION_2_6_0 = "2.6.0"
-
 
 def create(dtype):
-    TORCH_VERSION = torch.__version__
-    if TORCH_VERSION_2_6_0 in TORCH_VERSION:
+    if "2.6.0" in torch.__version__:
         _dtype_cast_func = torch.ops.npu.npu_dtype_cast.default
     else:
         _dtype_cast_func = torch.ops.npu._npu_dtype_cast.default
