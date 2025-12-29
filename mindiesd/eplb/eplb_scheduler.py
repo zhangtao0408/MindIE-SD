@@ -20,7 +20,7 @@ import argparse
 
 from mindiesd.utils.logs.logging import logger
 from mindiesd.utils.exception import ModelExecError
-from .task_transfer import UpdateTaskTransfer
+from .task_transfer import UpdateTaskEmitter
 from .greedy_algorithm import eplb_greedy
 
 AUTH_KEY = b'secret_key'
@@ -87,8 +87,8 @@ def run_scheduler(args):
     logger.debug(f"[Scheduler] starting moniter")
 
     while True:
-        all_queues_empty = True
         try:
+            all_queues_empty = True
             for rank in range(world_size):
                 try:
                     report = upload_queues[rank].get_nowait() 
@@ -104,7 +104,7 @@ def run_scheduler(args):
 
                     load_report_buffer[layer_idx][rank] = load_data
                     local_expert_buffer[layer_idx][rank] = local_expert_list
-                    transfer = UpdateTaskTransfer(instruction_queues, layer_idx)
+                    emitter = UpdateTaskEmitter(instruction_queues, layer_idx)
 
                     all_queues_empty = False
 
@@ -130,7 +130,7 @@ def run_scheduler(args):
                         if not update:
                             continue
 
-                        transfer.update_emit_task(
+                        emitter.update_emit_task(
                             device_indices_list, 
                             local_expert_indices_list, 
                             local_expert_list, 
@@ -142,12 +142,14 @@ def run_scheduler(args):
                 except queue.Empty:
                     pass
                 except Exception as e:
-                    raise ModelExecError("[Scheduler] error : {e}") from e
+                    raise ModelExecError("[Scheduler] error : {e}")
+            
+            if all_queues_empty:
+                time.sleep(0.1)
+
         except (KeyboardInterrupt, SystemExit):
             logger.info("[Scheduler] exit sign!")
             break
-        if all_queues_empty:
-            time.sleep(0.1)
     
     logger.info(f"Already has update {count} times")
     logger.info("[Scheduler] Scheduler cycle end.")
