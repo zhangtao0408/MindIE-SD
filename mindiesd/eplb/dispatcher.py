@@ -11,9 +11,9 @@
 # See the Mulan PSL v2 for more details.
 
 import torch
-from torch import nn
 import threading
 import torch.distributed as dist
+from torch import nn
 
 
 class DispatcherBase(nn.Module):
