@@ -19,8 +19,17 @@ if npu_available:
     import torch_npu
     import mindiesd
 
+TORCH_VERSION_2_8_0 = "2.8.0"
+
 
 def create(dtype):
+    TORCH_VERSION = torch.__version__
+    if TORCH_VERSION_2_8_0 in TORCH_VERSION:
+        _detype_cast_func = torch.ops.npu._npu_dtype_cast.default
+    else:
+        _detype_cast_func = torch.ops.npu.npu_dtype_cast.default
+    
+    
     class RopePattern(PatternBase):
         @staticmethod
         def name():
@@ -42,8 +51,8 @@ def create(dtype):
                     cos_part = x * cos
                     sin_part = x_rotated * sin
                 else:
-                    cos_part = torch.ops.npu._npu_dtype_cast.default(x, dtype) * cos
-                    sin_part = torch.ops.npu._npu_dtype_cast.default(x_rotated, dtype) * sin
+                    cos_part = _detype_cast_func(x, dtype) * cos
+                    sin_part = _detype_cast_func(x_rotated, dtype) * sin
                 x_out = cos_part + sin_part
                 x_out.type_as(x)
                 return x_out
