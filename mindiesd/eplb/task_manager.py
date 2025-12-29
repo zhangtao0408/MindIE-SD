@@ -16,7 +16,7 @@ import torch_npu
 from mindiesd.utils.logs.logging import logger
 from .eplb_scheduler import get_manager_client
 from .task_payload import TaskType, TaskPayload
-from .task_transfer import ProfileTaskTransfer
+from .task_transfer import ProfileTaskEmitter
 from .task_handler import handle_profile_task, handle_update_layout_task, handle_unknown_task
 
 TASK_DISPATCHER = {
@@ -45,7 +45,7 @@ def expert_info_transfer_pool(
     transfer_stream = torch_npu.npu.Stream(device)
 
     for idx, collector in enumerate(expert_load_collector_list):
-        collector.task_transfer = ProfileTaskTransfer(
+        collector.emitter = ProfileTaskEmitter(
             instruction_queue,
             idx,
             collector.lb_interval
