@@ -19,17 +19,17 @@ if npu_available:
     import torch_npu
     import mindiesd
 
-TORCH_VERSION_2_8_0 = "2.8.0"
+TORCH_VERSION_2_6_0 = "2.6.0"
 
 
 def create(dtype, epsilon=1e-6):
     TORCH_VERSION = torch.__version__
-    if TORCH_VERSION_2_8_0 in TORCH_VERSION:
-        _detype_cast_func = torch.ops.npu._npu_dtype_cast.default
-        _epsilon_casted = torch.tensor(epsilon, dtype=torch.float32, device="cpu").item()      
-    else:
-        _detype_cast_func = torch.ops.npu.npu_dtype_cast.default
+    if TORCH_VERSION_2_6_0 in TORCH_VERSION:
+        _dtype_cast_func = torch.ops.npu.npu_dtype_cast.default
         _epsilon_casted = torch.tensor(epsilon, dtype=torch.bfloat16, device="cpu").item()
+    else:
+        _dtype_cast_func = torch.ops.npu._npu_dtype_cast.default
+        _epsilon_casted = torch.tensor(epsilon, dtype=torch.float32, device="cpu").item()
 
 
     class RMSNormPattern(PatternBase):
@@ -75,22 +75,13 @@ def create(dtype, epsilon=1e-6):
                 input_dtype = hidden_states.dtype
                 last_dim = hidden_states.dim() - 1
                 
-                hidden_states_fp32 = _detype_cast_func(hidden_states, torch.float32)
+                hidden_states_fp32 = _dtype_cast_func(hidden_states, torch.float32)
                 variance = hidden_states_fp32.pow(2).mean(last_dim, keepdim=True)
 
                 variance_eps = torch.ops.aten.add.Scalar(variance, _epsilon_casted)
                 hidden_states_mul = hidden_states_fp32 * torch.rsqrt(variance_eps)
                 
-                if TORCH_VERSION_2_8_0 in TORCH_VERSION:
-                    hidden_states_mul_weight = hidden_states_mul * weight
-
-                    result = torch.ops.aten._to_copy.default(
-                        hidden_states_mul_weight, 
-                        dtype=input_dtype, 
-                        layout=torch.strided, 
-                        device=hidden_states.device
-                    )
-                else:
+                if TORCH_VERSION_2_6_0 in TORCH_VERSION:
                     hidden_states_mul_cast = torch.ops.aten._to_copy.default(
                         hidden_states_mul, 
                         dtype=input_dtype, 
@@ -99,6 +90,15 @@ def create(dtype, epsilon=1e-6):
                     )
                         
                     result = hidden_states_mul_cast * weight
+                else:
+                    hidden_states_mul_weight = hidden_states_mul * weight
+
+                    result = torch.ops.aten._to_copy.default(
+                        hidden_states_mul_weight, 
+                        dtype=input_dtype, 
+                        layout=torch.strided, 
+                        device=hidden_states.device
+                    )
 
                 return result
                 
