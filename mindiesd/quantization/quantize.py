@@ -224,7 +224,7 @@ def get_cfg_and_weights(quant_des_path):
     quant_weight_path = os.path.join(quant_weight_dir, weight_name)
     quant_weight_path = file_utils.standardize_path(quant_weight_path)
     file_utils.check_file_safety(quant_weight_path,
-        permission_mode=file_utils.MODELDATA_FILE_PERMISSION, max_file_size=MAX_WEIGHT_SIZE)
+        permission_mode=file_utils.BINARY_FILE_PERMISSION, max_file_size=MAX_WEIGHT_SIZE)
     quant_weights = safetensors.safe_open(quant_weight_path, framework="pytorch")
     logger.info(f"Quant Weight Path:{quant_weight_path}")
 
@@ -242,7 +242,7 @@ def validate_quantize_params(func):
         if not isinstance(quant_des_path, str) or not quant_des_path.strip():
             raise ConfigError("Invalid string path for quant_des_path.")
         quant_des_path = file_utils.standardize_path(quant_des_path)
-        file_utils.check_file_safety(quant_des_path, permission_mode=file_utils.MODELDATA_FILE_PERMISSION)
+        file_utils.check_file_safety(quant_des_path, permission_mode=file_utils.BINARY_FILE_PERMISSION)
 
         timestep_config = kwargs.get('timestep_config')
         if timestep_config is not None and not isinstance(timestep_config, TimestepPolicyConfig):
