@@ -59,7 +59,11 @@ class CustomBuildPy(_build_py):
         # 1. 进入 build 目录执行构建脚本
         logging.info(">>> Running build.sh to compile shared libraries...")
         build_script_path = os.path.join(os.path.abspath(os.getcwd()), 'build')
-        subprocess.check_call(['bash', './build.sh'], cwd=build_script_path)
+        subprocess.check_call(
+            ['bash', './build.sh'], 
+            cwd=build_script_path, 
+            stderr=subprocess.STDOUT
+            )
         # 2. 把生成的 .so 文件移动到 Python 包目录 mindiesd/plugin
         source_dir = os.path.join(build_script_path, 'build')
         destination_dir = os.path.join(os.path.abspath(os.getcwd()), 'mindiesd', 'plugin')
