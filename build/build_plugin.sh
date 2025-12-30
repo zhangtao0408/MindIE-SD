@@ -28,7 +28,7 @@ set +e
 source $_ASCEND_INSTALL_PATH/bin/setenv.bash
 set -e
 
-USER_ABI_VERSION_RAW=$(python3 -c "import torch; print(1 if torch.compiled_with_cxx11_abi() else 0)")
+USER_ABI_VERSION_RAW=$(python3 -c "import torch; print(1 if torch.compiled_with_cxx11_abi() else 0)" 2>/dev/null)
 if [ $? -ne 0 ]; then
     echo "Error: Failed to retrieve PyTorch ABI version!"
     echo "Possible reasons: PyTorch is not installed, or the version is too old (missing the _GLIBCXX_USE_CXX11_ABI attribute)."
@@ -56,13 +56,24 @@ copy_so_files() {
         return 1
     fi
 
-    if [ ! -d "$dest_dir" ]; then
-        echo "Target directory '$dest_dir' does not exist, creating now..."
-        mkdir -p "$dest_dir" || {
-            echo "Error: Failed to create target directory $dest_dir"
-            return 1
-        }
+    if [ -d "$dest_dir" ]; then
+        echo "Target directory '$dest_dir' exists, removing it..."
+        rm -rf "$dest_dir"
     fi
+    
+    echo "Creating target directory '$dest_dir'..."
+    mkdir -p "$dest_dir" || {
+        echo "Error: Failed to create target directory $dest_dir"
+        return 1
+    }
+    
+    touch "$dest_dir/__init__.py" || {
+        echo "Error: Failed to create __init__.py file in $dest_dir"
+        return 1
+    }
+    echo "Created empty __init__.py file in $dest_dir"
+    
+    chmod +w ${dest_dir}/__init__.py
 
     echo "Searching for .so files in $src_dir..."
     local so_files=$(find "$src_dir" -type f -name "*.so" 2>/dev/null)

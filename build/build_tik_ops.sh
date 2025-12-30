@@ -10,7 +10,7 @@
 # MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
 # See the Mulan PSL v2 for more details.
 
-src=${current_script_dir}/../csrc/ops/tik
+src=${current_script_dir}/../csrc/ops/310
 dst=${current_script_dir}/custom_project_tik
 
 function create_empty_custom_project(){

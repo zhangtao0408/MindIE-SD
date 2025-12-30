@@ -37,15 +37,57 @@ if [ ! -f ${msopgen} ]; then
     exit 1
 fi
 
-function build_ops(){
+function get_npu_type() {
+    if command -v npu-smi &> /dev/null; then
+        npu_info=$(npu-smi info -m)
+        if [[ $? -eq 0 ]]; then
+            if echo "$npu_info" | grep -q "Ascend 910"; then
+                echo "910"
+            elif echo "$npu_info" | grep -q "Ascend 310"; then
+                echo "310"
+            else
+                echo "unknown"
+            fi
+        else
+            echo "unknown"
+        fi
+    else
+        npu_type=$(python3 -c "import torch_npu; print(torch_npu.npu.get_device_name())")
+        if [[ $? -eq 0 ]]; then
+            if echo "$npu_type" | grep -q "910"; then
+                echo "910"
+            elif echo "$npu_type" | grep -q "310"; then
+                echo "310"
+            else
+                echo "unknown"
+            fi
+        else
+            echo "unknown"
+        fi
+    fi
+}
+
+
+function build_ops() {
     ori_path=${PWD}
     cd ${current_script_dir}
     rm -rf vendors
-    source ${current_script_dir}/build_ascendc_ops.sh
-    source ${current_script_dir}/build_tik_ops.sh
-    rm -rf ${current_script_dir}/vendors/aie_ascendc/bin
-    rm -rf ${current_script_dir}/vendors/customize/bin
-    rm -rf ${current_script_dir}/vendors/aie_ascendc/op_api
+    npu_type=$(get_npu_type)
+    
+    if [[ "$npu_type" == "910" ]]; then
+        echo "Detected Ascend 910 NPU. Building AscendC ops..."
+        source ${current_script_dir}/build_ascendc_ops.sh
+        rm -rf ${current_script_dir}/vendors/aie_ascendc/bin
+        rm -rf ${current_script_dir}/vendors/aie_ascendc/op_api
+    elif [[ "$npu_type" == "310" ]]; then
+        echo "Detected Ascend 310 NPU. Building 310 ops..."
+        source ${current_script_dir}/build_tik_ops.sh
+        rm -rf ${current_script_dir}/vendors/customize/bin
+    else
+        echo $npu_type
+        echo "Unknown or unsupported NPU type. No action taken."
+    fi
+    
     cd ${ori_path}
 }
 
